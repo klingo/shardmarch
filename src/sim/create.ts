@@ -18,7 +18,7 @@ export function createStructure(
     upgrades: {},
     spent: { gold: 0, crystals: 0 },
     timer: 0, cooldown: 0, attackedAt: -99,
-    xp: 0, level: 1, perks: [],
+    xp: 0, level: 1, perks: [], research: {},
   };
 }
 
@@ -44,8 +44,6 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
       mines: data.rules.field.mines.map(() => null),
       towers: data.rules.field.towers.map(() => null),
       keep: createStructure(data, s + 1, s, 'keep', 'keep', 0, faction.keep.hp),
-      research: {},
-      researchVersion: 0,
       stats: {
         kills: 0, losses: 0, spawned: 0, goldEarned: 0, crystalsEarned: 0, keepDamage: 0,
         bestMeteor: 0, maxLevel: 1, spawnerTypes: [], unitDamage: {}, unitSpawned: {},

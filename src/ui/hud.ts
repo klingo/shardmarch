@@ -105,16 +105,16 @@ function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): s
     .join('');
 }
 
-function researchButtons(data: GameData, game: Game, unit: string): string {
+function researchButtons(data: GameData, game: Game, plot: number, b: Structure, unit: string): string {
   const s = game.sides[0];
   const f = data.factions[s.faction];
   return (f.research.units[unit] ?? [])
     .map((track) => {
       const def = f.research.tracks[track];
-      const level = s.research[`${unit}.${track}`] ?? 0;
+      const level = b.research[track] ?? 0;
       const max = f.research.cost.gold.length;
       const cost = level < max ? { gold: f.research.cost.gold[level], crystals: f.research.cost.crystals[level] } : undefined;
-      return commandButton({ type: 'research', unit, track }, `${icon(track, def.name)}${pips(level, max)}${cost ? '' : MAX}`, `${def.name}: ${def.text} for all your ${f.units[unit].name}s.`, cost, 'icons');
+      return commandButton({ type: 'research', plot, track }, `${icon(track, def.name)}${pips(level, max)}${cost ? '' : MAX}`, `${def.name}: ${def.text} for ${f.units[unit].name}s from this building.`, cost, 'icons');
     })
     .join('');
 }
@@ -150,7 +150,7 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
       `<div class="split"><div>` +
       head(`${def.name} ${'I'.repeat(target.level)}`, chosen) +
       `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
-      `<h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="grid">${researchButtons(data, game, def.unit)}</div>` +
+      `<h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="grid">${researchButtons(data, game, slot.index, target, def.unit)}</div>` +
       `</div>` +
       (perks
         ? `<div class="levelup"><b>★ LEVEL UP! ★</b>${perks
@@ -187,7 +187,7 @@ function liveNumbers(data: GameData, game: Game, slot: Slot): string {
   const stat = (name: string, value: string | number, tip: string) => `<span data-tip="${tip}">${icon(name)}${value}</span>`;
   if (t.kind === 'spawner') {
     const def = f.spawners[t.type];
-    const u = unitStats(data, s, { type: def.unit, level: t.level, perks: t.perks, promoted: false });
+    const u = unitStats(data, s, { type: def.unit, level: t.level, perks: t.perks, promoted: false, research: t.research });
     const interval = def.spawnInterval / (1 + (t.upgrades.spawnSpeed ?? 0) * f.spawnerUpgrades.spawnSpeed.value);
     const next = data.rules.veterancy.levels[t.level - 1];
     const wait = Math.max(0, interval - t.timer / (def.spawnInterval / interval)).toFixed(0);
@@ -199,7 +199,15 @@ function liveNumbers(data: GameData, game: Game, slot: Slot): string {
   }
   if (t.kind === 'tower' || t.kind === 'keep') {
     const d = defenseStats(data, game, t);
-    return `${hp} ${stat(d.attackType, Math.round(d.attack), 'Damage per shot')} ${stat('range', Math.round(d.range), 'Range')} ${d.thorns ? stat('thorns', `${Math.round(d.thorns * 100)}%`, 'Melee damage reflected') : ''}`;
+    const chip = (name: string, value: string, label: string) => `<span class="chip">${icon(name)}<b>${value}</b> ${label}</span>`;
+    return [
+      chip('hp', `${Math.ceil(t.hp)}/${Math.round(t.maxHp)}`, 'HP'),
+      chip(d.attackType, d.attack.toFixed(1), `${d.attackType} damage`),
+      chip('attackSpeed', `${d.attackInterval.toFixed(2)}s`, 'per shot'),
+      chip('range', String(Math.round(d.range)), 'range'),
+      chip('twin', String(d.targets ?? 1), (d.targets ?? 1) > 1 ? 'targets' : 'target'),
+      chip('thorns', `${Math.round(d.thorns * 100)}%`, 'thorns'),
+    ].join('');
   }
   if (t.kind === 'mine') return `${icon('income')}+${(f.goldMine.income + (t.upgrades.income ?? 0) * f.goldMine.upgrades.income.value).toFixed(1)}/s`;
   const where = f.lodge.deposits
@@ -275,8 +283,7 @@ export class Hud {
   /** Rebuilds the panel only when its content changes, so clicks are never swallowed. */
   private panel(game: Game, selected: Slot | null) {
     const t = selected && structureAt(game, 0, selected.group, selected.index);
-    const s = game.sides[0];
-    const signature = JSON.stringify([selected, t && [t.id, t.type, t.level, t.perks, t.upgrades], s.researchVersion]);
+    const signature = JSON.stringify([selected, t && [t.id, t.type, t.level, t.perks, t.upgrades, t.research]]);
     if (signature !== this.signature) {
       this.signature = signature;
       $('panel').innerHTML = panelContent(this.data, game, selected);

@@ -22,6 +22,7 @@ export function slotPosition(data: GameData, side: Side, kind: StructureKind, in
 
 export function depositPosition(data: GameData, side: Side, deposit: DepositId) {
   const f = data.rules.field;
-  const x = deposit === 'rich' ? f.richCrystalX : sideX(data, side, deposit === 'home' ? f.homeCrystalX : f.width - f.homeCrystalX);
+  const from = { keep: f.keepCrystalX, home: f.homeCrystalX, rich: f.richCrystalX, enemy: f.width - f.homeCrystalX };
+  const x = sideX(data, deposit === 'rich' ? 0 : side, from[deposit]);
   return { x, y: f.depth / 2 };
 }

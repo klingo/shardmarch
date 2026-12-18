@@ -19,10 +19,9 @@ export function scriptedBrain(script: Script): Brain {
       const build = (building: string) => plot >= 0 && issue({ type: 'build', plot, building });
       const mine = (max: number) => count(s.mines) < max && issue({ type: 'mine', slot: freeSlot(s.mines) });
       const research = () => {
-        for (const b of s.plots) {
+        for (const [plot, b] of s.plots.entries()) {
           if (b?.kind !== 'spawner') continue;
-          const unit = faction.spawners[b.type].unit;
-          for (const track of faction.research.units[unit] ?? []) if (issue({ type: 'research', unit, track })) return;
+          for (const track of faction.research.units[faction.spawners[b.type].unit] ?? []) if (issue({ type: 'research', plot, track })) return;
         }
       };
 

@@ -86,11 +86,11 @@ export interface LodgeDef extends Cost {
   gatherers: number;
   carry: number;
   /** Filled in this order; each takes at most `limit` gatherers per side. */
-  deposits: { id: DepositId; name: string; limit: number; carryMultiplier: number }[];
+  deposits: { id: DepositId; name: string; limit: number; carryMultiplier: number; needs?: string }[];
   upgrades: Record<string, UpgradeDef>;
 }
 
-export type DepositId = 'home' | 'rich' | 'enemy';
+export type DepositId = 'keep' | 'home' | 'rich' | 'enemy';
 
 export interface DefenseDef {
   name: string;
@@ -182,6 +182,7 @@ export interface Rules {
     plots: [number, number][];
     holdX: number;
     homeCrystalX: number;
+    keepCrystalX: number;
     richCrystalX: number;
   };
   start: Cost;

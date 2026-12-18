@@ -17,8 +17,8 @@
   },
   "hard": {
     "interval": 0.5,
-    "mineEvery": 60, "startMines": 1, "maxMines": 4,
-    "lodgeAt": 50, "maxLodges": 1,
+    "mineEvery": 60, "startMines": 2, "maxMines": 4,
+    "lodgeAt": 110, "maxLodges": 1,
     "towerAt": 240, "towers": 1,
     "counterWeight": 0.6, "noise": 0.04, "diversity": 0.12,
     "upgradeBias": 1.3,

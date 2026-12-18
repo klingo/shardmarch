@@ -1,6 +1,6 @@
 /** Visible signs of perks, research, upgrades and promotion. */
 import type { FactionDef, UnitLook, UpgradeDef } from '../data/types';
-import type { SideState, Structure, Unit } from '../sim/types';
+import type { Structure, Unit } from '../sim/types';
 import { PALETTE as P } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -27,7 +27,7 @@ export interface Box {
 const TIER = ['#c77b45', '#dfe6f0', '#ffd23f'];
 const tier = (level: number) => TIER[Math.min(level, TIER.length) - 1];
 
-export function unitLook(faction: FactionDef, side: SideState, unit: Unit): Look {
+export function unitLook(faction: FactionDef, unit: Unit): Look {
   const look: Look = { swap: {}, research: {} };
   for (const id of unit.perks) {
     const perk = faction.perks[id].look;
@@ -35,7 +35,7 @@ export function unitLook(faction: FactionDef, side: SideState, unit: Unit): Look
     Object.assign(look, { ...perk, swap: { ...look.swap, ...perk.swap } });
   }
   for (const track of faction.research.units[unit.type] ?? []) {
-    const level = side.research[`${unit.type}.${track}`] ?? 0;
+    const level = unit.research?.[track] ?? 0;
     const name = faction.research.tracks[track].look;
     if (level && name) look.research[name] = level;
   }
@@ -114,6 +114,21 @@ export function drawUnitDecor(c: Ctx, look: Look, b: Box) {
       rect(c, motes, b.x + 2 + i * (b.w - 5), b.ground - phase * b.h, 1, 2);
     }
   }
+}
+
+const DIGITS: Record<string, string> = {
+  '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001011001111', '4': '101101111001001',
+  '5': '111100111001111', '6': '111100111101111', '7': '111001001010010', '8': '111101111101111', '9': '111101111001111',
+  '/': '001001010100100',
+};
+
+/** A small count such as "2/3", centred above a point. */
+export function drawNumbers(c: Ctx, text: string, x: number, y: number) {
+  const left = x - Math.floor((text.length * 4 - 1) / 2);
+  rect(c, P.K, left - 2, y - 2, text.length * 4 + 3, 9);
+  [...text].forEach((ch, i) => {
+    for (let n = 0; n < 15; n++) if (DIGITS[ch]?.[n] === '1') rect(c, P.C, left + i * 4 + (n % 3), y + Math.floor(n / 3), 1, 1);
+  });
 }
 
 /** Marks a promoted unit. */

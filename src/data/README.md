@@ -38,7 +38,7 @@ Abilities: `heal`, `splash`, `leap`, `siege`, `slow`, `burn`, `pierce`, `lifeste
 
 `unit`, `gold`, `crystals`, `hp`, `spawnInterval`, `sprite`, and `perks`: one pair of choices for level 2 and one for level 3.
 
-The Gatherer Lodge lists its `deposits` in the order gatherers fill them, each with a `limit` per side and a `carryMultiplier`. The number of lodges a side may build follows from the limits.
+The Gatherer Lodge lists its `deposits` in the order gatherers fill them, each with a `limit` per side and a `carryMultiplier`; `needs` names a keep upgrade that opens the deposit. The number of lodges a side may build follows from the limits.
 
 A perk may have a `look` (colour `swap` by sprite palette letter, `cape`, `plume`, `halo`, `glint`, `motes`, `spikes`, `projectile`). Research tracks and upgrades name a decoration with `look`; the names are drawn in `src/render/looks.ts`.
 

@@ -11,7 +11,7 @@ export type Command =
   | { type: 'mine'; slot: number }
   | { type: 'tower'; slot: number; tower: string }
   | { type: 'upgrade'; group: Group; index: number; upgrade: string }
-  | { type: 'research'; unit: string; track: string }
+  | { type: 'research'; plot: number; track: string }
   | { type: 'demolish'; group: Exclude<Group, 'keep'>; index: number }
   | { type: 'perk'; plot: number; perk: string }
   | { type: 'stance'; stance: Stance }
@@ -27,7 +27,8 @@ const FREE: Cost = { gold: 0, crystals: 0 };
 
 /** As many lodges as the deposits can employ when every lodge is fully upgraded. */
 export function maxLodges(lodge: LodgeDef): number {
-  const places = lodge.deposits.reduce((n, d) => n + d.limit, 0);
+  // The Keep Crystal is an extra, so it does not allow more lodges.
+  const places = lodge.deposits.reduce((n, d) => n + (d.needs ? 0 : d.limit), 0);
   const crew = lodge.gatherers + lodge.upgrades.count.levels * lodge.upgrades.count.value;
   return Math.max(1, Math.floor(places / crew));
 }
@@ -91,8 +92,9 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
       return pay({ gold: up.gold[level], crystals: up.crystals[level] });
     }
     case 'research': {
-      if (!f.research.units[c.unit]?.includes(c.track)) return no('Unknown research');
-      const level = s.research[`${c.unit}.${c.track}`] ?? 0;
+      const b = s.plots[c.plot];
+      if (b?.kind !== 'spawner' || !f.research.units[f.spawners[b.type].unit]?.includes(c.track)) return no('Unknown research');
+      const level = b.research[c.track] ?? 0;
       const cost = f.research.cost;
       if (level >= cost.gold.length) return no('Fully researched');
       return pay({ gold: cost.gold[level], crystals: cost.crystals[level] });
@@ -163,15 +165,11 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
       break;
     }
     case 'research': {
-      const key = `${c.unit}.${c.track}`;
-      s.research[key] = (s.research[key] ?? 0) + 1;
-      s.researchVersion++;
-      for (const u of game.units) {
-        if (u.side !== side || u.type !== c.unit) continue;
-        const hp = unitStats(data, s, u).hp;
-        u.hp += hp - u.maxHp;
-        u.maxHp = hp;
-      }
+      const b = s.plots[c.plot]!;
+      b.research[c.track] = (b.research[c.track] ?? 0) + 1;
+      b.spent.gold += q.cost.gold;
+      b.spent.crystals += q.cost.crystals;
+      refreshTrained(data, game, b);
       break;
     }
     case 'demolish': {
@@ -243,6 +241,7 @@ export function refreshTrained(data: GameData, game: Game, b: Structure) {
     if (u.home !== b.id) continue;
     u.level = b.level;
     u.perks = [...b.perks];
+    u.research = { ...b.research };
     const hp = unitStats(data, game.sides[u.side as Side], u).hp;
     u.hp += hp - u.maxHp;
     u.maxHp = hp;

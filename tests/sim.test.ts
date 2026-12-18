@@ -88,9 +88,12 @@ describe('commands', () => {
 
   it('research strengthens living units', () => {
     const game = rich();
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'barracks' });
     const unit = addUnit(game, 0, 'footman', 600);
-    applyCommand(data, game, 0, { type: 'research', unit: 'footman', track: 'hp' });
-    expect(unit.maxHp).toBeCloseTo(data.factions.kingdom.units.footman.hp * 1.15);
+    unit.home = game.sides[0].plots[0]!.id;
+    applyCommand(data, game, 0, { type: 'research', plot: 0, track: 'hp' });
+    const { footman } = data.factions.kingdom.units;
+    expect(unit.maxHp).toBeCloseTo(footman.hp * (1 + data.factions.kingdom.research.tracks.hp.value));
     expect(unit.hp).toBeCloseTo(unit.maxHp);
   });
 });
@@ -199,7 +202,8 @@ describe('commander powers', () => {
     const game = createGame(data, { seed: 5 });
     game.sides[0].meter = 500;
     const call = { type: 'power', power: 'reinforce', x: 0, y: 0 } as const;
-    for (let i = 0; i < data.rules.unitCap - 9; i++) addUnit(game, 0, 'footman', 300);
+    const squad = Object.values(data.factions.kingdom.powers.reinforce.squad!).reduce((a, b) => a + b, 0);
+    for (let i = 0; i < data.rules.unitCap - squad + 1; i++) addUnit(game, 0, 'footman', 300);
     expect(quote(data, game, 0, call).ok).toBe(false);
     game.units.pop();
     expect(applyCommand(data, game, 0, call)).toBe(true);
@@ -239,7 +243,7 @@ describe('combat', () => {
     tower.cooldown = 999;
     const attacker = addUnit(game, 0, 'footman', tower.x - 14, tower.y);
     step(data, game);
-    expect(attacker.hp).toBeCloseTo(attacker.maxHp - data.factions.kingdom.units.footman.attack * 0.5 * 0.2);
+    expect(attacker.hp).toBeCloseTo(attacker.maxHp - data.factions.kingdom.units.footman.attack * 0.5 * data.factions.kingdom.towerUpgrades.thorns.value);
   });
 
   it('lets the keep defend itself', () => {
@@ -276,7 +280,7 @@ describe('economy and progression', () => {
     applyCommand(data, game, 0, { type: 'mine', slot: 0 });
     const paid = before - game.sides[0].gold;
     run(game, 10);
-    expect(game.sides[0].gold - before + paid).toBeCloseTo(10 * (data.rules.keepIncome + 3), 0);
+    expect(game.sides[0].gold - before + paid).toBeCloseTo(10 * (data.rules.keepIncome + data.factions.kingdom.goldMine.income), 0);
   });
 
   it('brings crystals home with gatherers, faster with speed upgrades', () => {
@@ -298,7 +302,7 @@ describe('economy and progression', () => {
     run(game, 30);
     const barracks = game.sides[0].plots[0]!;
     const unit = game.units[0];
-    barracks.xp = 130;
+    barracks.xp = data.rules.veterancy.levels[0] + 1;
     step(data, game);
     expect(pendingPerks(data, game, barracks)).toEqual(['veterans', 'sharpened']);
     const before = unit.maxHp;
@@ -318,7 +322,29 @@ describe('matches', () => {
   });
 });
 
-describe('healers and the crystal well', () => {
+describe('holding and research', () => {
+  it('brings units home without fighting on the way', () => {
+    const game = createGame(data, { seed: 2 });
+    const mine = addUnit(game, 0, 'archer', 900);
+    const foe = addUnit(game, 1, 'gatherer', 940);
+    game.sides[0].stance = 'hold';
+    run(game, 3);
+    expect(mine.x).toBeLessThan(900);
+    expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  it('applies research only to units from that building', () => {
+    const game = createGame(data, { seed: 2 });
+    game.sides[0].gold = 2000;
+    for (const plot of [0, 1]) applyCommand(data, game, 0, { type: 'build', plot, building: 'barracks' });
+    applyCommand(data, game, 0, { type: 'research', plot: 0, track: 'hp' });
+    run(game, data.factions.kingdom.spawners.barracks.spawnInterval + 1);
+    const [a, b] = [0, 1].map((plot) => game.units.find((u) => u.home === game.sides[0].plots[plot]!.id && !u.promoted)!);
+    expect(a.maxHp).toBeGreaterThan(b.maxHp);
+  });
+});
+
+describe('healers and the keep crystal', () => {
   it('never lets a Cleric deal damage', () => {
     const game = createGame(data, { seed: 2 });
     const cleric = addUnit(game, 0, 'cleric', 700);
@@ -328,13 +354,13 @@ describe('healers and the crystal well', () => {
     expect(foe.hp).toBe(foe.maxHp);
   });
 
-  it('gives crystals only once the well is bought', () => {
+  it('opens a safe deposit behind the keep for one gatherer', () => {
     const game = createGame(data, { seed: 2 });
-    run(game, 10);
-    expect(game.sides[0].crystals).toBe(0);
-    game.sides[0].gold = 1000;
-    expect(applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'well' })).toBe(true);
-    run(game, 10);
-    expect(game.sides[0].crystals).toBeCloseTo(3.5);
+    game.sides[0].gold = 2000;
+    applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'crystal' });
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
+    run(game, 30);
+    const used = game.units.map((u) => u.gather?.deposit).sort();
+    expect(used).toEqual(['home', 'home', 'keep']);
   });
 });

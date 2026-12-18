@@ -56,7 +56,7 @@ export function validate(data: GameData): string[] {
   const { matchups, rules } = data;
   for (const a of matchups.attackTypes) num(matchups.multipliers[a], matchups.armorTypes, `matchups.${a}`);
   num(rules, ['tickRate', 'keepIncome', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
-  num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'homeCrystalX', 'richCrystalX'], 'rules.field');
+  num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'homeCrystalX', 'keepCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
 
   const upgrades = (list: Record<string, any>, where: string) => {
@@ -95,7 +95,7 @@ export function validate(data: GameData): string[] {
     num(f.lodge, ['gold', 'crystals', 'hp', 'gatherers', 'carry'], `${at}.lodge`);
     for (const d of f.lodge.deposits) {
       num(d, ['limit', 'carryMultiplier'], `${at}.lodge.deposits.${d.id}`);
-      if (!['home', 'rich', 'enemy'].includes(d.id)) errors.push(`${at}.lodge.deposits: unknown deposit "${d.id}"`);
+      if (!['keep', 'home', 'rich', 'enemy'].includes(d.id)) errors.push(`${at}.lodge.deposits: unknown deposit "${d.id}"`);
     }
     if (!f.units[f.lodge.unit]) errors.push(`${at}.lodge: unknown unit "${f.lodge.unit}"`);
     for (const [id, t] of Object.entries(f.towers)) {

@@ -30,10 +30,12 @@ export function easyBrain(data: GameData, seed: number): Brain {
       if (done) next++;
 
       if (random(rng) < cfg.researchChance) {
-        const units = Object.keys(faction.research.units);
-        const unit = units[Math.floor(random(rng) * Math.min(3, units.length))];
-        const tracks = faction.research.units[unit];
-        issue({ type: 'research', unit, track: tracks[Math.floor(random(rng) * tracks.length)] });
+        const plot = Math.floor(random(rng) * s.plots.length);
+        const b = s.plots[plot];
+        if (b?.kind === 'spawner') {
+          const tracks = faction.research.units[faction.spawners[b.type].unit];
+          issue({ type: 'research', plot, track: tracks[Math.floor(random(rng) * tracks.length)] });
+        }
       }
 
       const enemies = game.units.filter((u) => u.side !== side);

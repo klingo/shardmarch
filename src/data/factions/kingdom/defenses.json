@@ -1,23 +1,23 @@
 {
   "towerUpgrades": {
-    "hp":          { "look": "bands", "name": "Masonry", "text": "+40% HP", "levels": 4, "gold": [120, 200, 300, 420], "crystals": [0, 0, 0, 0], "value": 0.4 },
-    "attack":      { "look": "brazier", "name": "Sharper Shots", "text": "+35% attack", "levels": 4, "gold": [150, 250, 380, 520], "crystals": [0, 0, 0, 0], "value": 0.35 },
-    "range":       { "look": "flags", "name": "Higher Perch", "text": "+10 range", "levels": 3, "gold": [100, 180, 280], "crystals": [0, 0, 0], "value": 10 },
-    "attackSpeed": { "look": "slits", "name": "Quick Loaders", "text": "+20% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 0, 0], "value": 0.2 },
-    "thorns":      { "look": "spikes", "name": "Thornwall", "text": "Reflects 20% of melee damage", "levels": 3, "gold": [130, 220, 340], "crystals": [0, 0, 0], "value": 0.2 }
+    "hp":          { "look": "bands", "name": "Masonry", "text": "+50% HP", "levels": 4, "gold": [120, 200, 300, 420], "crystals": [0, 0, 0, 0], "value": 0.5 },
+    "attack":      { "look": "brazier", "name": "Sharper Shots", "text": "+45% attack", "levels": 4, "gold": [150, 250, 380, 520], "crystals": [0, 0, 0, 0], "value": 0.45 },
+    "range":       { "look": "flags", "name": "Higher Perch", "text": "+12 range", "levels": 3, "gold": [100, 180, 280], "crystals": [0, 0, 0], "value": 12 },
+    "attackSpeed": { "look": "slits", "name": "Quick Loaders", "text": "+30% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 0, 0], "value": 0.3 },
+    "thorns":      { "look": "spikes", "name": "Thornwall", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [130, 220, 340], "crystals": [0, 0, 0], "value": 0.25 }
   },
   "towers": {
-    "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 11, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow" },
-    "arcane": { "name": "Arcane Tower", "sprite": "arcanetower", "gold": 270, "crystals": 0, "hp": 1450, "attack": 22, "attackType": "magic", "range": 148, "attackInterval": 1.8, "projectile": "arcane" }
+    "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 9.5, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow" },
+    "arcane": { "name": "Arcane Tower", "sprite": "arcanetower", "gold": 270, "crystals": 0, "hp": 1450, "attack": 19, "attackType": "magic", "range": 148, "attackInterval": 1.8, "projectile": "arcane" }
   },
-  "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 30, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 5, "projectile": "arrow",
+  "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 26, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 5, "projectile": "arrow",
     "upgrades": {
-      "hp":          { "look": "bands", "name": "Thick Walls", "text": "+25% keep HP", "levels": 3, "gold": [200, 320, 480], "crystals": [0, 30, 60], "value": 0.25 },
-      "attack":      { "look": "brazier", "name": "Heavy Bolts", "text": "+35% attack", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.35 },
-      "range":       { "look": "flags", "name": "Watchtower", "text": "+10 range", "levels": 3, "gold": [120, 200, 300], "crystals": [0, 15, 35], "value": 10 },
-      "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+30% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.3 },
-      "well":        { "look": "well", "name": "Crystal Well", "text": "Your keep yields 0.35 crystals per second", "levels": 1, "gold": [900], "crystals": [0], "value": 0.35 },
-      "thorns":      { "look": "spikes", "name": "Thorned Gate", "text": "Reflects 20% of melee damage", "levels": 3, "gold": [140, 230, 350], "crystals": [0, 20, 45], "value": 0.2 }
+      "hp":          { "look": "bands", "name": "Thick Walls", "text": "+35% keep HP", "levels": 3, "gold": [200, 320, 480], "crystals": [0, 30, 60], "value": 0.35 },
+      "attack":      { "look": "brazier", "name": "Heavy Bolts", "text": "+50% attack", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.5 },
+      "range":       { "look": "flags", "name": "Watchtower", "text": "+12 range", "levels": 3, "gold": [120, 200, 300], "crystals": [0, 15, 35], "value": 12 },
+      "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+40% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.4 },
+      "crystal":     { "look": "well", "name": "Keep Crystal", "text": "Raises a crystal behind your keep: safe, with room for one gatherer", "levels": 1, "gold": [500], "crystals": [0], "value": 1 },
+      "thorns":      { "look": "spikes", "name": "Thorned Gate", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [140, 230, 350], "crystals": [0, 20, 45], "value": 0.25 }
     }
   }
 }

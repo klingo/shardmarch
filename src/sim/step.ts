@@ -84,10 +84,6 @@ function runEconomy({ data, game, dt }: Frame) {
     for (const m of s.mines) if (m) income += mine.income + (m.upgrades.income ?? 0) * mine.upgrades.income.value;
     s.gold += income * dt;
     s.stats.goldEarned += income * dt;
-    const well = data.factions[s.faction].keep.upgrades.well;
-    const crystals = (s.keep.upgrades.well ?? 0) * (well?.value ?? 0) * dt;
-    s.crystals += crystals;
-    s.stats.crystalsEarned += crystals;
   }
 }
 
@@ -101,7 +97,7 @@ function newUnit(frame: Frame, home: Structure, type: string, promoted: boolean)
   const { data, game } = frame;
   const side = game.sides[home.side];
   const def = data.factions[side.faction].units[type];
-  const key = { type, level: home.level, perks: [...home.perks], promoted };
+  const key = { type, level: home.level, perks: [...home.perks], promoted, research: { ...home.research } };
   const hp = unitStats(data, side, key).hp;
   return {
     ...key,
@@ -166,12 +162,17 @@ function runBuildings(frame: Frame) {
   }
 }
 
-/** The first deposit, in order of preference, with room for one more gatherer. */
+/** The first open deposit, in order of preference, with room for one more gatherer. */
 function freeDeposit(frame: Frame, u: Unit): DepositId {
-  const { deposits } = frame.data.factions[frame.game.sides[u.side as Side].faction].lodge;
+  const s = frame.game.sides[u.side as Side];
+  const open = frame.data.factions[s.faction].lodge.deposits.filter((d) => !d.needs || s.keep.upgrades[d.needs]);
   const used = (id: DepositId) => frame.units[u.side].filter((o) => o !== u && o.hp > 0 && o.gather?.deposit === id).length;
-  return (deposits.find((d) => used(d.id) < d.limit) ?? deposits[0]).id;
+  return (open.find((d) => used(d.id) < d.limit) ?? open[0]).id;
 }
+
+/** Gatherers behind their own keep are out of reach of everything. */
+const sheltered = (data: GameData, u: Unit) =>
+  u.gather !== undefined && u.side !== HORDE && (u.x - sideX(data, u.side, data.rules.field.keepX - 10)) * direction(u.side) < 0;
 
 /** Moves toward a point and reports whether it has been reached. */
 function moveTo(frame: Frame, u: Unit, x: number, y: number, speed: number): boolean {
@@ -268,7 +269,7 @@ function findTarget(frame: Frame, u: Unit, stats: UnitStats, sight: number): Tar
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const e of foes(frame, u.side)) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || sheltered(data, e)) continue;
     if (e.gather === undefined && !stats.def.canHitAir && statsOfUnit(data, game, e).def.flying) continue;
     const d = gap(u, e, e.radius);
     if (d > sight || !allowed(e.x, d)) continue;
@@ -315,12 +316,22 @@ function runUnit(frame: Frame, u: Unit) {
   const heal = stats.abilities.heal;
   if (heal && u.healCooldown <= 0) healAllies(frame, u, heal);
 
+  // Told to hold, units far from home walk back without stopping to fight.
+  if (s?.stance === 'hold') {
+    const side = u.side as Side;
+    if ((u.x - sideX(data, side, data.rules.field.holdX + 60)) * direction(side) > 0) {
+      u.targetId = 0;
+      moveTo(frame, u, sideX(data, side, data.rules.field.holdX), u.y, stats.speed * slow);
+      return;
+    }
+  }
+
   const sight = heal ? stats.range : Math.max(data.rules.aggroRadius, stats.range + 10);
   const target = currentTarget(frame, u, stats) ?? findTarget(frame, u, stats, sight);
   u.targetId = target?.id ?? 0;
   const speed = stats.speed * slow * (s?.stance === 'charge' ? data.rules.stance.chargeSpeed : 1);
 
-  if (stats.abilities.leap && u.leapCooldown <= 0) leap(frame, u, stats.abilities.leap);
+  if (stats.abilities.leap && u.leapCooldown <= 0 && s?.stance !== 'hold') leap(frame, u, stats.abilities.leap);
 
   if (target && gap(u, target, target.radius) <= stats.range) {
     u.facing = target.x >= u.x ? 1 : -1;
@@ -367,7 +378,7 @@ function leap(frame: Frame, u: Unit, ability: { range: number; cooldown: number 
   let best = ability.range;
   for (const e of foes(frame, u.side)) {
     const def = statsOfUnit(data, game, e).def;
-    if (e.hp <= 0 || def.flying || (!e.gather && def.range < 40)) continue;
+    if (e.hp <= 0 || def.flying || sheltered(data, e) || (!e.gather && def.range < 40)) continue;
     const d = gap(u, e, e.radius);
     if (d > 20 && d < best) {
       best = d;
@@ -428,7 +439,7 @@ function runDefenses(frame: Frame) {
       const reach = stats.range + STRUCTURE_RADIUS[d.kind];
       const prey = foes(frame, d.side)
         .map((e) => ({ e, dist: Math.hypot(e.x - d.x, e.y - d.y) }))
-        .filter((p) => p.e.hp > 0 && p.dist <= reach)
+        .filter((p) => p.e.hp > 0 && p.dist <= reach && !sheltered(data, p.e))
         .sort((a, b) => a.dist - b.dist)
         .slice(0, stats.targets);
       if (!prey.length) continue;
@@ -564,7 +575,7 @@ function runZones(frame: Frame) {
     if (z.kind === 'meteor') {
       let killed = 0;
       for (const u of foes(frame, z.side)) {
-        if (u.hp <= 0 || !inside(z, u)) continue;
+        if (u.hp <= 0 || !inside(z, u) || sheltered(frame.data, u)) continue;
         frame.lastHitBy.set(u.id, z.side);
         frame.struckByPower.add(u.id);
         u.hp -= z.amount;

@@ -26,6 +26,8 @@ export interface Structure {
   xp: number;
   level: number;
   perks: string[];
+  /** Unit research bought at this building, by track. */
+  research: Record<string, number>;
 }
 
 export interface Unit {
@@ -45,6 +47,8 @@ export interface Unit {
   level: number;
   perks: string[];
   promoted: boolean;
+  /** Copied from the building that trained it. */
+  research?: Record<string, number>;
   cooldown: number;
   healCooldown: number;
   leapCooldown: number;
@@ -138,8 +142,6 @@ export interface SideState {
   mines: (Structure | null)[];
   towers: (Structure | null)[];
   keep: Structure;
-  research: Record<string, number>;
-  researchVersion: number;
   stats: SideStats;
 }
 

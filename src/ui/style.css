@@ -221,7 +221,7 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #frontHorde[hidden], #frontMark[hidden] { display: none; }
 
 #invasion {
-  position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 4;
+  position: absolute; left: 50%; top: 44px; transform: translateX(-50%); z-index: 4;
   text-align: center; white-space: nowrap; pointer-events: none;
   padding: 4px 18px 6px; background: rgba(40, 10, 60, 0.85); border: 3px solid #c77bff;
 }
@@ -241,3 +241,7 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #panel .cmd.icons { height: 44px; justify-content: center; }
 .cmd .max { color: var(--gold); font-weight: bold; }
 #panel .cmd.off:has(.max) { opacity: 0.9; filter: none; border-color: var(--gold); cursor: default; }
+#panel .live .chip { display: inline-block; margin: 0 10px 2px 0; font-size: 12px; }
+
+/* Readable over both the filled and the empty part of the bar. */
+.meter.full #meterText { color: #fff; text-shadow: 1px 1px 0 #1a1423, -1px -1px 0 #1a1423, 1px -1px 0 #1a1423, -1px 1px 0 #1a1423; }

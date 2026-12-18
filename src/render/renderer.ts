@@ -1,9 +1,10 @@
 import type { GameData } from '../data/types';
+import type { DepositId } from '../data/types';
 import { depositPosition, slotPosition } from '../sim/layout';
 import { statsOfUnit } from '../sim/stats';
 import { type Game, type GameEvent, HORDE, type Owner, type Side, type Structure, type StructureKind, type Unit } from '../sim/types';
 import { buildingSprite } from './buildings';
-import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
+import { drawBehindUnit, drawNumbers, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
 import { PALETTE as P, unitSprite } from './sprites';
 
 export type SlotGroup = 'plot' | 'mine' | 'tower' | 'keep';
@@ -199,11 +200,9 @@ export class Renderer {
         if (s && visible(s.x)) scene.push({ y: s.y, draw: () => this.drawStructure(game, s) });
       }
     }
-    for (const deposit of [depositPosition(this.data, 0, 'home'), depositPosition(this.data, 1, 'home')]) {
-      scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, false) });
+    for (const deposit of this.deposits(game)) {
+      scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, deposit.rich, deposit.label) });
     }
-    const rich = depositPosition(this.data, 0, 'rich');
-    scene.push({ y: rich.y - 8, draw: () => this.drawCrystals(rich.x, rich.y, true) });
     for (const u of game.units) if (visible(u.x)) scene.push({ y: u.y, draw: () => this.drawUnit(game, u) });
     scene.sort((a, b) => a.y - b.y);
     for (const item of scene) item.draw();
@@ -395,6 +394,14 @@ export class Renderer {
       c.fillRect(s.x - 1, y - 12 + up, 3, 5);
       c.fillRect(s.x - 1, y - 6 + up, 3, 2);
     }
+    // How far the next unit is along.
+    if (s.kind === 'spawner') {
+      const done = Math.min(1, s.timer / faction.spawners[s.type].spawnInterval);
+      c.fillStyle = P.K;
+      c.fillRect(x + 3, y + image.height + 4, image.width - 6, 4);
+      c.fillStyle = '#ffd23f';
+      c.fillRect(x + 4, y + image.height + 5, Math.round((image.width - 8) * done), 2);
+    }
     if (s.kind !== 'mine' && s.hp < s.maxHp) this.bar(s.x, y - 3, s.kind === 'keep' ? 50 : 24, s.hp / s.maxHp, s.side);
   }
 
@@ -410,7 +417,7 @@ export class Renderer {
   private drawUnit(game: Game, u: Unit) {
     const c = this.ctx;
     const def = statsOfUnit(this.data, game, u).def;
-    const look: Look = u.side === HORDE ? { swap: {}, research: {} } : unitLook(this.data.factions[game.sides[u.side].faction], game.sides[u.side], u);
+    const look: Look = u.side === HORDE ? { swap: {}, research: {} } : unitLook(this.data.factions[game.sides[u.side].faction], u);
     const sprite = unitSprite(def.sprite, this.team(game, u.side), u.facing === -1, look.swap);
     const step = u.moving || def.flying ? Math.floor((this.clock * (def.flying ? 5 : def.speed / 5) + u.id) % 2) : 0;
     const scale = u.promoted ? this.data.rules.promoted.scale : 1;
@@ -449,7 +456,26 @@ export class Renderer {
     }
   }
 
-  private drawCrystals(x: number, y: number, rich: boolean) {
+  /** Every crystal on the field, labelled with the player's gatherers and the room there. */
+  private deposits(game: Game) {
+    const s = game.sides[0];
+    const lodge = this.data.factions[s.faction].lodge;
+    const label = (id: DepositId) => {
+      const limit = lodge.deposits.find((d) => d.id === id)!.limit;
+      return `${game.units.filter((u) => u.side === 0 && u.gather?.deposit === id).length}/${limit}`;
+    };
+    const list = [
+      { ...depositPosition(this.data, 0, 'home'), rich: false, label: label('home') },
+      { ...depositPosition(this.data, 0, 'rich'), rich: true, label: label('rich') },
+      { ...depositPosition(this.data, 0, 'enemy'), rich: false, label: label('enemy') },
+    ];
+    if (s.keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 0, 'keep'), rich: false, label: label('keep') });
+    if (game.sides[1].keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 1, 'keep'), rich: false, label: '' });
+    return list;
+  }
+
+  private drawCrystals(x: number, y: number, rich: boolean, label: string) {
+    if (label) drawNumbers(this.ctx, label, Math.round(x), Math.round(this.depthY(y)) - (rich ? 33 : 25));
     const c = this.ctx;
     const base = Math.round(this.depthY(y));
     const shards = rich ? [[-12, 14], [-5, 22], [3, 17], [10, 12], [-1, 9]] : [[-8, 9], [-2, 14], [5, 8]];

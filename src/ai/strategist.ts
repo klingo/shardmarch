@@ -121,19 +121,18 @@ function spend(
 
   // Research and upgrades, worth more the more buildings they affect.
   if (spawners >= 4) {
-    for (const [unit, tracks] of Object.entries(faction.research.units)) {
-      const n = s.plots.filter((b) => b?.kind === 'spawner' && faction.spawners[b.type].unit === unit).length;
-      if (!n) continue;
-      for (const track of tracks) {
-        const level = s.research[`${unit}.${track}`] ?? 0;
+    s.plots.forEach((b, plot) => {
+      if (b?.kind !== 'spawner') return;
+      for (const track of faction.research.units[faction.spawners[b.type].unit] ?? []) {
+        const level = b.research[track] ?? 0;
         if (level >= faction.research.cost.gold.length) continue;
         const stat = faction.research.tracks[track].stat;
-        const gain = stat === 'speed' ? 0.04 : stat === 'range' ? 0.09 : stat === 'regen' ? 0.07 : 0.12;
+        const gain = stat === 'speed' ? 0.06 : stat === 'range' ? 0.15 : stat === 'regen' ? 0.12 : 0.22;
         const cost = { gold: faction.research.cost.gold[level], crystals: faction.research.cost.crystals[level] };
-        add({ type: 'research', unit, track }, params.upgradeBias * n * gain * per100(cost) * 1.6);
+        add({ type: 'research', plot, track }, params.upgradeBias * (values[b.type] ?? 1) * gain * per100(cost) * 1.6);
       }
-    }
-    const gains: Record<string, number> = { spawnSpeed: 0.12, twin: 0.1, promote: 0.07, hp: threatened ? 0.04 : 0.01 };
+    });
+    const gains: Record<string, number> = { spawnSpeed: 0.2, twin: 0.18, promote: 0.12, hp: threatened ? 0.06 : 0.01 };
     s.plots.forEach((b, index) => {
       if (b?.kind !== 'spawner') return;
       for (const [upgrade, def] of Object.entries(upgradesFor(data, game, b))) {

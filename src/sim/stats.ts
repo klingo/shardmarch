@@ -22,17 +22,18 @@ export interface UnitKey {
   level: number;
   perks: string[];
   promoted: boolean;
+  research?: Record<string, number>;
 }
 
-const cache = new WeakMap<SideState, { version: number; data: GameData; map: Map<string, UnitStats> }>();
+const cache = new WeakMap<SideState, { data: GameData; map: Map<string, UnitStats> }>();
 
 export function unitStats(data: GameData, side: SideState, unit: UnitKey): UnitStats {
   let entry = cache.get(side);
-  if (!entry || entry.version !== side.researchVersion || entry.data !== data) {
-    entry = { version: side.researchVersion, data, map: new Map() };
+  if (!entry || entry.data !== data) {
+    entry = { data, map: new Map() };
     cache.set(side, entry);
   }
-  const key = `${unit.type}|${unit.level}|${unit.promoted}|${unit.perks.join(',')}`;
+  const key = `${unit.type}|${unit.level}|${unit.promoted}|${unit.perks.join(',')}|${Object.entries(unit.research ?? {}).join(';')}`;
   let stats = entry.map.get(key);
   if (!stats) entry.map.set(key, (stats = computeStats(data, side, unit)));
   return stats;
@@ -50,7 +51,7 @@ function computeStats(data: GameData, side: SideState, unit: UnitKey): UnitStats
   };
 
   for (const id of faction.research.units[unit.type] ?? []) {
-    const level = side.research[`${unit.type}.${id}`] ?? 0;
+    const level = unit.research?.[id] ?? 0;
     if (level) apply(faction.research.tracks[id], level);
   }
   for (const id of unit.perks) {
