@@ -1,0 +1,491 @@
+import './ui/style.css';
+import { createBrain, type Difficulty } from './ai';
+import type { Brain } from './ai/brain';
+import { audioSettings, type Effect, play, startAudio } from './audio/synth';
+import { loadGameData } from './data/browser';
+import { Renderer, type Slot, type View } from './render/renderer';
+import { applyCommand, type Command, quote } from './sim/commands';
+import { createGame } from './sim/create';
+import { step } from './sim/step';
+import type { Game } from './sim/types';
+import { buildCards, fillActions, fillBuildBar, Hud, type Placing } from './ui/hud';
+import { ACHIEVEMENTS, clock, earned, load, recordMatch, save, unlock } from './ui/records';
+
+const data = loadGameData();
+const saved = load();
+audioSettings.sound = saved.sound;
+audioSettings.music = saved.music;
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const canvas = $<HTMLCanvasElement>('field');
+const minimap = $<HTMLCanvasElement>('minimap');
+const renderer = new Renderer(canvas, data);
+const hud = new Hud(data);
+const factionId = Object.keys(data.factions)[0];
+const faction = data.factions[factionId];
+
+let game: Game;
+let brain: Brain;
+let difficulty: Difficulty = 'normal';
+let nextThink = 0;
+let running = false;
+let paused = false;
+let speed = 1;
+let pending = 0;
+let lastFrame = performance.now();
+let selected: Slot | null = null;
+let hover: Slot | null = null;
+let placing: Placing = null;
+let aiming: string | null = null;
+let mouse = { x: -1, y: -1, inside: false };
+let drag: { x: number; camera: number; moved: boolean } | null = null;
+let minimapDrag = false;
+const keys = new Set<string>();
+
+function start(chosen: Difficulty) {
+  difficulty = chosen;
+  const seed = Math.floor(Math.random() * 1e9);
+  game = createGame(data, { seed, factions: [factionId, factionId] });
+  brain = createBrain(data, chosen, seed + 1);
+  nextThink = 1;
+  pending = 0;
+  paused = false;
+  speed = 1;
+  selected = placing = aiming = null;
+  renderer.reset();
+  hud.reset();
+  fillBuildBar(data, factionId, faction.teamColors.left);
+  fillActions(data, factionId);
+  $('overlay').hidden = true;
+  running = true;
+  renderer.resize();
+  updateControls();
+  startAudio();
+}
+
+// Commands -------------------------------------------------------------------
+
+const SOUNDS: Partial<Record<Command['type'], Effect>> = {
+  build: 'build', mine: 'build', tower: 'build', upgrade: 'levelup', research: 'levelup', perk: 'levelup',
+  stance: 'horn', demolish: 'destroyed', deposit: 'click',
+};
+
+function issue(command: Command): boolean {
+  if (!running) return false;
+  const result = quote(data, game, 0, command);
+  if (!result.ok) {
+    if (result.reason !== 'Already active') {
+      toast(result.reason!);
+      play('deny');
+    }
+    return false;
+  }
+  applyCommand(data, game, 0, command);
+  const sound = SOUNDS[command.type];
+  if (sound) play(sound);
+  // The next step clears the events, so a cast power is shown right away.
+  if (command.type === 'power') showPower(game.events.length - 1);
+  return true;
+}
+
+function showPower(from: number) {
+  for (const e of game.events.slice(from)) {
+    if (e.type !== 'power') continue;
+    renderer.addEvents([e]);
+    play(e.kind as Effect);
+  }
+}
+
+let toastTimer = 0;
+function toast(message: string) {
+  $('toast').textContent = message;
+  $('toast').classList.add('show');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => $('toast').classList.remove('show'), 2200);
+}
+
+function placeAt(slot: Slot, what: NonNullable<Placing>): boolean {
+  if (slot.group !== what.group) return false;
+  const command: Command =
+    what.group === 'plot' ? { type: 'build', plot: slot.index, building: what.id }
+    : what.group === 'mine' ? { type: 'mine', slot: slot.index }
+    : { type: 'tower', slot: slot.index, tower: what.id };
+  return issue(command);
+}
+
+const quoteSlotFree = (slot: Slot) => {
+  const side = game.sides[0];
+  return slot.group !== 'keep' && (slot.group === 'plot' ? side.plots : slot.group === 'mine' ? side.mines : side.towers)[slot.index] === null;
+};
+
+function chooseCard(id: string, keepPlacing = false) {
+  const card = buildCards(data, factionId).find((c) => c.id === id);
+  if (!card || !running) return;
+  aiming = null;
+  const side = game.sides[0];
+  const list = card.group === 'plot' ? side.plots : card.group === 'mine' ? side.mines : side.towers;
+  // An empty slot that is already selected is built on straight away.
+  if (selected?.group === card.group && list[selected.index] === null && !keepPlacing) {
+    placeAt(selected, card);
+    return;
+  }
+  if (!list.includes(null)) return toast('No free plot of that kind');
+  placing = placing?.id === id ? null : { group: card.group, id };
+  selected = null;
+  play('click');
+}
+
+function choosePower(id: string) {
+  if (!running) return;
+  if (game.sides[0].meter < faction.powers[id].cost) {
+    toast('Commander meter too low');
+    return play('deny');
+  }
+  placing = null;
+  aiming = aiming === id ? null : id;
+  play('click');
+}
+
+// Menus ----------------------------------------------------------------------
+
+function screen(html: string) {
+  $('overlay').innerHTML = `<div class="window">${html}</div>`;
+  $('overlay').hidden = false;
+}
+
+function mainMenu() {
+  running = false;
+  screen(`
+    <h1>Shardmarch</h1>
+    <p class="tagline">Raise your buildings, march your armies, break their keep.</p>
+    <div class="stack">
+      <button data-start="easy">Easy <small>a relaxed first battle</small></button>
+      <button data-start="normal">Normal <small>a steady opponent</small></button>
+      <button data-start="hard">Hard <small>counters your army, same rules and income as you</small></button>
+    </div>
+    <div class="row">
+      <button data-screen="help">How to play</button>
+      <button data-screen="achievements">Achievements</button>
+      <button data-screen="records">Records</button>
+    </div>`);
+}
+
+const back = `<button data-screen="menu">Back</button>`;
+
+const SCREENS: Record<string, () => void> = {
+  menu: mainMenu,
+  help: () =>
+    screen(`
+      <h2>How to play</h2>
+      <ul>
+        <li>Buildings train units for free, forever. Units march and fight on their own.</li>
+        <li><b>Gold</b> comes from your keep, Gold Mines and defeated enemies. <b>Crystals</b> come from Gatherer Lodges, which take up a building plot.</li>
+        <li>Every unit has an attack type and an armor type. Hover a card to see what it beats.</li>
+        <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
+        <li>Defeating enemies fills the commander meter for Meteor, Healing Rain and Frost Nova.</li>
+        <li>Switch your army between Advance, Hold and Charge.</li>
+        <li>After ${data.rules.pacing.shardstormStart / 60} minutes the Shardstorm starts wearing down both keeps.</li>
+      </ul>
+      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E powers · A/D or arrows scroll · H home · Space pause · F speed · Esc cancel</p>
+      ${back}`),
+  achievements: () =>
+    screen(`<h2>Achievements</h2><ul class="list">${ACHIEVEMENTS.map(
+      (a) => `<li class="${saved.unlocked.includes(a.id) ? 'done' : ''}"><b>${saved.unlocked.includes(a.id) ? '★' : '☆'} ${a.name}</b> ${a.text}</li>`,
+    ).join('')}</ul>${back}`),
+  records: () =>
+    screen(`<h2>Records</h2>
+      <p>Fastest wins: ${(['easy', 'normal', 'hard'] as const).map((d) => `${d} ${saved.fastest[d] ? clock(saved.fastest[d]!) : '—'}`).join(' · ')}</p>
+      <ul class="list">${
+        saved.history.map((r) => `<li>${r.date} · ${r.difficulty} · <b>${r.result}</b> in ${clock(r.seconds)} · ${r.kills} kills</li>`).join('') ||
+        '<li>No matches yet.</li>'
+      }</ul>${back}`),
+};
+
+function pauseMenu() {
+  paused = true;
+  screen(`<h2>Paused</h2><div class="stack">
+    <button data-action="resume">Resume</button>
+    <button data-action="music">Music: ${audioSettings.music ? 'on' : 'off'}</button>
+    <button data-action="sound">Sound effects: ${audioSettings.sound ? 'on' : 'off'}</button>
+    <button data-screen="menu">Give up and return to menu</button></div>`);
+}
+
+function resume() {
+  paused = false;
+  $('overlay').hidden = true;
+  updateControls();
+}
+
+function endScreen(fresh: string[]) {
+  const [me, foe] = game.sides;
+  const title = game.winner === 0 ? 'Victory!' : game.winner === 1 ? 'Defeat' : 'Draw';
+  const row = (name: string, a: number, b: number) => `<tr><td>${name}</td><td>${Math.round(a)}</td><td>${Math.round(b)}</td></tr>`;
+  screen(`<h1>${title}</h1><p>${difficulty} · ${clock(game.time)}</p>
+    <table><tr><th></th><th>You</th><th>Enemy</th></tr>
+      ${row('Enemies defeated', me.stats.kills, foe.stats.kills)}
+      ${row('Units trained', me.stats.spawned, foe.stats.spawned)}
+      ${row('Gold earned', me.stats.goldEarned, foe.stats.goldEarned)}
+      ${row('Crystals gathered', me.stats.crystalsEarned, foe.stats.crystalsEarned)}
+      ${row('Highest building level', me.stats.maxLevel, foe.stats.maxLevel)}
+    </table>
+    ${fresh.length ? `<p class="unlocked">Unlocked: ${fresh.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!.name).join(', ')}</p>` : ''}
+    <div class="row"><button data-start="${difficulty}">Play again</button><button data-screen="menu">Main menu</button></div>`);
+}
+
+function updateControls() {
+  $('pause').textContent = paused ? '▶' : '❚❚';
+  $('speed').textContent = `${speed}×`;
+  $('mute').textContent = audioSettings.sound || audioSettings.music ? '♪' : '✕';
+}
+
+function setAudio(sound: boolean, music: boolean) {
+  audioSettings.sound = saved.sound = sound;
+  audioSettings.music = saved.music = music;
+  save(saved);
+  updateControls();
+}
+
+// Input ----------------------------------------------------------------------
+
+document.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLElement>('button');
+  if (!target) return;
+  const { start: level, screen: page, action, card, cmd, power } = target.dataset;
+  if (level) start(level as Difficulty);
+  else if (page) SCREENS[page]();
+  else if (action === 'resume') resume();
+  else if (action === 'music') (setAudio(audioSettings.sound, !audioSettings.music), pauseMenu());
+  else if (action === 'sound') (setAudio(!audioSettings.sound, audioSettings.music), pauseMenu());
+  else if (card) chooseCard(card);
+  else if (cmd) issue(JSON.parse(cmd));
+  else if (power) choosePower(power);
+  else if (target.id === 'pause' && running) (paused ? resume() : pauseMenu(), updateControls());
+  else if (target.id === 'speed') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
+  else if (target.id === 'mute') {
+    const on = !(audioSettings.sound || audioSettings.music);
+    setAudio(on, on);
+  }
+  target.blur();
+});
+
+document.addEventListener('pointermove', (event) => {
+  const tip = (event.target as HTMLElement).closest?.<HTMLElement>('[data-tip]');
+  const box = $('tooltip');
+  box.hidden = !tip;
+  if (!tip) return;
+  box.textContent = tip.dataset.tip!;
+  const x = Math.min(window.innerWidth - box.offsetWidth - 8, event.clientX + 14);
+  const above = event.clientY - box.offsetHeight - 14;
+  box.style.left = `${Math.max(8, x)}px`;
+  box.style.top = `${above > 8 ? above : event.clientY + 18}px`;
+});
+
+const canvasPoint = (event: PointerEvent) => {
+  const box = canvas.getBoundingClientRect();
+  return { x: (event.clientX - box.left) / renderer.scale, y: (event.clientY - box.top) / renderer.scale };
+};
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (!running) return;
+  if (event.button === 2) {
+    placing = aiming = selected = null;
+    return;
+  }
+  canvas.setPointerCapture(event.pointerId);
+  drag = { x: event.clientX, camera: renderer.camera, moved: false };
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  mouse = { ...canvasPoint(event), inside: true };
+  if (drag) {
+    const dx = (event.clientX - drag.x) / renderer.scale;
+    if (Math.abs(dx) > 4) drag.moved = true;
+    if (drag.moved) renderer.camera = drag.camera - dx;
+  }
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  const clicked = drag && !drag.moved;
+  drag = null;
+  if (!clicked || !running) return;
+  const point = canvasPoint(event);
+  if (aiming) {
+    const world = renderer.toWorld(point.x, point.y);
+    if (issue({ type: 'power', power: aiming, ...world })) aiming = null;
+    return;
+  }
+  const slot = renderer.slotAt(point.x, point.y, 0, game);
+  const free = slot !== null && slot.group === placing?.group && quoteSlotFree(slot);
+  if (placing && slot && free) {
+    if (placeAt(slot, placing) && !event.shiftKey) {
+      placing = null;
+      selected = slot;
+    }
+    return;
+  }
+  placing = null;
+  selected = slot;
+});
+
+canvas.addEventListener('pointerleave', () => (mouse.inside = false));
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  renderer.camera += (event.deltaX || event.deltaY) / renderer.scale;
+}, { passive: false });
+
+const jumpTo = (event: PointerEvent) => {
+  const box = minimap.getBoundingClientRect();
+  renderer.camera = ((event.clientX - box.left) / box.width) * data.rules.field.width - renderer.width / 2;
+};
+minimap.addEventListener('pointerdown', (event) => {
+  minimapDrag = true;
+  minimap.setPointerCapture(event.pointerId);
+  jumpTo(event);
+});
+minimap.addEventListener('pointermove', (event) => minimapDrag && jumpTo(event));
+minimap.addEventListener('pointerup', () => (minimapDrag = false));
+
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (!running || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (key === 'escape') {
+    if (placing || aiming || selected) placing = aiming = selected = null;
+    else if (paused) resume();
+    else pauseMenu();
+    return updateControls();
+  }
+  if (key === ' ') {
+    event.preventDefault();
+    if (paused) resume();
+    else pauseMenu();
+    return updateControls();
+  }
+  if (paused) return;
+  keys.add(key);
+  if (event.repeat) return;
+  const stances = { z: 'advance', x: 'hold', c: 'charge' } as const;
+  const powers = Object.keys(faction.powers);
+  const card = buildCards(data, factionId).find((c) => c.key.toLowerCase() === key);
+  if (card) chooseCard(card.id, event.shiftKey);
+  else if (key in stances) issue({ type: 'stance', stance: stances[key as keyof typeof stances] });
+  else if ('qwe'.includes(key) && powers['qwe'.indexOf(key)]) choosePower(powers['qwe'.indexOf(key)]);
+  else if (key === 'f') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
+  else if (key === 'h') renderer.camera = 0;
+});
+window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+window.addEventListener('blur', () => keys.clear());
+window.addEventListener('resize', () => renderer.resize());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && running && !paused) {
+    pauseMenu();
+    updateControls();
+  }
+});
+
+// Loop -----------------------------------------------------------------------
+
+function finish() {
+  running = false;
+  recordMatch(saved, game, difficulty);
+  const fresh = unlock(saved, earned(game, difficulty));
+  play(game.winner === 0 ? 'win' : 'lose');
+  window.setTimeout(() => endScreen(fresh), 1500);
+}
+
+/** Runs the simulation and the computer opponent for the elapsed time. */
+function advance(dt: number) {
+  const tick = 1 / data.rules.tickRate;
+  pending += dt * speed;
+  while (pending >= tick && game.winner === null) {
+    pending -= tick;
+    if (game.time >= nextThink) {
+      nextThink = game.time + brain.interval;
+      const before = game.events.length;
+      brain.think(data, game, 1, (c) => applyCommand(data, game, 1, c));
+      showPower(before);
+    }
+    step(data, game);
+    renderer.addEvents(game.events);
+    for (const e of game.events) {
+      // Only what is on screen can be heard.
+      if (e.x < renderer.camera - 40 || e.x > renderer.camera + renderer.width + 40) continue;
+      if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup') play(e.type);
+      else if (e.type === 'impact' && e.kind === 'meteor') play('destroyed');
+    }
+  }
+}
+
+function scroll(dt: number) {
+  let direction = 0;
+  if (keys.has('a') || keys.has('arrowleft')) direction -= 1;
+  if (keys.has('d') || keys.has('arrowright')) direction += 1;
+  if (mouse.inside && !drag) {
+    if (mouse.x < 14) direction -= 1;
+    else if (mouse.x > renderer.width - 14) direction += 1;
+  }
+  renderer.camera += direction * 420 * dt;
+}
+
+let achievementCheck = 0;
+
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (!game) return;
+  if (running && !paused) {
+    advance(dt);
+    scroll(dt);
+    achievementCheck += dt;
+    if (achievementCheck > 2) {
+      achievementCheck = 0;
+      for (const id of unlock(saved, earned(game, difficulty))) toast(`Achievement: ${ACHIEVEMENTS.find((a) => a.id === id)!.name}`);
+    }
+    if (game.winner !== null) finish();
+  }
+  hover = mouse.inside && !drag?.moved ? renderer.slotAt(mouse.x, mouse.y, 0, game) : null;
+  canvas.style.cursor = aiming ? 'crosshair' : drag?.moved ? 'grabbing' : hover ? 'pointer' : 'grab';
+  const view: View = {
+    selected,
+    hover,
+    placing: placing?.group ?? null,
+    aim: aiming && mouse.inside ? { ...renderer.toWorld(mouse.x, mouse.y), radius: faction.powers[aiming].radius } : null,
+  };
+  renderer.draw(game, view, paused ? 0 : dt);
+  minimap.width = minimap.clientWidth;
+  renderer.drawMinimap(minimap, game);
+  hud.update(game, selected, placing);
+  $('hint').textContent = running && !paused ? (aiming ? `Click the battlefield to cast ${faction.powers[aiming].name} (right-click cancels)` : hud.tip(game)) : '';
+}
+
+// Development-only helper for testing late-game situations quickly.
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    shardmarch: {
+      game: () => game,
+      select: (slot: Slot) => (selected = slot),
+      /** Lets a computer player take over the left side and skips ahead. */
+      forward(seconds: number, kind: Difficulty = 'hard') {
+        const me = createBrain(data, kind, 5);
+        const end = game.time + seconds;
+        let mine = 0;
+        while (game.time < end && game.winner === null) {
+          if (game.time >= mine) {
+            mine = game.time + me.interval;
+            me.think(data, game, 0, (c) => applyCommand(data, game, 0, c));
+          }
+          advance(1 / data.rules.tickRate / speed);
+        }
+      },
+    },
+  });
+}
+
+// An empty battlefield behind the menu.
+game = createGame(data, { seed: 1 });
+fillBuildBar(data, factionId, faction.teamColors.left);
+fillActions(data, factionId);
+renderer.resize();
+mainMenu();
+requestAnimationFrame(frame);

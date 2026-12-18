@@ -1,0 +1,537 @@
+import type { GameData } from '../data/types';
+import { depositPosition, slotPosition } from '../sim/layout';
+import type { Game, GameEvent, Side, Structure, StructureKind, Unit } from '../sim/types';
+import { buildingSprite } from './buildings';
+import { PALETTE as P, unitSprite } from './sprites';
+
+export type SlotGroup = 'plot' | 'mine' | 'tower' | 'keep';
+export interface Slot {
+  group: SlotGroup;
+  index: number;
+}
+
+export interface View {
+  selected: Slot | null;
+  hover: Slot | null;
+  /** Slot groups to highlight because something is waiting to be placed. */
+  placing: 'plot' | 'mine' | 'tower' | null;
+  aim: { x: number; y: number; radius: number } | null;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  gravity: number;
+  life: number;
+  max: number;
+  color: string;
+  size: number;
+}
+
+interface Ring {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  max: number;
+  color: string;
+}
+
+export const SLOT_KIND: Record<SlotGroup, StructureKind> = { plot: 'spawner', mine: 'mine', tower: 'tower', keep: 'keep' };
+const SLOT_SIZE: Record<SlotGroup, [number, number]> = { plot: [38, 34], mine: [36, 30], tower: [22, 44], keep: [62, 76] };
+
+/** A repeatable pseudo-random number, for scenery that must not flicker. */
+const noise = (n: number) => {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export class Renderer {
+  camera = 0;
+  width = 640;
+  height = 300;
+  scale = 3;
+  private ctx: CanvasRenderingContext2D;
+  private particles: Particle[] = [];
+  private rings: Ring[] = [];
+  private shake = 0;
+  private clock = 0;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private data: GameData,
+  ) {
+    this.ctx = canvas.getContext('2d')!;
+  }
+
+  reset() {
+    this.particles = [];
+    this.rings = [];
+    this.camera = 0;
+  }
+
+  resize() {
+    const box = this.canvas.parentElement!.getBoundingClientRect();
+    this.scale = Math.max(2, Math.round(box.height / 215));
+    this.width = Math.ceil(box.width / this.scale);
+    this.height = Math.ceil(box.height / this.scale);
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
+    this.canvas.style.width = `${this.width * this.scale}px`;
+    this.canvas.style.height = `${this.height * this.scale}px`;
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  clampCamera() {
+    const max = Math.max(0, this.data.rules.field.width - this.width);
+    this.camera = Math.max(0, Math.min(max, this.camera));
+  }
+
+  private get groundTop() {
+    return Math.round(this.height * 0.3);
+  }
+
+  /** Screen y for a depth position on the battlefield. */
+  private depthY(y: number) {
+    const top = this.groundTop + 30;
+    const bottom = this.height - 14;
+    return top + (y / this.data.rules.field.depth) * (bottom - top);
+  }
+
+  toWorld(screenX: number, screenY: number) {
+    const top = this.groundTop + 30;
+    const bottom = this.height - 14;
+    return { x: screenX + this.camera, y: ((screenY - top) / (bottom - top)) * this.data.rules.field.depth };
+  }
+
+  private slotRect(side: Side, group: SlotGroup, index: number) {
+    const pos = slotPosition(this.data, side, SLOT_KIND[group], index);
+    const [w, h] = SLOT_SIZE[group];
+    return { x: pos.x - w / 2, y: this.depthY(pos.y) - h + 6, w, h, pos };
+  }
+
+  /** The player's slot under a canvas position, front-most first. */
+  slotAt(screenX: number, screenY: number, side: Side, game: Game): Slot | null {
+    const s = game.sides[side];
+    const slots: Slot[] = [
+      { group: 'keep', index: 0 },
+      ...s.plots.map((_, index): Slot => ({ group: 'plot', index })),
+      ...s.mines.map((_, index): Slot => ({ group: 'mine', index })),
+      ...s.towers.map((_, index): Slot => ({ group: 'tower', index })),
+    ];
+    let best: Slot | null = null;
+    let bestY = -Infinity;
+    for (const slot of slots) {
+      const r = this.slotRect(side, slot.group, slot.index);
+      const wx = screenX + this.camera;
+      if (wx >= r.x && wx <= r.x + r.w && screenY >= r.y && screenY <= r.y + r.h && r.pos.y > bestY) {
+        best = slot;
+        bestY = r.pos.y;
+      }
+    }
+    return best;
+  }
+
+  /** Turns simulation events into particles. */
+  addEvents(events: GameEvent[]) {
+    for (const e of events) {
+      const y = this.depthY(e.y);
+      if (e.type === 'death') this.burst(e.x, y - 6, [P.R, P.m, P.K], 7, 40);
+      else if (e.type === 'destroyed') {
+        this.burst(e.x, y - 14, [P.N, P.W, P.O, P.D], 40, 80);
+        this.shake = 0.3;
+      } else if (e.type === 'melee') this.burst(e.x, y - 7, [P.H, P.Y], 2, 30);
+      else if (e.type === 'heal') this.particles.push({ x: e.x, y: y - 14, vx: 0, vy: -14, gravity: 0, life: 0.7, max: 0.7, color: '#7dff8a', size: 0 });
+      else if (e.type === 'spawn') this.burst(e.x, y - 4, e.promoted ? [P.G, P.Y] : [P.E], e.promoted ? 8 : 3, 20);
+      else if (e.type === 'levelup') this.burst(e.x, y - 24, [P.G, P.Y, P.H], 24, 55);
+      else if (e.type === 'leap') this.burst(e.x, y - 4, [P.E, P.n], 6, 30);
+      else if (e.type === 'power') {
+        const color = e.kind === 'meteor' ? '#ff8a3a' : e.kind === 'healRain' ? '#7dff8a' : '#9fe8ff';
+        this.rings.push({ x: e.x, y, radius: e.radius, life: 1, max: 1, color });
+      } else if (e.type === 'impact') {
+        if (e.kind === 'meteor') {
+          this.burst(e.x, y, [P.O, P.Y, P.R, P.D], 70, 120);
+          this.rings.push({ x: e.x, y, radius: e.radius, life: 0.5, max: 0.5, color: '#ffd27a' });
+          this.shake = 0.45;
+        } else {
+          this.burst(e.x, y - 5, e.kind === 'fireball' ? [P.O, P.Y] : [P.P, P.C], 12, 50);
+        }
+      }
+    }
+  }
+
+  private burst(x: number, y: number, colors: string[], count: number, speed: number) {
+    if (this.particles.length > 700) return;
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const v = speed * (0.3 + Math.random() * 0.7);
+      this.particles.push({
+        x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v - speed * 0.5, gravity: 120,
+        life: 0.3 + Math.random() * 0.4, max: 0.7, color: colors[i % colors.length], size: 1 + (i % 3 === 0 ? 1 : 0),
+      });
+    }
+  }
+
+  draw(game: Game, view: View, dt: number) {
+    const c = this.ctx;
+    this.clock += dt;
+    this.clampCamera();
+    this.shake = Math.max(0, this.shake - dt);
+    const jitter = this.shake > 0 ? Math.round((Math.random() - 0.5) * 8 * this.shake) : 0;
+    const cam = Math.round(this.camera) + jitter;
+
+    this.drawBackdrop(cam);
+    c.save();
+    c.translate(-cam, 0);
+    this.drawGround(cam);
+    this.drawSlots(game, view);
+
+    // Everything standing on the ground is painted back to front.
+    const scene: { y: number; draw: () => void }[] = [];
+    const visible = (x: number) => x > cam - 50 && x < cam + this.width + 50;
+    for (const side of game.sides) {
+      for (const s of [side.keep, ...side.plots, ...side.mines, ...side.towers]) {
+        if (s && visible(s.x)) scene.push({ y: s.y, draw: () => this.drawStructure(game, s) });
+      }
+    }
+    for (const deposit of [depositPosition(this.data, 0, 'home'), depositPosition(this.data, 1, 'home')]) {
+      scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, false) });
+    }
+    const rich = depositPosition(this.data, 0, 'rich');
+    scene.push({ y: rich.y - 8, draw: () => this.drawCrystals(rich.x, rich.y, true) });
+    for (const u of game.units) if (visible(u.x)) scene.push({ y: u.y, draw: () => this.drawUnit(game, u) });
+    scene.sort((a, b) => a.y - b.y);
+    for (const item of scene) item.draw();
+
+    this.drawZones(game);
+    this.drawProjectiles(game);
+    this.drawParticles(dt);
+    if (view.aim) this.ellipse(view.aim.x, this.depthY(view.aim.y), view.aim.radius, '#fff');
+    c.restore();
+  }
+
+  private drawBackdrop(cam: number) {
+    const c = this.ctx;
+    const horizon = this.groundTop;
+    const sky = ['#2c2a5a', '#3d3d78', '#55589a', '#7b7fb8', '#b48fb0', '#e8a58c', '#f6c98f'];
+    sky.forEach((color, i) => {
+      c.fillStyle = color;
+      c.fillRect(0, Math.floor((i * horizon) / sky.length), this.width, Math.ceil(horizon / sky.length) + 1);
+    });
+    c.fillStyle = '#ffe9b0';
+    c.fillRect(Math.round(this.width * 0.72 - cam * 0.03), Math.round(horizon * 0.35), 16, 16);
+    const hills = (speed: number, color: string, height: number, step: number, seed: number) => {
+      c.fillStyle = color;
+      const offset = cam * speed;
+      for (let x = -step; x < this.width + step; x += 3) {
+        const at = (x + offset) / step;
+        const i = Math.floor(at);
+        const t = at - i;
+        const h = height * (0.35 + 0.65 * (noise(i + seed) * (1 - t) + noise(i + 1 + seed) * t));
+        c.fillRect(x, horizon - Math.round(h), 3, Math.round(h) + 1);
+      }
+    };
+    hills(0.15, '#5a4f7d', horizon * 0.62, 90, 3);
+    hills(0.35, '#3f4a68', horizon * 0.36, 55, 41);
+    hills(0.6, '#2f4a4f', horizon * 0.17, 14, 77);
+  }
+
+  private drawGround(cam: number) {
+    const c = this.ctx;
+    const top = this.groundTop;
+    const width = this.data.rules.field.width;
+    c.fillStyle = '#4c7a45';
+    c.fillRect(cam - 8, top, this.width + 16, this.height - top);
+    c.fillStyle = '#3f6a3c';
+    c.fillRect(cam - 8, top, this.width + 16, 3);
+    // Worn path down the middle.
+    const mid = this.depthY(50);
+    c.fillStyle = '#8a7650';
+    c.fillRect(this.data.rules.field.keepX, mid - 7, width - 2 * this.data.rules.field.keepX, 14);
+    for (let i = Math.floor(cam / 11) - 1; i * 11 < cam + this.width + 11; i++) {
+      const x = i * 11 + noise(i) * 8;
+      const y = top + 6 + noise(i + 500) * (this.height - top - 10);
+      c.fillStyle = noise(i + 900) > 0.5 ? '#5d8f4f' : '#3f6a3c';
+      c.fillRect(Math.round(x), Math.round(y), 2, 1);
+      c.fillRect(Math.round(x) + 1, Math.round(y) - 1, 1, 1);
+      if (noise(i + 1300) > 0.92) {
+        c.fillStyle = noise(i + 7) > 0.5 ? '#e8dcc0' : '#d88ab0';
+        c.fillRect(Math.round(x) + 4, Math.round(y) + 3, 2, 2);
+      }
+      c.fillStyle = '#a08c62';
+      c.fillRect(Math.round(x), Math.round(mid - 5 + noise(i + 60) * 9), 2, 1);
+    }
+  }
+
+  private drawSlots(game: Game, view: View) {
+    const c = this.ctx;
+    const s = game.sides[0];
+    const groups = { plot: s.plots, mine: s.mines, tower: s.towers };
+    for (const [group, list] of Object.entries(groups) as ['plot' | 'mine' | 'tower', (Structure | null)[]][]) {
+      list.forEach((structure, index) => {
+        const r = this.slotRect(0, group, index);
+        const baseY = Math.round(this.depthY(r.pos.y));
+        const hovered = view.hover?.group === group && view.hover.index === index;
+        const selected = view.selected?.group === group && view.selected.index === index;
+        if (!structure) {
+          c.fillStyle = view.placing === group ? (hovered ? '#fff' : '#ffe27a') : hovered || selected ? '#fff' : '#2f5130';
+          const w = group === 'tower' ? 16 : 30;
+          const x = Math.round(r.pos.x - w / 2);
+          for (let i = 0; i < w; i += 4) {
+            c.fillRect(x + i, baseY - 6, 2, 1);
+            c.fillRect(x + i, baseY + 4, 2, 1);
+          }
+          c.fillRect(x, baseY - 3, 1, 4);
+          c.fillRect(x + w - 1, baseY - 3, 1, 4);
+          if (view.placing === group || hovered) {
+            c.fillRect(Math.round(r.pos.x) - 3, baseY - 1, 7, 1);
+            c.fillRect(Math.round(r.pos.x), baseY - 4, 1, 7);
+          }
+        }
+      });
+    }
+    const chosen = view.selected ?? view.hover;
+    if (chosen) {
+      const r = this.slotRect(0, chosen.group, chosen.index);
+      c.strokeStyle = view.selected ? '#ffe27a' : '#ffffff';
+      c.lineWidth = 1;
+      c.strokeRect(Math.round(r.x) - 0.5, Math.round(r.y) - 0.5, r.w + 1, r.h + 1);
+    }
+    // Attack ranges of a selected tower or keep.
+    if (view.selected?.group === 'tower' || view.selected?.group === 'keep') {
+      const target = view.selected.group === 'keep' ? s.keep : s.towers[view.selected.index];
+      if (target) {
+        const faction = this.data.factions[s.faction];
+        const def = target.kind === 'keep' ? faction.keep : faction.towers[target.type];
+        const ups = target.kind === 'keep' ? faction.keep.upgrades : faction.towerUpgrades;
+        this.ellipse(target.x, this.depthY(target.y), def.range + (target.upgrades.range ?? 0) * ups.range.value, '#ffe27a');
+      }
+    }
+  }
+
+  private ellipse(x: number, y: number, radius: number, color: string) {
+    const c = this.ctx;
+    const squash = (this.height - 14 - this.groundTop - 30) / this.data.rules.field.depth;
+    c.fillStyle = color;
+    const steps = Math.max(24, Math.round(radius / 2));
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2 + this.clock * 0.5;
+      c.fillRect(Math.round(x + Math.cos(a) * radius), Math.round(y + Math.sin(a) * radius * squash), 2, 1);
+    }
+  }
+
+  private team(game: Game, side: Side): [string, string] {
+    const colors = this.data.factions[game.sides[side].faction].teamColors;
+    return side === 0 ? colors.left : colors.right;
+  }
+
+  private drawStructure(game: Game, s: Structure) {
+    const c = this.ctx;
+    const faction = this.data.factions[game.sides[s.side].faction];
+    const name =
+      s.kind === 'keep' ? faction.keep.sprite
+      : s.kind === 'mine' ? faction.goldMine.sprite
+      : s.kind === 'lodge' ? faction.lodge.sprite
+      : s.kind === 'tower' ? faction.towers[s.type].sprite
+      : faction.spawners[s.type].sprite;
+    const image = buildingSprite(name, this.team(game, s.side), s.side === 1);
+    const x = Math.round(s.x - image.width / 2);
+    const y = Math.round(this.depthY(s.y) - image.height + 6);
+    c.fillStyle = 'rgba(20,20,30,0.3)';
+    c.fillRect(x + 2, y + image.height - 3, image.width - 4, 4);
+    c.drawImage(image, x, y);
+    if (game.time - s.attackedAt < 0.08) {
+      c.fillStyle = 'rgba(255,255,255,0.35)';
+      c.fillRect(x + 4, y + image.height / 2, image.width - 8, image.height / 2 - 4);
+    }
+    for (let i = 1; i < s.level; i++) {
+      c.fillStyle = P.K;
+      c.fillRect(x + i * 6 - 5, y + image.height - 1, 5, 5);
+      c.fillStyle = P.G;
+      c.fillRect(x + i * 6 - 4, y + image.height, 3, 3);
+    }
+    // A bouncing marker asks the player to pick a veterancy perk.
+    if (s.side === 0 && s.kind === 'spawner' && s.perks.length < s.level - 1) {
+      const up = Math.round(Math.sin(this.clock * 6) * 2);
+      c.fillStyle = P.K;
+      c.fillRect(s.x - 4, y - 14 + up, 9, 11);
+      c.fillStyle = P.Y;
+      c.fillRect(s.x - 1, y - 12 + up, 3, 5);
+      c.fillRect(s.x - 1, y - 6 + up, 3, 2);
+    }
+    if (s.kind !== 'mine' && s.hp < s.maxHp) this.bar(s.x, y - 3, s.kind === 'keep' ? 50 : 24, s.hp / s.maxHp, s.side);
+  }
+
+  private bar(x: number, y: number, width: number, fraction: number, side: Side) {
+    const c = this.ctx;
+    const left = Math.round(x - width / 2);
+    c.fillStyle = P.K;
+    c.fillRect(left - 1, Math.round(y) - 1, width + 2, 4);
+    c.fillStyle = side === 0 ? '#6fe06f' : '#ff7a5c';
+    c.fillRect(left, Math.round(y), Math.max(1, Math.round(width * fraction)), 2);
+  }
+
+  private drawUnit(game: Game, u: Unit) {
+    const c = this.ctx;
+    const def = this.data.factions[game.sides[u.side].faction].units[u.type];
+    const sprite = unitSprite(def.sprite, this.team(game, u.side), u.facing === -1);
+    const step = u.moving || def.flying ? Math.floor((this.clock * (def.flying ? 5 : def.speed / 5) + u.id) % 2) : 0;
+    const scale = u.promoted ? this.data.rules.promoted.scale : 1;
+    const w = Math.round(sprite.width * scale);
+    const h = Math.round(sprite.height * scale);
+    // A short lunge shows the attack.
+    const since = game.time - u.attackedAt;
+    const lunge = since >= 0 && since < 0.18 ? u.facing * 2 : 0;
+    const float = def.flying ? 18 + Math.round(Math.sin(this.clock * 4 + u.id) * 2) : 0;
+    const ground = this.depthY(u.y);
+    const x = Math.round(u.x - w / 2) + lunge;
+    const y = Math.round(ground - h + 2 - float);
+    c.fillStyle = 'rgba(20,20,30,0.3)';
+    c.fillRect(Math.round(u.x - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
+    if (u.promoted) {
+      c.fillStyle = P.G;
+      c.fillRect(Math.round(u.x - w / 2), Math.round(ground) + 1, w, 1);
+    }
+    c.drawImage(sprite.frames[step], x, y, w, h);
+    if (u.slowUntil > game.time) {
+      c.fillStyle = 'rgba(150,220,255,0.5)';
+      c.fillRect(x + 1, y + h - 5, w - 2, 4);
+    }
+    if (u.burnUntil > game.time) {
+      c.fillStyle = Math.floor(this.clock * 12) % 2 ? P.O : P.Y;
+      c.fillRect(Math.round(u.x) - 2 + (u.id % 4), y - 2, 2, 3);
+    }
+    if (game.time - u.struckAt < 0.08) {
+      c.fillStyle = 'rgba(255,255,255,0.6)';
+      c.fillRect(Math.round(u.x) - 2, y + Math.round(h / 2) - 2, 4, 4);
+    }
+    if (u.hp < u.maxHp) this.bar(u.x, y - 3, Math.max(8, w - 4), u.hp / u.maxHp, u.side);
+    if (u.gather?.carry) {
+      c.fillStyle = P.C;
+      c.fillRect(x + 2, y - 3, 4, 4);
+    }
+  }
+
+  private drawCrystals(x: number, y: number, rich: boolean) {
+    const c = this.ctx;
+    const base = Math.round(this.depthY(y));
+    const shards = rich ? [[-12, 14], [-5, 22], [3, 17], [10, 12], [-1, 9]] : [[-8, 9], [-2, 14], [5, 8]];
+    shards.forEach(([dx, h], i) => {
+      const left = Math.round(x + dx);
+      c.fillStyle = P.K;
+      c.fillRect(left - 1, base - h - 1, 7, h + 2);
+      c.fillStyle = rich ? P.P : P.c;
+      c.fillRect(left, base - h, 5, h);
+      c.fillStyle = rich ? '#c9a0ff' : P.C;
+      c.fillRect(left, base - h, 2, h - 1);
+      if (Math.floor(this.clock * 2 + i) % 5 === 0) {
+        c.fillStyle = P.H;
+        c.fillRect(left + 1, base - h + 2, 1, 2);
+      }
+    });
+  }
+
+  private drawZones(game: Game) {
+    const c = this.ctx;
+    for (const z of game.zones) {
+      const y = this.depthY(z.y);
+      if (z.kind === 'meteor') {
+        const left = Math.max(0, z.start - game.time) / 0.8;
+        this.ellipse(z.x, y, z.radius, '#ff8a3a');
+        const mx = z.x - left * 90;
+        const my = y - left * 200;
+        c.fillStyle = P.R;
+        c.fillRect(mx - 7, my - 9, 10, 10);
+        c.fillStyle = P.O;
+        c.fillRect(mx - 4, my - 6, 10, 10);
+        c.fillStyle = P.Y;
+        c.fillRect(mx - 1, my - 3, 5, 5);
+        continue;
+      }
+      const rain = z.kind === 'healRain';
+      this.ellipse(z.x, y, z.radius, rain ? '#7dff8a' : '#9fe8ff');
+      c.fillStyle = rain ? '#a8ffb0' : '#d8f6ff';
+      for (let i = 0; i < 28; i++) {
+        const phase = (this.clock * (rain ? 1.8 : 0.5) + noise(i)) % 1;
+        const px = z.x + (noise(i + 40) - 0.5) * 2 * z.radius;
+        c.fillRect(Math.round(px), Math.round(y - 40 + phase * 45 + (noise(i + 80) - 0.5) * 20), rain ? 1 : 2, rain ? 4 : 2);
+      }
+    }
+  }
+
+  private drawProjectiles(game: Game) {
+    const c = this.ctx;
+    for (const p of game.projectiles) {
+      const x = Math.round(p.x);
+      const y = Math.round(this.depthY(p.y) - 10);
+      const dir = p.tx >= p.x ? 1 : -1;
+      if (p.kind === 'arrow') {
+        c.fillStyle = P.K;
+        c.fillRect(x - 3, y, 7, 1);
+        c.fillStyle = p.hit.burn ? P.O : P.E;
+        c.fillRect(x + dir * 3, y, 1, 1);
+      } else {
+        const [outer, inner] = p.kind === 'fireball' ? [P.O, P.Y] : p.kind === 'arcane' ? [P.p, P.P] : [P.G, P.H];
+        c.fillStyle = outer;
+        c.fillRect(x - 2, y - 2, 5, 5);
+        c.fillRect(x - dir * 4, y - 1, 2, 3);
+        c.fillStyle = inner;
+        c.fillRect(x - 1, y - 1, 3, 3);
+      }
+    }
+  }
+
+  private drawParticles(dt: number) {
+    const c = this.ctx;
+    this.particles = this.particles.filter((p) => (p.life -= dt) > 0);
+    for (const p of this.particles) {
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      c.fillStyle = p.color;
+      if (p.size) c.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      else {
+        // A small plus sign for healing.
+        c.fillRect(Math.round(p.x) - 2, Math.round(p.y), 5, 1);
+        c.fillRect(Math.round(p.x), Math.round(p.y) - 2, 1, 5);
+      }
+    }
+    this.rings = this.rings.filter((r) => (r.life -= dt) > 0);
+    for (const r of this.rings) this.ellipse(r.x, r.y, r.radius * (1.2 - (r.life / r.max) * 0.4), r.color);
+  }
+
+  /** The strip that shows the whole battlefield. */
+  drawMinimap(canvas: HTMLCanvasElement, game: Game) {
+    const c = canvas.getContext('2d')!;
+    const field = this.data.rules.field;
+    const w = canvas.width;
+    const h = canvas.height;
+    const mx = (x: number) => Math.round((x / field.width) * w);
+    const my = (y: number) => Math.round((y / field.depth) * (h - 6)) + 2;
+    c.fillStyle = '#2c4a30';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#6b5c40';
+    c.fillRect(mx(field.keepX), h / 2 - 2, mx(field.width - 2 * field.keepX), 4);
+    for (const x of [depositPosition(this.data, 0, 'home').x, depositPosition(this.data, 1, 'home').x, field.richCrystalX]) {
+      c.fillStyle = P.C;
+      c.fillRect(mx(x) - 2, h / 2 - 3, 4, 6);
+    }
+    for (const side of [0, 1] as Side[]) {
+      const [color] = this.team(game, side);
+      const s = game.sides[side];
+      for (const b of [s.keep, ...s.plots, ...s.mines, ...s.towers]) {
+        if (!b) continue;
+        const size = b.kind === 'keep' ? 10 : 5;
+        const alarm = game.time - b.attackedAt < 1.5 && Math.floor(this.clock * 6) % 2;
+        c.fillStyle = alarm ? '#fff' : color;
+        c.fillRect(mx(b.x) - size / 2, my(b.y) - size / 2, size, size);
+      }
+      c.fillStyle = color;
+      for (const u of game.units) if (u.side === side) c.fillRect(mx(u.x) - 1, my(u.y), u.gather ? 1 : 2, 2);
+    }
+    c.strokeStyle = '#fff';
+    c.strokeRect(mx(this.camera) + 0.5, 0.5, mx(this.width) - 1, h - 1);
+  }
+}

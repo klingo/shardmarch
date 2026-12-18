@@ -1,0 +1,47 @@
+# Game data
+
+All tunable numbers are in these files. They are checked when the game loads and by `npm test`, so a typo or missing value gives an error naming the field. After changing values, run `npm run sim` to see the effect on balance.
+
+## Shared files
+
+| File | Contents |
+|---|---|
+| `rules.json` | Field layout, starting resources, unit cap, stances, veterancy, commander meter, match pacing |
+| `matchups.json` | Damage multiplier for each attack type against each armor type |
+| `ai.json` | Behaviour of Easy, Normal and Hard |
+| `achievements.json` | Achievement names and texts (the conditions are in `src/ui/records.ts`) |
+
+## Faction files (`factions/<name>/`)
+
+| File | Contents |
+|---|---|
+| `faction.json` | `id` (same as the folder name), name, team colours |
+| `units.json` | Every unit, including the gatherer |
+| `buildings.json` | Army buildings, their upgrades, Gold Mine and Gatherer Lodge |
+| `defenses.json` | Towers, tower upgrades and the keep |
+| `research.json` | Research tracks, their costs and which unit gets which |
+| `perks.json` | Veterancy perks |
+| `powers.json` | Commander powers |
+
+### Units
+
+`hp`, `attack`, `attackType`, `armorType`, `range`, `attackInterval` (seconds), `speed`, `value` (bounty, EXP and meter gained by whoever defeats it), `canHitAir`, and optionally `flying`, `radius`, `dodge`, `crit`, `critMult`, `regen`, `projectile` (`arrow`, `fireball` or `holy`; without it the unit is melee) and `abilities`.
+
+Abilities: `heal`, `splash`, `leap`, `siege`, `slow`, `burn`, `pierce`, `lifesteal`.
+
+### Upgrades
+
+`levels`, a `gold` and `crystals` cost per level, and `value`, the amount each level adds (a fraction such as `0.15` means +15%). The `text` shown to the player is not generated from `value`, so keep the two in step.
+
+### Buildings
+
+`unit`, `gold`, `crystals`, `hp`, `spawnInterval`, `sprite`, and `perks`: one pair of choices for level 2 and one for level 3.
+
+## Adding a faction
+
+1. Copy `factions/kingdom` to `factions/<name>` and set `id` and colours in `faction.json`.
+2. Change units, buildings, research and so on. Ids and names are free to differ.
+3. `sprite` names pick the art in `src/render`. Unknown names show a labelled placeholder until drawn.
+4. Compare it with the others: `npm run sim -- --fa <name> --fb kingdom -n 40 --a hard --b hard`.
+
+The folder is picked up automatically. The menu does not yet offer a faction choice: `src/main.ts` uses the first faction for both sides. A new kind of ability needs code in `src/sim`.

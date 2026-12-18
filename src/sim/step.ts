@@ -305,7 +305,7 @@ function runUnit(frame: Frame, u: Unit) {
 
   if (s.stance === 'hold') {
     // Ranged units wait behind the melee line.
-    const post = sideX(data, u.side, data.rules.field.holdX - (stats.range > 40 ? 30 : 0) - (u.id % 4) * 6);
+    const post = sideX(data, u.side, data.rules.field.holdX - (stats.range > 40 ? 45 : 0) - (u.id % 7) * 7);
     if (target) moveTo(frame, u, target.x, target.y, speed);
     else if (Math.abs(u.x - post) > 2) moveTo(frame, u, post, u.y, speed);
     return;
