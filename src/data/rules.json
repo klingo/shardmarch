@@ -13,7 +13,6 @@
   },
   "start": { "gold": 350, "crystals": 0 },
   "keepIncome": 4,
-  "keepCrystals": 0.5,
   "unitCap": 50,
   "demolishRefund": 0.5,
   "bountyScale": 0.3,

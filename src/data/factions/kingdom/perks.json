@@ -18,7 +18,7 @@
   "greaterHeal":   { "name": "Greater Heal", "text": "+50% healing", "effects": [{ "stat": "healAmount", "op": "mul", "value": 0.5 }], "look": {"halo": "#ffe27a"} },
   "swiftPrayer":   { "name": "Swift Prayer", "text": "Heals 40% more often", "effects": [{ "stat": "healSpeed", "op": "mul", "value": 0.4 }], "look": {"swap": {"H": "#bfe4ff"}} },
   "circle":        { "name": "Healing Circle", "text": "Heals 2 extra allies", "effects": [{ "stat": "healTargets", "op": "add", "value": 2 }], "look": {"motes": "#ffe27a"} },
-  "smite":         { "name": "Smite", "text": "+150% attack", "effects": [{ "stat": "attack", "op": "mul", "value": 1.5 }], "look": {"swap": {"H": "#ffd9a0"}, "glint": "#ffe27a"} },
+  "farPrayer":     { "name": "Far Prayer", "text": "+25 healing reach", "effects": [{ "stat": "range", "op": "add", "value": 25 }], "look": {"swap": {"H": "#ffd9a0"}} },
   "wildfire":      { "name": "Wildfire", "text": "+45% splash radius", "effects": [{ "stat": "splashRadius", "op": "mul", "value": 0.45 }], "look": {"swap": {"P": "#d8383a", "p": "#8c1f2b"}} },
   "scorch":        { "name": "Scorch", "text": "Fireballs leave foes burning", "abilities": { "burn": { "dps": 6, "duration": 3 } }, "look": {"swap": {"P": "#d8383a", "p": "#8c1f2b"}, "glint": "#ff8a30", "projectile": "#ff4a20"} },
   "frostfire":     { "name": "Frostfire", "text": "Fireballs slow", "abilities": { "slow": { "factor": 0.4, "duration": 2.5 } }, "look": {"swap": {"P": "#4aa8e8", "p": "#245f9c"}, "glint": "#bdf3ff", "projectile": "#6fd8ff"} },

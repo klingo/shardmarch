@@ -84,8 +84,10 @@ function runEconomy({ data, game, dt }: Frame) {
     for (const m of s.mines) if (m) income += mine.income + (m.upgrades.income ?? 0) * mine.upgrades.income.value;
     s.gold += income * dt;
     s.stats.goldEarned += income * dt;
-    s.crystals += data.rules.keepCrystals * dt;
-    s.stats.crystalsEarned += data.rules.keepCrystals * dt;
+    const well = data.factions[s.faction].keep.upgrades.well;
+    const crystals = (s.keep.upgrades.well ?? 0) * (well?.value ?? 0) * dt;
+    s.crystals += crystals;
+    s.stats.crystalsEarned += crystals;
   }
 }
 
@@ -322,7 +324,7 @@ function runUnit(frame: Frame, u: Unit) {
 
   if (target && gap(u, target, target.radius) <= stats.range) {
     u.facing = target.x >= u.x ? 1 : -1;
-    if (u.cooldown <= 0) attack(frame, u, stats, target);
+    if (u.cooldown <= 0 && stats.attack > 0) attack(frame, u, stats, target);
     return;
   }
 

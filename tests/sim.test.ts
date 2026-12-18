@@ -317,3 +317,24 @@ describe('matches', () => {
     expect(play()).toEqual(play());
   });
 });
+
+describe('healers and the crystal well', () => {
+  it('never lets a Cleric deal damage', () => {
+    const game = createGame(data, { seed: 2 });
+    const cleric = addUnit(game, 0, 'cleric', 700);
+    const foe = addUnit(game, 1, 'gatherer', 730);
+    run(game, 5);
+    expect(cleric.hp).toBeGreaterThan(0);
+    expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  it('gives crystals only once the well is bought', () => {
+    const game = createGame(data, { seed: 2 });
+    run(game, 10);
+    expect(game.sides[0].crystals).toBe(0);
+    game.sides[0].gold = 1000;
+    expect(applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'well' })).toBe(true);
+    run(game, 10);
+    expect(game.sides[0].crystals).toBeCloseTo(3.5);
+  });
+});

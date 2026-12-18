@@ -236,3 +236,8 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #actions .power { min-width: 0; padding: 2px; line-height: 1.15; }
 #actions .power b, #actions .power small { display: inline; margin: 0 3px; }
 .levelup button i { display: block; margin-top: 2px; }
+
+/* The same size whether there is a price, two prices or "MAX". */
+#panel .cmd.icons { height: 44px; justify-content: center; }
+.cmd .max { color: var(--gold); font-weight: bold; }
+#panel .cmd.off:has(.max) { opacity: 0.9; filter: none; border-color: var(--gold); cursor: default; }

@@ -186,8 +186,6 @@ export interface Rules {
   };
   start: Cost;
   keepIncome: number;
-  /** A trickle, so that a side shut out of the deposits is never stuck for good. */
-  keepCrystals: number;
   unitCap: number;
   demolishRefund: number;
   bountyScale: number;

@@ -143,6 +143,12 @@ const DECOR: Record<string, (c: Ctx, f: Frame, level: number, team: [string, str
       }
     }
   },
+  well(c, f) {
+    for (const [dx, h] of [[0, 9], [4, 13], [8, 7]]) {
+      rect(c, P.K, f.x + f.w - 2 + dx - 1, f.y + f.h - h - 1, 5, h + 2);
+      rect(c, P.C, f.x + f.w - 2 + dx, f.y + f.h - h, 3, h);
+    }
+  },
   smoke(c, f, level, _team, clock) {
     for (let i = 0; i < level * 2; i++) {
       const phase = (clock * 0.5 + i / (level * 2)) % 1;

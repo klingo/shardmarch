@@ -92,6 +92,7 @@ export function fillActions(data: GameData, factionId: string) {
 
 const levels = (have: number, max: number) => `<em>${'■'.repeat(have)}${'□'.repeat(Math.max(0, max - have))}</em>`;
 
+const MAX = '<small class="max">MAX</small>';
 const pips = (have: number, max: number) => `<span class="pips">${levels(have, max)}</span>`;
 
 function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): string {
@@ -99,7 +100,7 @@ function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): s
     .map(([upgrade, def]: [string, UpgradeDef]) => {
       const level = s.upgrades[upgrade] ?? 0;
       const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;
-      return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${icon(upgrade, def.name)}${pips(level, def.levels)}`, `${def.name}: ${def.text}`, cost, 'icons');
+      return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${icon(upgrade, def.name)}${pips(level, def.levels)}${cost ? '' : MAX}`, `${def.name}: ${def.text}`, cost, 'icons');
     })
     .join('');
 }
@@ -113,7 +114,7 @@ function researchButtons(data: GameData, game: Game, unit: string): string {
       const level = s.research[`${unit}.${track}`] ?? 0;
       const max = f.research.cost.gold.length;
       const cost = level < max ? { gold: f.research.cost.gold[level], crystals: f.research.cost.crystals[level] } : undefined;
-      return commandButton({ type: 'research', unit, track }, `${icon(track, def.name)}${pips(level, max)}`, `${def.name}: ${def.text} for all your ${f.units[unit].name}s.`, cost, 'icons');
+      return commandButton({ type: 'research', unit, track }, `${icon(track, def.name)}${pips(level, max)}${cost ? '' : MAX}`, `${def.name}: ${def.text} for all your ${f.units[unit].name}s.`, cost, 'icons');
     })
     .join('');
 }
@@ -192,7 +193,7 @@ function liveNumbers(data: GameData, game: Game, slot: Slot): string {
     const wait = Math.max(0, interval - t.timer / (def.spawnInterval / interval)).toFixed(0);
     return (
       `${hp} ${stat('spawnSpeed', `${wait}s`, 'Next unit')} ${next ? stat('promote', `${Math.floor(t.xp)}/${next}`, 'Experience to the next level') : ''}<br>` +
-      `${stat('hp', Math.round(u.hp), 'Unit health')} ${stat(u.def.attackType, Math.round(u.attack), `Unit attack (${u.def.attackType})`)} ` +
+      `${stat('hp', Math.round(u.hp), 'Unit health')} ${u.abilities.heal ? stat('heal', Math.round(u.abilities.heal.amount), 'Healing per cast') : stat(u.def.attackType, Math.round(u.attack), `Unit attack (${u.def.attackType})`)} ` +
       `${stat(u.def.armorType, '', `${u.def.armorType} armor`)} ${stat('range', Math.round(u.range), 'Unit range')}`
     );
   }

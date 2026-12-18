@@ -55,7 +55,7 @@ export function validate(data: GameData): string[] {
   };
   const { matchups, rules } = data;
   for (const a of matchups.attackTypes) num(matchups.multipliers[a], matchups.armorTypes, `matchups.${a}`);
-  num(rules, ['tickRate', 'keepIncome', 'keepCrystals', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
+  num(rules, ['tickRate', 'keepIncome', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
   num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'homeCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
 

@@ -36,6 +36,7 @@ const ART: Record<string, string[]> = {
   carry: ['...BBB...', '....y....', '...BBB...', '..BBBBB..', '.BBCCCBB.', '.BCCWCCB.', '.BBCCCBB.', '.BBBBBBB.', '..BBBBB..'],
   thorns: ['....W....', '.W..M..W.', '..M.M.M..', '...MmM...', 'WMMmmmMMW', '...MmM...', '..M.M.M..', '.W..M..W.', '....W....'],
   demolish: ['.........', '.RR...RR.', '.RRR.RRR.', '..RRRRR..', '...RRR...', '..RRRRR..', '.RRR.RRR.', '.RR...RR.', '.........'],
+  well: ['....C....', '...CWC...', '...CWC...', '.C.CWC.C.', 'CWCCWCCWC', 'CWCCWCCWC', 'MMMMMMMMM', '.MmMMmMM.', '.MMMMMMM.'],
   air: ['.........', 'WW.....WW', 'WWW...WWW', '.WWW.WWW.', '..WWWWW..', '...WMW...', '....M....', '.........', '.........'],
 };
 

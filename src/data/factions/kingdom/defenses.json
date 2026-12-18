@@ -16,6 +16,7 @@
       "attack":      { "look": "brazier", "name": "Heavy Bolts", "text": "+35% attack", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.35 },
       "range":       { "look": "flags", "name": "Watchtower", "text": "+10 range", "levels": 3, "gold": [120, 200, 300], "crystals": [0, 15, 35], "value": 10 },
       "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+30% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.3 },
+      "well":        { "look": "well", "name": "Crystal Well", "text": "Your keep yields 0.35 crystals per second", "levels": 1, "gold": [900], "crystals": [0], "value": 0.35 },
       "thorns":      { "look": "spikes", "name": "Thorned Gate", "text": "Reflects 20% of melee damage", "levels": 3, "gold": [140, 230, 350], "crystals": [0, 20, 45], "value": 0.2 }
     }
   }

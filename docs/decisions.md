@@ -34,7 +34,9 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Commander meter is a catch-up mechanic** (2026-12-18, replaces filling by kills): it fills when you lose units or buildings to units, towers or monsters, never to powers. It holds 500; each power has a cost and its own cooldown. **Reinforcements** (R, 250) brings 6 Footmen and 4 Archers to the keep and is refused if that would pass the unit cap.
 - The Wolf Den costs crystals, and Dire Wolves were weakened until Footmen beat them (2026-12-18). Keep at least one gold-only counter to every gold-only unit.
 - Towers are dearer and stronger, and their upgrades cost gold only (2026-12-18).
-- The keep yields a small crystal trickle, so a side shut out of the deposits is never stuck (2026-12-18, from a playtest).
+- A free crystal trickle from the keep was tried and removed as too strong (2026-12-18). Instead the keep has a **Crystal Well** upgrade: 900 gold for 0.35 crystals per second.
+- **Clerics only heal**; they deal no damage (2026-12-18). The Smite perk became Far Prayer (healing reach).
+- A maxed upgrade says "MAX" and keeps the button size.
 - The invasion starts at minute 10 and grows more slowly than first built; a badge shows its level, strength and time to the next. The front-line bar has a purple stretch where the monsters are (2026-12-18).
 - Level-up perk choices appear beside the upgrade buttons, which have a fixed width.
 
@@ -64,9 +66,9 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs Normal (80 matches) | 93% |
 | Normal vs Easy (80 matches) | 100% |
 | Hard vs rush, greed, turtle | 100% |
-| One building type only vs Hard | 0% (barracks, bulwark, den) |
+| One building type only vs Hard | 0-5% |
 
-Matches take about 7-16 minutes; Hard against Normal is typically 15.
+Hard against Normal typically takes 15 minutes. Normal against Easy is often over in about 7, below the target.
 
 ## Open items
 

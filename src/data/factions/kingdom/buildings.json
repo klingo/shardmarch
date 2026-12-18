@@ -10,7 +10,7 @@
     "bulwark":   { "name": "Bulwark Hall", "unit": "shieldbearer", "sprite": "bulwark", "gold": 140, "crystals": 0, "hp": 2400, "spawnInterval": 34, "perks": [["spikedShields", "towerShields"], ["concuss", "stalwart"]] },
     "range":     { "name": "Archery Range", "unit": "archer", "sprite": "range", "gold": 130, "crystals": 0, "hp": 1440, "spawnInterval": 26, "perks": [["piercingShot", "fireArrows"], ["eagleEye", "volley"]] },
     "den":       { "name": "Wolf Den", "unit": "wolf", "sprite": "den", "gold": 130, "crystals": 30, "hp": 1440, "spawnInterval": 19, "perks": [["packHunters", "feral"], ["shadow", "rend"]] },
-    "chapel":    { "name": "Chapel", "unit": "cleric", "sprite": "chapel", "gold": 170, "crystals": 0, "hp": 1520, "spawnInterval": 36, "perks": [["greaterHeal", "swiftPrayer"], ["circle", "smite"]] },
+    "chapel":    { "name": "Chapel", "unit": "cleric", "sprite": "chapel", "gold": 170, "crystals": 0, "hp": 1520, "spawnInterval": 36, "perks": [["greaterHeal", "swiftPrayer"], ["circle", "farPrayer"]] },
     "magetower": { "name": "Mage Tower", "unit": "pyromancer", "sprite": "magetower", "gold": 210, "crystals": 0, "hp": 1360, "spawnInterval": 38, "perks": [["wildfire", "scorch"], ["frostfire", "focus"]] },
     "forge":     { "name": "Golem Forge", "unit": "golem", "sprite": "forge", "gold": 300, "crystals": 60, "hp": 2200, "spawnInterval": 72, "perks": [["granite", "quake"], ["demolisher", "livingStone"]] },
     "aviary":    { "name": "Aviary", "unit": "gryphon", "sprite": "aviary", "gold": 280, "crystals": 50, "hp": 1680, "spawnInterval": 50, "perks": [["swiftWings", "lanceCharge"], ["thunder", "evasive"]] }

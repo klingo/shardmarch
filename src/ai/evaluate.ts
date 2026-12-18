@@ -52,6 +52,8 @@ export function armyProfile(data: GameData, game: Game, side: Side): Profile[] {
 
 /** Above 1 when the unit tends to win against the given army. */
 export function matchup(data: GameData, unit: UnitStats, army: Profile[]): number {
+  // Healers do not fight, so there is nothing to counter with them.
+  if (!unit.attack) return 1;
   let total = 0;
   let weight = 0;
   for (const e of army) {

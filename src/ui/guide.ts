@@ -18,7 +18,8 @@ const group = (faction: FactionDef, ids: string[]) => ids.map((id) => portrait(f
 
 function types(faction: FactionDef, id: string): string {
   const u = faction.units[id];
-  return `${icon(u.attackType)}<span>${u.attackType}</span> ${icon(u.armorType)}<span>${u.armorType}</span>`;
+  const attack = u.attack ? `${icon(u.attackType)}<span>${u.attackType}</span>` : `${icon('heal')}<span>healer</span>`;
+  return `${attack} ${icon(u.armorType)}<span>${u.armorType}</span>`;
 }
 
 function counterRows(data: GameData, faction: FactionDef, id: string): string {
@@ -43,7 +44,7 @@ export function unitCard(data: GameData, faction: FactionDef, id: string, title:
   ].filter(Boolean);
   return (
     `<div class="card-head">${portrait(faction, id, false)}<div><b>${title}</b><div class="types">${types(faction, id)}</div></div></div>` +
-    `<div class="stats">${icon('hp')}${u.hp} ${icon('attack')}${u.attack} ${icon('range')}${u.range} ${icon('speed')}${u.speed}</div>` +
+    `<div class="stats">${icon('hp')}${u.hp} ${u.attack ? `${icon('attack')}${u.attack}` : `${icon('heal')}${u.abilities?.heal?.amount}`} ${icon('range')}${u.range} ${icon('speed')}${u.speed}</div>` +
     (traits.length ? `<div class="traits">${traits.join(' · ')}</div>` : '') +
     counterRows(data, faction, id)
   );
@@ -65,7 +66,7 @@ export function guide(data: GameData, faction: FactionDef): string {
     .filter((id) => id !== faction.lodge.unit)
     .map(
       (id) =>
-        `<div class="unit">${portrait(faction, id)}<div><b>${faction.units[id].name}</b> ${icon(faction.units[id].attackType)}${icon(faction.units[id].armorType)}${counterRows(data, faction, id)}</div></div>`,
+        `<div class="unit">${portrait(faction, id)}<div><b>${faction.units[id].name}</b> ${icon(faction.units[id].attack ? faction.units[id].attackType : 'heal')}${icon(faction.units[id].armorType)}${counterRows(data, faction, id)}</div></div>`,
     )
     .join('');
   return (
