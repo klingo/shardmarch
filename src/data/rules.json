@@ -9,7 +9,7 @@
     "towers": [[340, 10], [362, 37], [340, 64], [362, 91]],
     "holdX": 400,
     "keepCrystalX": 108,
-    "homeCrystalX": 560,
+    "homeCrystalX": 530,
     "richCrystalX": 750
   },
   "start": { "gold": 350, "crystals": 0 },

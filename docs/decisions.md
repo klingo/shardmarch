@@ -86,6 +86,12 @@ Newest changes go into the section they belong to; note the date when a decision
   - Wolf pounces are drawn as an arc.
   - **Match logs:** the pause menu, end screen and Records offer the last match as a small file (seed and commands). `npm run replay -- <file>` summarises it minute by minute. Use it on the owner's matches before changing balance on their impressions. A log only replays correctly with the game version it was recorded on.
 
+- **After the owner's first match log** (2026-12-18, lost on Normal):
+  - Home crystals moved closer, so that a fully range-upgraded tower (arrow or arcane, any slot) covers them and a new one does not. This replaces the earlier choice to keep them out of tower range.
+  - Wolf Den costs 15 crystals again, so it cannot be an opening building.
+  - Aviary and Golem Forge swapped places: the Forge is the last card (key 8).
+  - What the log showed: economy before army (3 army buildings at 3:00 against 8), units walking out one at a time without Defend, almost no crystals because gatherers died on the way, and thousands of unspent gold.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -118,7 +124,7 @@ Hard against Normal typically takes about 13 minutes, so computer matches often 
 
 ## Open items
 
-- **Owner's matches play out the same way** (2026-12-18): ahead early, then pinned at the towers with no crystals, then overrun once the enemy claims the monsters. Waiting for match logs. Suspected: gatherers keep walking into the enemy and die, and the home crystals lie beyond tower range, so being pushed back also removes the means to recover. Keep the wall in mind as one option.
+- **Gatherers walking into enemies** (proposed 2026-12-18, not yet agreed): have them stay home while enemies are near their crystal. The owner asked whether the deaths help by charging powers (1.6 meter points each, so hardly).
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
 - **Fight for the Rift** is new and untested by a person: how soon claims come, whether claim lengths feel right, whether the nest feels like a wall.

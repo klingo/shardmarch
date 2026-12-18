@@ -101,13 +101,16 @@ describe('commands', () => {
 });
 
 describe('layout', () => {
-  it('keeps mines behind the keep and home crystals beyond the fully upgraded towers', () => {
+  it('keeps mines behind the keep and home crystals in reach of fully upgraded towers only', () => {
     const game = rich();
     applyCommand(data, game, 0, { type: 'tower', slot: 0, tower: 'arrow' });
+    const spot = depositPosition(data, 0, 'home');
+    const gapTo = () => Math.hypot(spot.x - game.sides[0].towers[0]!.x, spot.y - game.sides[0].towers[0]!.y);
+    expect(gapTo()).toBeGreaterThan(defenseStats(data, game, game.sides[0].towers[0]!).range + 8);
     for (let i = 0; i < 3; i++) applyCommand(data, game, 0, { type: 'upgrade', group: 'tower', index: 0, upgrade: 'range' });
     const tower = game.sides[0].towers[0]!;
     const reach = defenseStats(data, game, tower).range + 8;
-    expect(depositPosition(data, 0, 'home').x - tower.x).toBeGreaterThan(reach);
+    expect(gapTo()).toBeLessThanOrEqual(reach);
     expect(slotPosition(data, 0, 'mine', 0).x).toBeLessThan(data.rules.field.keepX);
     expect(slotPosition(data, 1, 'mine', 0).x).toBeGreaterThan(data.rules.field.width - data.rules.field.keepX);
   });

@@ -9,11 +9,11 @@
     "barracks":  { "name": "Barracks", "unit": "footman", "sprite": "barracks", "gold": 110, "crystals": 0, "hp": 1680, "spawnInterval": 16, "perks": [["veterans", "sharpened"], ["cleave", "secondWind"]] },
     "bulwark":   { "name": "Bulwark Hall", "unit": "shieldbearer", "sprite": "bulwark", "gold": 140, "crystals": 0, "hp": 2400, "spawnInterval": 22, "perks": [["spikedShields", "towerShields"], ["concuss", "stalwart"]] },
     "range":     { "name": "Archery Range", "unit": "archer", "sprite": "range", "gold": 130, "crystals": 0, "hp": 1440, "spawnInterval": 17, "perks": [["piercingShot", "fireArrows"], ["eagleEye", "volley"]] },
-    "den":       { "name": "Wolf Den", "unit": "wolf", "sprite": "den", "gold": 130, "crystals": 0, "hp": 1440, "spawnInterval": 13, "perks": [["packHunters", "feral"], ["shadow", "rend"]] },
+    "den":       { "name": "Wolf Den", "unit": "wolf", "sprite": "den", "gold": 130, "crystals": 15, "hp": 1440, "spawnInterval": 13, "perks": [["packHunters", "feral"], ["shadow", "rend"]] },
     "chapel":    { "name": "Chapel", "unit": "cleric", "sprite": "chapel", "gold": 170, "crystals": 0, "hp": 1520, "spawnInterval": 24, "perks": [["greaterHeal", "swiftPrayer"], ["circle", "farPrayer"]] },
     "magetower": { "name": "Mage Tower", "unit": "pyromancer", "sprite": "magetower", "gold": 210, "crystals": 0, "hp": 1360, "spawnInterval": 25, "perks": [["wildfire", "scorch"], ["frostfire", "focus"]] },
-    "forge":     { "name": "Golem Forge", "unit": "golem", "sprite": "forge", "gold": 380, "crystals": 110, "hp": 2200, "spawnInterval": 48, "perks": [["granite", "quake"], ["demolisher", "livingStone"]] },
-    "aviary":    { "name": "Aviary", "unit": "gryphon", "sprite": "aviary", "gold": 280, "crystals": 60, "hp": 1680, "spawnInterval": 33, "perks": [["swiftWings", "lanceCharge"], ["thunder", "evasive"]] }
+    "aviary":    { "name": "Aviary", "unit": "gryphon", "sprite": "aviary", "gold": 280, "crystals": 60, "hp": 1680, "spawnInterval": 33, "perks": [["swiftWings", "lanceCharge"], ["thunder", "evasive"]] },
+    "forge":     { "name": "Golem Forge", "unit": "golem", "sprite": "forge", "gold": 380, "crystals": 110, "hp": 2200, "spawnInterval": 48, "perks": [["granite", "quake"], ["demolisher", "livingStone"]] }
   },
   "goldMine": {
     "name": "Gold Mine", "sprite": "mine", "gold": 160, "crystals": 0, "income": 2.5,
