@@ -341,7 +341,14 @@ export class Renderer {
     const y = Math.round(this.depthY(s.y) - image.height + 6);
     c.fillStyle = 'rgba(20,20,30,0.3)';
     c.fillRect(x + 2, y + image.height - 3, image.width - 4, 4);
+    // Buildings turn see-through while units walk behind them.
+    const hiding = game.units.some((u) => {
+      const feet = this.depthY(u.y);
+      return u.y < s.y && Math.abs(u.x - s.x) < image.width / 2 + 2 && feet > y + 4;
+    });
+    c.globalAlpha = hiding ? 0.5 : 1;
     c.drawImage(image, x, y);
+    c.globalAlpha = 1;
     if (game.time - s.attackedAt < 0.08) {
       c.fillStyle = 'rgba(255,255,255,0.35)';
       c.fillRect(x + 4, y + image.height / 2, image.width - 8, image.height / 2 - 4);

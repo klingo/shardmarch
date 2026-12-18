@@ -26,6 +26,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
 - Art is character grids and rectangle drawing in `src/render`; sound is synthesised in `src/audio`.
 - Settings, achievements and match history are in `localStorage`. No mid-match saving.
+- Buildings and towers are drawn half transparent while a unit is behind them; units were otherwise hidden completely.
 - Faction folders are discovered automatically; the menu has no faction picker yet.
 - **No AI look-ahead or Web Worker** (changed from the plan). A look-ahead for stances was built and removed: Hard won 31% against Normal with it and 81% without.
 - Hard was tuned by hand with batches of simulated matches. There is no automated tournament or weight search.
