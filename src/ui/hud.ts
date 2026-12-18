@@ -44,7 +44,7 @@ export function buildCards(data: GameData, factionId: string): Card[] {
   return [
     ...spawners,
     { id: 'lodge', group: 'plot', name: f.lodge.name, sprite: f.lodge.sprite, cost: f.lodge, key: 'G',
-      tip: `${f.lodge.name}: gathers crystals. Uses a building plot.` },
+      tip: `${f.lodge.name}: gathers crystals. The farther the crystal, the more each load is worth. Uses a building plot.` },
     { id: 'mine', group: 'mine', name: f.goldMine.name, sprite: f.goldMine.sprite, cost: f.goldMine, key: 'M',
       tip: `${f.goldMine.name}: +${f.goldMine.income} gold per second.` },
     ...Object.entries(f.towers).map(([id, t], i): Card => ({
@@ -162,8 +162,10 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
   }
   if (target.kind === 'lodge') {
     const order = f.lodge.deposits.map((d) => `${d.name} (${d.limit})`).join(', then ');
+    const worth = f.lodge.deposits.map((d) => `${d.name} ${Math.round((f.lodge.carry + (target.upgrades.carry ?? 0) * f.lodge.upgrades.carry.value) * d.carryMultiplier)}`).join(' · ');
     return (
       head(f.lodge.name, `<span data-tip="${esc(`Gatherers fill the ${order}. At most ${maxLodges(f.lodge)} lodges.`)}">ⓘ</span>`) +
+      `<p class="hint">Crystals per load: ${worth}</p>` +
       `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>`
     );
   }

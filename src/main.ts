@@ -211,7 +211,7 @@ const SCREENS: Record<string, () => void> = {
       <h2>How to play</h2>
       <ul>
         <li>Buildings train units for free, forever. Units march and fight on their own.</li>
-        <li><b>Gold</b> comes from your keep, Gold Mines and defeated enemies. <b>Crystals</b> come from Gatherer Lodges, which take up a building plot.</li>
+        <li><b>Gold</b> comes from your keep, Gold Mines and defeated enemies. <b>Crystals</b> come from Gatherer Lodges, which take up a building plot. The farther a crystal is from your keep, the more each load is worth.</li>
         <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
         <li>Losing units and buildings fills the commander meter: Meteor, Healing Rain, Frost Nova and Reinforcements.</li>

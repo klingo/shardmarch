@@ -144,7 +144,9 @@ function runBuildings(frame: Frame) {
         }
       } else {
         const lodge = faction.lodge;
-        const wanted = lodge.gatherers + (b.upgrades.count ?? 0) * lodge.upgrades.count.value;
+        // The Keep Crystal brings one extra gatherer, who joins the first lodge.
+        const extra = s.keep.upgrades.crystal && s.plots.find((p) => p?.kind === 'lodge') === b ? 1 : 0;
+        const wanted = lodge.gatherers + (b.upgrades.count ?? 0) * lodge.upgrades.count.value + extra;
         const have = frame.units[b.side].filter((u) => u.home === b.id).length;
         if (have >= wanted) continue;
         b.timer += dt;

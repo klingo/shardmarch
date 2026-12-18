@@ -361,6 +361,6 @@ describe('healers and the keep crystal', () => {
     applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
     run(game, 30);
     const used = game.units.map((u) => u.gather?.deposit).sort();
-    expect(used).toEqual(['home', 'home', 'keep']);
+    expect(used).toEqual(['home', 'home', 'home', 'keep']);
   });
 });

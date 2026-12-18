@@ -11,7 +11,7 @@
     "heal":        { "name": "Devotion", "text": "+40% healing", "stat": "healAmount", "op": "mul", "value": 0.4, "look": "halo" },
     "splash":      { "name": "Blast", "text": "+30% splash radius", "stat": "splashRadius", "op": "mul", "value": 0.3, "look": "orbs" }
   },
-  "cost": { "gold": [90, 170, 270], "crystals": [0, 15, 35] },
+  "cost": { "gold": [90, 170, 270], "crystals": [0, 20, 45] },
   "units": {
     "footman":      ["hp", "attack", "attackSpeed", "speed", "crit"],
     "shieldbearer": ["hp", "attack", "speed", "regen"],

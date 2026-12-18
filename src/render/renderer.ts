@@ -460,9 +460,13 @@ export class Renderer {
   private deposits(game: Game) {
     const s = game.sides[0];
     const lodge = this.data.factions[s.faction].lodge;
+    // The load shown includes the best sack upgrade among the player's lodges.
+    const sacks = Math.max(0, ...s.plots.map((b) => (b?.kind === 'lodge' ? (b.upgrades.carry ?? 0) : 0)));
+    const load = lodge.carry + sacks * lodge.upgrades.carry.value;
     const label = (id: DepositId) => {
-      const limit = lodge.deposits.find((d) => d.id === id)!.limit;
-      return `${game.units.filter((u) => u.side === 0 && u.gather?.deposit === id).length}/${limit}`;
+      const d = lodge.deposits.find((x) => x.id === id)!;
+      const used = game.units.filter((u) => u.side === 0 && u.gather?.deposit === id).length;
+      return [`${used}/${d.limit}`, `+${Math.round(load * d.carryMultiplier)}`];
     };
     const list = [
       { ...depositPosition(this.data, 0, 'home'), rich: false, label: label('home') },
@@ -470,12 +474,14 @@ export class Renderer {
       { ...depositPosition(this.data, 0, 'enemy'), rich: false, label: label('enemy') },
     ];
     if (s.keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 0, 'keep'), rich: false, label: label('keep') });
-    if (game.sides[1].keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 1, 'keep'), rich: false, label: '' });
+    if (game.sides[1].keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 1, 'keep'), rich: false, label: [] });
     return list;
   }
 
-  private drawCrystals(x: number, y: number, rich: boolean, label: string) {
-    if (label) drawNumbers(this.ctx, label, Math.round(x), Math.round(this.depthY(y)) - (rich ? 33 : 25));
+  private drawCrystals(x: number, y: number, rich: boolean, label: string[]) {
+    // Gatherers at work against the room there, and below it the crystals each load brings.
+    const top = Math.round(this.depthY(y)) - (rich ? 42 : 34);
+    label.forEach((line, i) => drawNumbers(this.ctx, line, Math.round(x), top + i * 9, i ? '#ffe27a' : P.C));
     const c = this.ctx;
     const base = Math.round(this.depthY(y));
     const shards = rich ? [[-12, 14], [-5, 22], [3, 17], [10, 12], [-1, 9]] : [[-8, 9], [-2, 14], [5, 8]];
