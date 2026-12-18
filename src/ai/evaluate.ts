@@ -1,6 +1,6 @@
 import type { FactionDef, GameData, UnitDef } from '../data/types';
 import { statsOfUnit, unitStats, type UnitStats } from '../sim/stats';
-import { type Game, HORDE, type Side, type Unit } from '../sim/types';
+import { type Game, HORDE, type Side, type Unit, isCivilian } from '../sim/types';
 
 export interface Profile {
   stats: UnitStats;
@@ -33,7 +33,7 @@ export function armyProfile(data: GameData, game: Game, side: Side): Profile[] {
     const type = faction.spawners[b.type].unit;
     weights[type] = (weights[type] ?? 0) + 3;
   }
-  for (const u of game.units) if (u.side === side && !u.gather) weights[u.type] = (weights[u.type] ?? 0) + 0.5;
+  for (const u of game.units) if (u.side === side && !isCivilian(u)) weights[u.type] = (weights[u.type] ?? 0) + 0.5;
   const profiles = Object.entries(weights).map(([type, weight]) => ({ stats: baseStats(data, game, side, type), weight }));
 
   // Shortly before and during an invasion, the monsters are a threat to prepare for as well.
@@ -88,7 +88,7 @@ export function armyValue(data: GameData, game: Game, side: Side): number {
   const faction = data.factions[game.sides[side].faction];
   let v = 0;
   for (const u of game.units) {
-    if (u.side === side && !u.gather) v += faction.units[u.type].value * (u.promoted ? 1.5 : 1) * (0.3 + 0.7 * (u.hp / u.maxHp));
+    if (u.side === side && !isCivilian(u)) v += faction.units[u.type].value * (u.promoted ? 1.5 : 1) * (0.3 + 0.7 * (u.hp / u.maxHp));
   }
   return v;
 }

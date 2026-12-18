@@ -195,6 +195,8 @@ export interface Rules {
   start: Cost;
   keepIncome: number;
   unitCap: number;
+  /** Seconds until a keep replaces a lost repairman. */
+  repairmanRespawn: number;
   /** Each building of a type already owned multiplies the price of the next by this. */
   duplicateCostFactor: number;
   demolishRefund: number;

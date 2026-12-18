@@ -5,7 +5,7 @@ import { type Command, maxLodges, pendingPerks, quote, buildCost, structureAt, u
 import { defenseStats, unitStats } from '../sim/stats';
 import { armySize } from '../sim/step';
 import { claimGoal } from '../sim/invasion';
-import type { Focus, Game, Structure } from '../sim/types';
+import { type Focus, type Game, type Structure, isCivilian } from '../sim/types';
 import { icon } from './icons';
 import { towerTip } from './info';
 import { clock } from './records';
@@ -113,11 +113,11 @@ function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): s
   const opens = new Set(data.factions[game.sides[0].faction].lodge.deposits.map((d) => d.needs));
   const buttons = (unlocks: boolean) =>
     Object.entries(upgradesFor(data, game, s))
-      .filter(([upgrade]) => (s.kind === 'keep' && opens.has(upgrade)) === unlocks)
+      .filter(([upgrade]) => (s.kind === 'keep' && (opens.has(upgrade) || upgrade === 'repair')) === unlocks)
       .map(([upgrade, def]: [string, UpgradeDef]) => {
         const level = s.upgrades[upgrade] ?? 0;
         const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;
-        const picture = unlocks ? `<i>${icon('crystal', def.name)}+${icon('count', 'gatherer')}</i>` : `${icon(upgrade, def.name)}${pips(level, def.levels)}`;
+        const picture = opens.has(upgrade) ? `<i>${icon('crystal', def.name)}+${icon('count', 'gatherer')}</i>` : `${icon(upgrade, def.name)}${pips(level, def.levels)}`;
         return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${picture}${cost ? '' : MAX}`, `${def.name}: ${def.text}`, cost, 'icons');
       })
       .join('');
@@ -463,7 +463,7 @@ export class Hud {
   private frontLine(game: Game) {
     const field = this.data.rules.field;
     const reach = (side: 0 | 1) => {
-      const xs = game.units.filter((u) => u.side === side && !u.gather).map((u) => u.x).sort((a, b) => (side === 0 ? b - a : a - b));
+      const xs = game.units.filter((u) => u.side === side && !isCivilian(u)).map((u) => u.x).sort((a, b) => (side === 0 ? b - a : a - b));
       // The third unit, so that a single straggler does not move the bar.
       return xs.length ? xs[Math.min(2, xs.length - 1)] : null;
     };
@@ -471,7 +471,7 @@ export class Hud {
     const right = reach(1);
     // The bar rests in the middle until an army has crossed it.
     const half = field.width / 2;
-    this.engaged ||= game.units.some((u) => !u.gather && (u.side === 0 ? u.x > half : u.side === 1 && u.x < half));
+    this.engaged ||= game.units.some((u) => !isCivilian(u) && (u.side === 0 ? u.x > half : u.side === 1 && u.x < half));
     const x = !this.engaged ? half : left !== null && right !== null ? (left + right) / 2 : (left ?? right ?? half);
     const target = Math.max(0, Math.min(1, (x - field.keepX) / (field.width - 2 * field.keepX)));
     const before = this.lastFront;

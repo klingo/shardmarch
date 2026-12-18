@@ -1,3 +1,4 @@
+import { type MatchLog, record, replay } from '../src/replay';
 import { unitCounters } from '../src/sim/duel';
 import { describe, expect, it } from 'vitest';
 import { createBrain, runMatch } from '../src/ai';
@@ -441,19 +442,62 @@ describe('duplicate buildings', () => {
 });
 
 describe('repairman', () => {
-  it('mends the keep before the other buildings', () => {
+  const hire = () => {
     const game = createGame(data, { seed: 1 });
-    Object.assign(game.sides[0], { gold: 10000 });
+    Object.assign(game.sides[0], { gold: 10000, crystals: 500 });
     applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'barracks' });
     applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'repair' });
+    return game;
+  };
+
+  it('mends the keep before the other buildings', () => {
+    const game = hire();
     const { keep, plots } = game.sides[0];
-    keep.hp -= 100;
-    plots[0]!.hp -= 100;
-    run(game, 2);
-    expect(keep.hp).toBeGreaterThan(keep.maxHp - 60);
-    expect(plots[0]!.hp).toBe(plots[0]!.maxHp - 100);
-    run(game, 20);
+    keep.hp -= 80;
+    plots[0]!.hp -= 80;
+    run(game, 6);
+    expect(keep.hp).toBeGreaterThan(keep.maxHp - 80);
+    expect(plots[0]!.hp).toBe(plots[0]!.maxHp - 80);
+    run(game, 25);
     expect(plots[0]!.hp).toBe(plots[0]!.maxHp);
+  });
+
+  it('flees when hit, and is replaced if killed', () => {
+    const game = hire();
+    run(game, 1);
+    const man = () => game.units.find((u) => u.mend);
+    game.sides[0].keep.hp -= 1000;
+    run(game, 4);
+    const working = man()!.x;
+    man()!.struckAt = game.time;
+    run(game, 2);
+    expect(man()!.x).toBeLessThan(working);
+    man()!.hp = 0;
+    run(game, 1);
+    expect(man()).toBeUndefined();
+    run(game, data.rules.repairmanRespawn);
+    expect(man()).toBeDefined();
+  });
+});
+
+describe('match log', () => {
+  it('rebuilds a match exactly from its commands', () => {
+    const log: MatchLog = { build: 'test', difficulty: 'hard', seed: 7, faction: 'kingdom', invasionStart: data.invasion.start, hardEnd: data.rules.pacing.hardEnd, ticks: 0, commands: [] };
+    const game = createGame(data, { seed: log.seed });
+    const brains = [createBrain(data, 'hard', 1), createBrain(data, 'normal', 2)];
+    const next = [0, 0];
+    while (game.tick < 20 * 240) {
+      for (const side of [0, 1] as const) {
+        if (game.time < next[side]) continue;
+        next[side] = game.time + brains[side].interval;
+        brains[side].think(data, game, side, (c) => record(log, data, game, side, c));
+      }
+      step(data, game);
+    }
+    log.ticks = game.tick;
+    const again = replay(data, JSON.parse(JSON.stringify(log)));
+    expect(again.units).toEqual(game.units);
+    expect(again.sides[0].gold).toBe(game.sides[0].gold);
   });
 });
 

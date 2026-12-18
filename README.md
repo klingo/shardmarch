@@ -61,3 +61,7 @@ See [src/data/README.md](src/data/README.md).
 | `src/ai` | Computer opponents |
 | `src/render`, `src/ui`, `src/audio` | Pixel art, interface and synthesised sound |
 | `scripts` | Game simulator |
+
+## Match logs
+
+Download a match from the pause menu, the end screen or Records, then run `npm run replay -- <file>` for a minute-by-minute summary. Check out the commit named in the log first: a log only replays correctly on the version that recorded it.

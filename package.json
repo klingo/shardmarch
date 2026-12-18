@@ -9,7 +9,8 @@
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "sim": "tsx scripts/sim.ts"
+    "sim": "tsx scripts/sim.ts",
+    "replay": "tsx scripts/replay.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

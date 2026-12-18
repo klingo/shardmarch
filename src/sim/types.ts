@@ -64,6 +64,8 @@ export interface Unit {
   targetId: number;
   slowUntil: number;
   slowFactor: number;
+  /** Where and when the last pounce began, so it can be drawn as a jump. */
+  leapt?: { x: number; y: number; at: number };
   /** Frozen solid: no moving, attacking or healing. */
   frozenUntil?: number;
   burnUntil: number;
@@ -75,8 +77,13 @@ export interface Unit {
   struckAt: number;
   moving: boolean;
   facing: 1 | -1;
+  /** The keep's repairman. */
+  mend?: { working: boolean; fleeUntil: number };
   gather?: { phase: 'out' | 'load' | 'back' | 'wait'; timer: number; carry: number; deposit: DepositId };
 }
+
+/** Workers are not part of an army: they do not fight, count towards the cap or move the front line. */
+export const isCivilian = (u: Unit) => u.gather !== undefined || u.mend !== undefined;
 
 export interface Hit {
   targetId: number;
@@ -158,8 +165,6 @@ export interface SideState {
   mines: (Structure | null)[];
   towers: (Structure | null)[];
   keep: Structure;
-  /** The keep's repairman, once bought. */
-  repairman?: { x: number; y: number; facing: 1 | -1; moving: boolean; working: boolean };
   stats: SideStats;
 }
 

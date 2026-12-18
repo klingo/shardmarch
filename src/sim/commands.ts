@@ -2,7 +2,7 @@ import { direction, sideX } from './layout';
 import type { Cost, GameData, LodgeDef, UpgradeDef } from '../data/types';
 import { createStructure } from './create';
 import { structureMaxHp, unitStats } from './stats';
-import type { Focus, Game, Side, SideState, Stance, Structure } from './types';
+import { type Focus, type Game, type Side, type SideState, type Stance, type Structure, isCivilian } from './types';
 
 export type Group = 'plot' | 'mine' | 'tower' | 'keep';
 
@@ -132,7 +132,7 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
       if (game.time < (s.powerReadyAt[c.power] ?? 0)) return no('Still cooling down');
       if (power.squad) {
         const size = Object.values(power.squad).reduce((a, b) => a + b, 0);
-        const army = game.units.filter((u) => u.side === side && !u.gather).length;
+        const army = game.units.filter((u) => u.side === side && !isCivilian(u)).length;
         if (army + size > data.rules.unitCap) return no('Army is too large for reinforcements');
       }
       return { ok: true, cost: FREE };

@@ -5,7 +5,7 @@ import { type Command, buildCost, pendingPerks, quote, upgradesFor } from '../si
 import { isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
-import { type Game, HORDE, type Side, type Stance, type Unit } from '../sim/types';
+import { type Game, HORDE, type Side, type Stance, type Unit, isCivilian } from '../sim/types';
 import { type Brain, count, freeSlot, type Issue } from './brain';
 import { armyProfile, armyValue, baseStats, damagePerSecond, matchup, type Profile, spawnerStrength, toughness } from './evaluate';
 
@@ -247,8 +247,8 @@ export function bestCluster(units: Unit[], radius: number, weigh: (u: Unit) => n
 function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params: StrategistParams) {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
-  const foes = game.units.filter((u) => isFoe(game, side, u.side) && !u.gather);
-  const own = game.units.filter((u) => u.side === side && !u.gather);
+  const foes = game.units.filter((u) => isFoe(game, side, u.side) && !isCivilian(u));
+  const own = game.units.filter((u) => u.side === side && !isCivilian(u));
   const valueOf = (u: Unit) => statsOfUnit(data, game, u).def.value;
   // Reinforcements are kept for when the enemy is at the door.
   const threats = foes.filter((u) => (u.x - sideX(data, side, data.rules.field.holdX + 80)) * direction(side) < 0).length;

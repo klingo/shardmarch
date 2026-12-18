@@ -3,7 +3,7 @@ import type { DepositId } from '../data/types';
 import { farCrystalsLocked } from '../sim/invasion';
 import { depositPosition, slotPosition } from '../sim/layout';
 import { statsOfUnit } from '../sim/stats';
-import { type Game, type GameEvent, HORDE, type Owner, type Side, type Structure, type StructureKind, type Unit } from '../sim/types';
+import { type Game, type GameEvent, HORDE, type Owner, type Structure, type StructureKind, type Unit, isCivilian, type Side } from '../sim/types';
 import { buildingSprite } from './buildings';
 import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
 import { PALETTE as P, unitSprite } from './sprites';
@@ -206,10 +206,6 @@ export class Renderer {
       scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, deposit.rich) });
     }
     for (const u of game.units) if (visible(u.x)) scene.push({ y: u.y, draw: () => this.drawUnit(game, u) });
-    game.sides.forEach((side, i) => {
-      const r = side.repairman;
-      if (r && visible(r.x)) scene.push({ y: r.y, draw: () => this.drawRepairman(game, i as Side, r) });
-    });
     scene.sort((a, b) => a.y - b.y);
     for (const item of scene) item.draw();
     // Drawn after everything on the ground, so no building hides them.
@@ -430,21 +426,26 @@ export class Renderer {
     const since = game.time - u.attackedAt;
     const lunge = since >= 0 && since < 0.18 ? u.facing * 2 : 0;
     const float = def.flying ? 18 + Math.round(Math.sin(this.clock * 4 + u.id) * 2) : 0;
-    const ground = this.depthY(u.y);
-    const x = Math.round(u.x - w / 2) + lunge;
-    const y = Math.round(ground - h + 2 - float);
+    // A pounce is shown as an arc from where it began to where it landed.
+    const jump = u.leapt ? Math.min(1, (game.time - u.leapt.at) / 0.35) : 1;
+    const atX = jump < 1 ? u.leapt!.x + (u.x - u.leapt!.x) * jump : u.x;
+    const ground = this.depthY(jump < 1 ? u.leapt!.y + (u.y - u.leapt!.y) * jump : u.y);
+    const lift = float + (jump < 1 ? Math.round(Math.sin(jump * Math.PI) * 24) : 0);
+    const x = Math.round(atX - w / 2) + lunge;
+    const y = Math.round(ground - h + 2 - lift);
     c.fillStyle = 'rgba(20,20,30,0.3)';
-    c.fillRect(Math.round(u.x - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
+    c.fillRect(Math.round(atX - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
     // Claimed monsters stand on their commander's colour.
     const commander = u.side === HORDE ? game.claim?.side : undefined;
     if (commander !== undefined) {
       c.fillStyle = this.team(game, commander)[0];
-      c.fillRect(Math.round(u.x - w / 2), Math.round(ground), w, 2);
+      c.fillRect(Math.round(atX - w / 2), Math.round(ground), w, 2);
     }
     const box = { x, y, w, h, ground: Math.round(ground), facing: u.facing, id: u.id, moving: u.moving, clock: this.clock };
     drawBehindUnit(c, look, box);
     c.drawImage(sprite.frames[step], x, y, w, h);
     drawUnitDecor(c, look, box);
+    if (u.mend) this.hammer(atX, ground, u);
     if ((u.frozenUntil ?? 0) > game.time) {
       c.fillStyle = 'rgba(170,230,255,0.6)';
       c.fillRect(x, y + 1, w, h - 1);
@@ -457,28 +458,25 @@ export class Renderer {
     }
     if (u.burnUntil > game.time) {
       c.fillStyle = Math.floor(this.clock * 12) % 2 ? P.O : P.Y;
-      c.fillRect(Math.round(u.x) - 2 + (u.id % 4), y - 2, 2, 3);
+      c.fillRect(Math.round(atX) - 2 + (u.id % 4), y - 2, 2, 3);
     }
     if (game.time - u.struckAt < 0.08) {
       c.fillStyle = 'rgba(255,255,255,0.6)';
-      c.fillRect(Math.round(u.x) - 2, y + Math.round(h / 2) - 2, 4, 4);
+      c.fillRect(Math.round(atX) - 2, y + Math.round(h / 2) - 2, 4, 4);
     }
-    if (u.hp < u.maxHp) this.bar(u.x, y - 3, Math.max(8, w - 4), u.hp / u.maxHp, commander ?? u.side);
-    if (u.promoted) drawStar(c, Math.round(u.x), y - 8);
+    if (u.hp < u.maxHp) this.bar(atX, y - 3, Math.max(8, w - 4), u.hp / u.maxHp, commander ?? u.side);
+    if (u.promoted) drawStar(c, Math.round(atX), y - 8);
     if (u.gather?.carry) {
       c.fillStyle = P.C;
       c.fillRect(x + 2, y - 3, 4, 4);
     }
   }
 
-  private drawRepairman(game: Game, side: Side, r: NonNullable<Game['sides'][number]['repairman']>) {
+  /** The repairman's hammer, which swings while he works. */
+  private hammer(x: number, ground: number, u: Unit) {
     const c = this.ctx;
-    const sprite = unitSprite('gatherer', this.team(game, side), r.facing === -1);
-    const ground = this.depthY(r.y);
-    c.drawImage(sprite.frames[r.moving ? Math.floor(this.clock * 6) % 2 : 0], Math.round(r.x - sprite.width / 2), Math.round(ground - sprite.height + 2));
-    // The hammer swings while he works.
-    const up = r.working && Math.floor(this.clock * 4) % 2 ? 4 : 0;
-    const hx = Math.round(r.x + r.facing * 5);
+    const up = u.mend!.working && Math.floor(this.clock * 4) % 2 ? 4 : 0;
+    const hx = Math.round(x + u.facing * 5);
     const hy = Math.round(ground - 8 - up);
     c.fillStyle = P.K;
     c.fillRect(hx - 3, hy - 3, 7, 5);
@@ -681,7 +679,7 @@ export class Renderer {
         c.fillRect(mx(b.x) - size / 2, my(b.y) - size / 2, size, size);
       }
       c.fillStyle = color;
-      for (const u of game.units) if (u.side === side) c.fillRect(mx(u.x) - 1, my(u.y), u.gather ? 1 : 2, 2);
+      for (const u of game.units) if (u.side === side) c.fillRect(mx(u.x) - 1, my(u.y), isCivilian(u) ? 1 : 2, 2);
     }
     c.fillStyle = '#c77bff';
     if (game.claim) c.fillStyle = this.team(game, game.claim.side)[0];

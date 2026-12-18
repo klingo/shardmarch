@@ -59,7 +59,8 @@ function spawnWave(data: GameData, game: Game, extra: number, stronger = false) 
     unit.hp = unit.maxHp = statsOfUnit(data, game, unit).hp;
     game.units.push(unit);
   }
-  game.events.push({ type: 'wave', side: HORDE, ...centre, wave: game.wave });
+  // Reinforcements for a claim are not announced as a new level.
+  if (stronger) game.events.push({ type: 'wave', side: HORDE, ...centre, wave: game.level });
 }
 
 /** Extra strength, in waves, of monsters fighting for a side on this stage. */

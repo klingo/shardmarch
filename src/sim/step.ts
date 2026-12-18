@@ -2,10 +2,10 @@ import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
 import { addClaimPoints, farCrystalsLocked, isFoe, killClaim, nestCentre, runInvasion } from './invasion';
 import { depositPosition, direction, sideX } from './layout';
-import { runRepair } from './repair';
+import { refuge, repairJob } from './repair';
 import { random } from './rng';
 import { defenseStats, statsOfUnit, structureMaxHp, unitStats, type UnitStats } from './stats';
-import { type Focus, type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone } from './types';
+import { type Focus, type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone, isCivilian, type SideState } from './types';
 
 export const STRUCTURE_RADIUS = { keep: 24, tower: 8, spawner: 17, lodge: 17, mine: 14 } as const;
 const UNIT_RADIUS = 4;
@@ -54,10 +54,10 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   // Monsters that have just arrived take part at once.
   for (const u of game.units) if (!frame.unitById.has(u.id)) addUnit(frame, u, false);
   runBuildings(frame);
-  runRepair(data, game, dt);
   runZones(frame);
   for (const u of game.units) {
     if (u.gather) runGatherer(frame, u);
+    else if (u.mend) runRepairer(frame, u);
     else if (u.side === HORDE && !game.claim) runNest(frame, u);
     else runUnit(frame, u);
   }
@@ -124,12 +124,13 @@ function newUnit(frame: Frame, home: Structure, type: string, promoted: boolean)
   };
 }
 
-export const armySize = (game: Game, side: Side) => game.units.reduce((n, u) => n + (u.side === side && !u.gather ? 1 : 0), 0);
+export const armySize = (game: Game, side: Side) => game.units.reduce((n, u) => n + (u.side === side && !isCivilian(u) ? 1 : 0), 0);
 
 function runBuildings(frame: Frame) {
   const { data, game, dt } = frame;
   for (const s of game.sides) {
     const faction = data.factions[s.faction];
+    callRepairman(frame, s);
     for (const b of s.plots) {
       if (!b) continue;
       if (b.kind === 'spawner') {
@@ -137,7 +138,7 @@ function runBuildings(frame: Frame) {
         const up = (id: string) => (b.upgrades[id] ?? 0) * faction.spawnerUpgrades[id].value;
         b.timer += dt * (1 + up('spawnSpeed'));
         if (b.timer < def.spawnInterval) continue;
-        let room = data.rules.unitCap - frame.units[b.side].filter((u) => !u.gather).length;
+        let room = data.rules.unitCap - frame.units[b.side].filter((u) => !isCivilian(u)).length;
         if (room <= 0) {
           b.timer = def.spawnInterval;
           continue;
@@ -174,6 +175,37 @@ function runBuildings(frame: Frame) {
   }
 }
 
+/** A keep with the upgrade has one repairman, and sends a new one some time after losing him. */
+function callRepairman(frame: Frame, s: SideState) {
+  const { data, dt } = frame;
+  const keep = s.keep;
+  if (!keep.upgrades.repair) return;
+  if (frame.units[keep.side].some((u) => u.mend)) keep.timer = data.rules.repairmanRespawn;
+  else if ((keep.timer -= dt) <= 0) {
+    const unit = newUnit(frame, keep, 'repairman', false);
+    Object.assign(unit, refuge(data, keep.side), { mend: { working: false, fleeUntil: 0 } });
+    addUnit(frame, unit);
+  }
+}
+
+function runRepairer(frame: Frame, u: Unit) {
+  const { data, game, dt } = frame;
+  if (u.hp <= 0) return;
+  const stats = unitStats(data, game.sides[u.side as Side], u);
+  applyStatus(frame, u, stats);
+  u.moving = false;
+  u.mend!.working = false;
+  if (frozen(game, u)) return;
+  const { x, y, job } = repairJob(data, game, u);
+  if (Math.hypot(x - u.x, y - u.y) > 1) {
+    moveTo(frame, u, x, y, stats.speed * slowMultiplier(game, u));
+  } else if (job) {
+    u.mend!.working = true;
+    const up = data.factions[game.sides[u.side as Side].faction].keep.upgrades.repair;
+    job.hp = Math.min(job.maxHp, job.hp + frame.game.sides[u.side as Side].keep.upgrades.repair * up.value * dt);
+  }
+}
+
 /** Whether a side's gatherers may go to this crystal now. */
 const reachable = (game: Game, side: Side, id: DepositId) => !(farCrystalsLocked(game, side) && (id === 'rich' || id === 'enemy'));
 
@@ -197,7 +229,7 @@ function assign(frame: Frame, u: Unit) {
 
 /** Gatherers behind their own keep are out of reach of everything. */
 const sheltered = (data: GameData, u: Unit) =>
-  u.gather !== undefined && u.side !== HORDE && (u.x - sideX(data, u.side, data.rules.field.keepX - 10)) * direction(u.side) < 0;
+  isCivilian(u) && u.side !== HORDE && (u.x - sideX(data, u.side, data.rules.field.keepX - 10)) * direction(u.side) < 0;
 
 /** Moves toward a point and reports whether it has been reached. */
 function moveTo(frame: Frame, u: Unit, x: number, y: number, speed: number): boolean {
@@ -319,11 +351,11 @@ function findTarget(frame: Frame, u: Unit, stats: UnitStats, sight: number): Tar
   let bestScore = Infinity;
   for (const e of foes(frame, u.side)) {
     if (e.hp <= 0 || sheltered(data, e)) continue;
-    if (e.gather === undefined && !stats.def.canHitAir && statsOfUnit(data, game, e).def.flying) continue;
+    if (!isCivilian(e) && !stats.def.canHitAir && statsOfUnit(data, game, e).def.flying) continue;
     const d = gap(u, e, e.radius);
     if (d > sight || !allowed(e.x, d)) continue;
     // Armed enemies are dealt with before gatherers.
-    const score = d + (e.gather ? 25 : 0);
+    const score = d + (isCivilian(e) ? 25 : 0);
     if (score < bestScore) {
       bestScore = score;
       best = { id: e.id, x: e.x, y: e.y, radius: e.radius };
@@ -401,7 +433,7 @@ function runUnit(frame: Frame, u: Unit) {
     return;
   }
   // Healers stay back instead of walking into the enemy.
-  if (heal && foes(frame, u.side).some((e) => !e.gather && gap(u, e, e.radius) < stats.range + 25)) return;
+  if (heal && foes(frame, u.side).some((e) => !isCivilian(e) && gap(u, e, e.radius) < stats.range + 25)) return;
   // Claimed monsters head for the other side.
   const dir = direction(u.side === HORDE ? game.claim!.side : u.side);
   if (target) moveTo(frame, u, target.x, target.y, speed);
@@ -424,7 +456,7 @@ function runNest(frame: Frame, u: Unit) {
   const nest = nestCentre(data);
   const { leash } = data.invasion;
   // Gatherers are left alone.
-  const near = (e: Unit) => e.hp > 0 && !e.gather && isFoe(game, HORDE, e.side) && Math.hypot(e.x - nest.x, e.y - nest.y) <= leash;
+  const near = (e: Unit) => e.hp > 0 && !isCivilian(e) && isFoe(game, HORDE, e.side) && Math.hypot(e.x - nest.x, e.y - nest.y) <= leash;
   const canReach = (e: Unit) => stats.def.canHitAir || !statsOfUnit(data, game, e).def.flying;
 
   let target: Unit | undefined;
@@ -473,10 +505,10 @@ function leap(frame: Frame, u: Unit, ability: { range: number; cooldown: number 
   let best = Infinity;
   for (const e of foes(frame, u.side)) {
     const def = statsOfUnit(data, game, e).def;
-    if (e.hp <= 0 || def.flying || sheltered(data, e) || (!e.gather && def.range < 40)) continue;
+    if (e.hp <= 0 || def.flying || sheltered(data, e) || (!isCivilian(e) && def.range < 40)) continue;
     const d = gap(u, e, e.radius);
     // Fighters who shoot or heal come before gatherers.
-    const score = d + (e.gather ? ability.range : 0);
+    const score = d + (isCivilian(e) ? ability.range : 0);
     if (d > 20 && d <= ability.range && score < best) {
       best = score;
       prey = e;
@@ -484,6 +516,7 @@ function leap(frame: Frame, u: Unit, ability: { range: number; cooldown: number 
   }
   if (!prey) return false;
   game.events.push({ type: 'leap', side: u.side, x: u.x, y: u.y });
+  u.leapt = { x: u.x, y: u.y, at: game.time };
   u.x = prey.x - (prey.x >= u.x ? 1 : -1) * (prey.radius + u.radius);
   u.y = prey.y;
   u.targetId = prey.id;
@@ -596,7 +629,7 @@ function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
   const stats = statsOfUnit(data, game, e);
   if (stats.dodge > 0 && random(game) < stats.dodge) return;
   let damage = hit.damage * scale * multiplier(data, hit.attackType, stats.def.armorType);
-  if (e.side !== HORDE && game.sides[e.side].stance === 'charge' && !e.gather) damage *= data.rules.stance.chargeDamageTaken;
+  if (e.side !== HORDE && game.sides[e.side].stance === 'charge' && !isCivilian(e)) damage *= data.rules.stance.chargeDamageTaken;
   credit(frame, hit, Math.min(damage, e.hp));
   e.hp -= damage;
   e.struckAt = game.time;
@@ -719,7 +752,7 @@ function runZones(frame: Frame) {
 function separate(frame: Frame) {
   const depth = frame.data.rules.field.depth;
   for (const list of frame.units) {
-    const sorted = list.filter((u) => !u.gather && u.hp > 0).sort((a, b) => a.x - b.x || a.id - b.id);
+    const sorted = list.filter((u) => !isCivilian(u) && u.hp > 0).sort((a, b) => a.x - b.x || a.id - b.id);
     for (let i = 0; i < sorted.length; i++) {
       const a = sorted[i];
       for (let j = i + 1; j < sorted.length && sorted[j].x - a.x < 9; j++) {

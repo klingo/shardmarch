@@ -15,6 +15,7 @@
   "start": { "gold": 350, "crystals": 0 },
   "keepIncome": 4,
   "duplicateCostFactor": 1.5,
+  "repairmanRespawn": 30,
   "unitCap": 65,
   "demolishRefund": 0.5,
   "bountyScale": 0.22,

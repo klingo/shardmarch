@@ -4,7 +4,8 @@ import type { Brain } from './ai/brain';
 import { audioSettings, type Effect, play, startAudio } from './audio/synth';
 import { loadGameData } from './data/browser';
 import { Renderer, type Slot, type View } from './render/renderer';
-import { applyCommand, type Command, quote } from './sim/commands';
+import { type Command, quote } from './sim/commands';
+import { type MatchLog, record } from './replay';
 import { createGame } from './sim/create';
 import { step } from './sim/step';
 import type { Game } from './sim/types';
@@ -27,6 +28,7 @@ const faction = data.factions[factionId];
 
 let game: Game;
 let brain: Brain;
+let log: MatchLog | undefined;
 let difficulty: Difficulty = 'normal';
 let nextThink = 0;
 let running = false;
@@ -59,6 +61,10 @@ function start(chosen: Difficulty) {
   const seed = Math.floor(Math.random() * 1e9);
   game = createGame(data, { seed, factions: [factionId, factionId] });
   brain = createBrain(data, chosen, seed + 1);
+  log = {
+    build: __BUILD__, difficulty: chosen, seed, faction: factionId,
+    invasionStart: data.invasion.start, hardEnd: data.rules.pacing.hardEnd, ticks: 0, commands: [],
+  };
   nextThink = 1;
   pending = 0;
   paused = false;
@@ -94,7 +100,7 @@ function issue(command: Command): boolean {
     }
     return false;
   }
-  applyCommand(data, game, 0, command);
+  record(log!, data, game, 0, command);
   const sound = SOUNDS[command.type];
   if (sound) play(sound);
   // The next step clears the events, so a cast power is shown right away.
@@ -245,15 +251,39 @@ const SCREENS: Record<string, () => void> = {
       <ul class="list">${
         saved.history.map((r) => `<li>${r.date} · ${r.difficulty} · <b>${r.result}</b> in ${clock(r.seconds)} · ${r.kills} kills</li>`).join('') ||
         '<li>No matches yet.</li>'
-      }</ul>${back}`),
+      }</ul><div class="row"><button data-action="log">Download last match log</button></div>${back}`),
 };
 
+const LOG_KEY = 'shardmarch.lastMatch';
+
+/** Keeps the match so that it can still be downloaded after leaving it. */
+function keepLog() {
+  try {
+    localStorage.setItem(LOG_KEY, JSON.stringify(log));
+  } catch {
+    // Without storage the log can only be downloaded from the match itself.
+  }
+}
+
+function downloadLog() {
+  if (running) keepLog();
+  const text = log ? JSON.stringify(log) : localStorage.getItem(LOG_KEY);
+  if (!text) return toast('No match to download yet');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = `shardmarch-match-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 function pauseMenu() {
+  keepLog();
   paused = true;
   screen(`<h2>Paused</h2><div class="stack">
     <button data-action="resume">Resume</button>
     <button data-action="music">Music: ${audioSettings.music ? 'on' : 'off'}</button>
     <button data-action="sound">Sound effects: ${audioSettings.sound ? 'on' : 'off'}</button>
+    <button data-action="log">Download match log</button>
     <button data-screen="menu">Give up and return to menu</button></div>`);
 }
 
@@ -264,6 +294,7 @@ function resume() {
 }
 
 function endScreen(fresh: string[]) {
+  keepLog();
   const [me, foe] = game.sides;
   const title = game.winner === 0 ? 'Victory!' : game.winner === 1 ? 'Defeat' : 'Draw';
   const row = (name: string, a: number, b: number) => `<tr><td>${name}</td><td>${Math.round(a)}</td><td>${Math.round(b)}</td></tr>`;
@@ -276,7 +307,8 @@ function endScreen(fresh: string[]) {
       ${row('Highest building level', me.stats.maxLevel, foe.stats.maxLevel)}
     </table>
     ${fresh.length ? `<p class="unlocked">Unlocked: ${fresh.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!.name).join(', ')}</p>` : ''}
-    <div class="row"><button data-start="${difficulty}">Play again</button><button data-screen="menu">Main menu</button></div>`);
+    <div class="row"><button data-start="${difficulty}">Play again</button><button data-screen="menu">Main menu</button></div>
+    <div class="row"><button data-action="log">Download match log</button></div>`);
 }
 
 function updateControls() {
@@ -318,6 +350,7 @@ document.addEventListener('click', (event) => {
   else if (level) start(level as Difficulty);
   else if (page) SCREENS[page]();
   else if (action === 'resume') resume();
+  else if (action === 'log') downloadLog();
   else if (action === 'music') (setAudio(audioSettings.sound, !audioSettings.music), pauseMenu());
   else if (action === 'sound') (setAudio(!audioSettings.sound, audioSettings.music), pauseMenu());
   else if (card) chooseCard(card);
@@ -478,10 +511,11 @@ function advance(dt: number) {
     if (game.time >= nextThink) {
       nextThink = game.time + brain.interval;
       const before = game.events.length;
-      brain.think(data, game, 1, (c) => applyCommand(data, game, 1, c));
+      brain.think(data, game, 1, (c) => record(log!, data, game, 1, c));
       showPower(before);
     }
     step(data, game);
+    if (log) log.ticks = game.tick;
     renderer.addEvents(game.events);
     if (!warned && game.time >= data.invasion.start - data.invasion.warning) {
       warned = true;
@@ -561,7 +595,7 @@ if (import.meta.env.DEV) {
         while (game.time < end && game.winner === null) {
           if (game.time >= mine) {
             mine = game.time + me.interval;
-            me.think(data, game, 0, (c) => applyCommand(data, game, 0, c));
+            me.think(data, game, 0, (c) => record(log!, data, game, 0, c));
           }
           advance(1 / data.rules.tickRate / speed);
         }
