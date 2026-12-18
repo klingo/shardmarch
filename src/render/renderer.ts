@@ -1,5 +1,6 @@
 import type { GameData } from '../data/types';
 import type { DepositId } from '../data/types';
+import { crystalUnsafe } from '../sim/danger';
 import { farCrystalsLocked } from '../sim/invasion';
 import { depositPosition, slotPosition } from '../sim/layout';
 import { statsOfUnit } from '../sim/stats';
@@ -496,6 +497,8 @@ export class Renderer {
     const load = lodge.carry + sacks * lodge.upgrades.carry.value;
     const label = (id: DepositId) => {
       if ((id === 'rich' || id === 'enemy') && farCrystalsLocked(game, 0)) return ['locked', ''];
+      // Explains why the gatherers are standing at their lodge.
+      if (s.plots.some((b) => b?.kind === 'lodge') && crystalUnsafe(this.data, game, 0, id)) return ['unsafe', ''];
       const d = lodge.deposits.find((x) => x.id === id)!;
       const used = game.units.filter((u) => u.side === 0 && u.gather?.deposit === id).length;
       return [`${used}/${d.limit}`, `+${Math.round(load * d.carryMultiplier)}`];

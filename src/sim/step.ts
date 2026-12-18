@@ -1,6 +1,7 @@
 import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
 import { addClaimPoints, farCrystalsLocked, isFoe, killClaim, nestCentre, runInvasion } from './invasion';
+import { crystalUnsafe } from './danger';
 import { depositPosition, direction, sideX } from './layout';
 import { refuge, repairJob } from './repair';
 import { random } from './rng';
@@ -207,13 +208,14 @@ function runRepairer(frame: Frame, u: Unit) {
 }
 
 /** Whether a side's gatherers may go to this crystal now. */
-const reachable = (game: Game, side: Side, id: DepositId) => !(farCrystalsLocked(game, side) && (id === 'rich' || id === 'enemy'));
+const reachable = (data: GameData, game: Game, side: Side, id: DepositId) =>
+  !(farCrystalsLocked(game, side) && (id === 'rich' || id === 'enemy')) && !crystalUnsafe(data, game, side, id);
 
 /** The first open deposit, in order of preference, with room for one more gatherer. */
 function freeDeposit(frame: Frame, u: Unit): DepositId | null {
   const side = u.side as Side;
   const s = frame.game.sides[side];
-  const open = frame.data.factions[s.faction].lodge.deposits.filter((d) => (!d.needs || s.keep.upgrades[d.needs]) && reachable(frame.game, side, d.id));
+  const open = frame.data.factions[s.faction].lodge.deposits.filter((d) => (!d.needs || s.keep.upgrades[d.needs]) && reachable(frame.data, frame.game, side, d.id));
   const used = (id: DepositId) =>
     frame.units[side].filter((o) => o !== u && o.hp > 0 && o.gather && o.gather.phase !== 'wait' && o.gather.deposit === id).length;
   return open.find((d) => used(d.id) < d.limit)?.id ?? null;
@@ -268,7 +270,7 @@ function runGatherer(frame: Frame, u: Unit) {
   const speed = stats.speed * (1 + bonus('speed')) * slowMultiplier(game, u);
   u.moving = false;
   if (frozen(game, u)) return;
-  if ((g.phase === 'out' || g.phase === 'load') && !reachable(game, side, g.deposit)) assign(frame, u);
+  if ((g.phase === 'out' || g.phase === 'load') && !reachable(data, game, side, g.deposit)) assign(frame, u);
   if (g.phase === 'wait') {
     moveTo(frame, u, lodge.x, lodge.y, speed);
     assign(frame, u);

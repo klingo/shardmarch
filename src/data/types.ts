@@ -207,7 +207,8 @@ export interface Rules {
   veterancy: { levels: number[]; towerLevels: number[]; xpPerDamage: number; xpPerHeal: number; xpPerKill: number; hpPerLevel: number; attackPerLevel: number };
   /** Filled by losing units and buildings, so that it helps whoever is behind. */
   meter: { max: number; gainPerXp: number; perBuilding: number };
-  gatherer: { loadTime: number; respawn: number };
+  /** Gatherers stay away from a crystal with an enemy this close to it. */
+  gatherer: { loadTime: number; respawn: number; danger: number };
   /** Safety limit: whoever has more keep health then wins. */
   pacing: { hardEnd: number };
 }

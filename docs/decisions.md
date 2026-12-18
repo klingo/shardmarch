@@ -92,6 +92,8 @@ Newest changes go into the section they belong to; note the date when a decision
   - Aviary and Golem Forge swapped places: the Forge is the last card (key 8).
   - What the log showed: economy before army (3 army buildings at 3:00 against 8), units walking out one at a time without Defend, almost no crystals because gatherers died on the way, and thousands of unspent gold.
 
+- **Gatherers avoid danger** (2026-12-18): they wait at the lodge while an enemy fighter is within 60 of their crystal or anywhere between it and their side, and the crystal is labelled "unsafe". Constant deaths had left a pinned player with no crystals.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -124,7 +126,6 @@ Hard against Normal typically takes about 13 minutes, so computer matches often 
 
 ## Open items
 
-- **Gatherers walking into enemies** (proposed 2026-12-18, not yet agreed): have them stay home while enemies are near their crystal. The owner asked whether the deaths help by charging powers (1.6 meter points each, so hardly).
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
 - **Fight for the Rift** is new and untested by a person: how soon claims come, whether claim lengths feel right, whether the nest feels like a wall.

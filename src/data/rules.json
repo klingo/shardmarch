@@ -24,6 +24,6 @@
   "promoted": { "hp": 1.6, "attack": 1.5, "scale": 1.25 },
   "veterancy": { "levels": [140, 480], "towerLevels": [60, 220], "xpPerDamage": 0.06, "xpPerHeal": 0.12, "xpPerKill": 1.0, "hpPerLevel": 0.08, "attackPerLevel": 0.08 },
   "meter": { "max": 500, "gainPerXp": 0.2, "perBuilding": 60 },
-  "gatherer": { "loadTime": 2.5, "respawn": 14 },
+  "gatherer": { "loadTime": 2.5, "respawn": 14, "danger": 60 },
   "pacing": { "hardEnd": 2100 }
 }

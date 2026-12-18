@@ -430,6 +430,24 @@ describe('holding and research', () => {
   });
 });
 
+describe('threatened crystals', () => {
+  it('keep gatherers at home until the enemy has gone', () => {
+    const game = createGame(data, { seed: 1 });
+    Object.assign(game.sides[0], { gold: 1000 });
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
+    const spot = depositPosition(data, 0, 'home');
+    const foe = addUnit(game, 1, 'shieldbearer', spot.x + 20);
+    foe.frozenUntil = 1e9;
+    run(game, 40);
+    const gatherers = game.units.filter((u) => u.gather);
+    expect(gatherers.map((u) => u.gather!.phase)).toEqual(['wait', 'wait', 'wait']);
+    expect(game.sides[0].stats.losses).toBe(0);
+    foe.hp = 0;
+    run(game, 40);
+    expect(game.sides[0].stats.crystalsEarned).toBeGreaterThan(0);
+  });
+});
+
 describe('duplicate buildings', () => {
   it('cost half as much again each, and less once one is gone', () => {
     const game = createGame(data, { seed: 1 });
