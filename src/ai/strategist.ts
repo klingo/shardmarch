@@ -281,7 +281,7 @@ function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
   let stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
   // Go out for the monsters unless outmatched; holding back would hand them to the enemy.
   if (game.wave > 0) {
-    if (game.claim) stance = game.claim.side === side ? 'advance' : 'advance';
+    if (game.claim) stance = 'advance';
     else stance = own < foe ? 'hold' : 'advance';
   }
   issue({ type: 'stance', stance });
