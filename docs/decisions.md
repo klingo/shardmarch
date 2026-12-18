@@ -51,7 +51,8 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Panels show all stats** of every building and its unit, with DPS (HPS for Clerics) per unit and the damage or healing actually done over the last 10 seconds.
 - The training bar is a thin line that is never hidden behind buildings, crystal labels are small page text, and the Keep Crystal upgrade has its own row with icons.
 
-- **Invasion delay** is chosen in the main menu: 5, 10 (default), 15 or 20 minutes. The simulator always uses 10.
+- **Invasion delay** is chosen in the main menu: 10, 15 (default), 20 or 25 minutes. The simulator uses 15.
+- **Version** on the main menu is major.minor from `package.json` plus the number of commits, so it rises with every change (2026-12-18).
 - **Towers earn EXP** and offer perks at levels 2 and 3 (for example Fire Arrows), like unit buildings.
 - **Damage and healing report** (B or the DPS button): totals per unit type and tower for both sides over the last 60 seconds. Healing counts health actually restored, including regeneration and life steal.
 - **Keep health** sits large in the top corners and flashes while the keep is being hit. Powers are ordered cheapest first; powers and stances show their cooldown as a countdown.

@@ -45,7 +45,7 @@ let drag: { x: number; camera: number; moved: boolean } | null = null;
 let minimapDrag = false;
 const keys = new Set<string>();
 
-const INVASION_CHOICES = [5, 10, 15, 20];
+const INVASION_CHOICES = [10, 15, 20, 25];
 /** How long a match may still run once the invasion has begun. */
 const afterInvasion = data.rules.pacing.hardEnd - data.invasion.start;
 
