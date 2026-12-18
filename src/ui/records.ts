@@ -49,13 +49,13 @@ export function earned(game: Game, difficulty: Difficulty): string[] {
     ['firstWin', won],
     ['winNormal', won && difficulty === 'normal'],
     ['winHard', won && difficulty === 'hard'],
-    ['swift', won && game.time < 12 * 60],
+    ['swift', won && difficulty !== 'easy' && game.time < 9 * 60],
     ['veteran', s.stats.maxLevel >= 3],
-    ['meteor', s.stats.bestMeteor >= 8],
+    ['meteor', s.stats.bestMeteor >= 25],
     ['slayer', s.stats.kills >= 500],
     ['untouched', won && s.stats.keepDamage === 0],
     ['monoWin', won && s.stats.spawnerTypes.length === 1],
-    ['hoarder', s.stats.crystalsEarned >= 600],
+    ['hoarder', s.stats.crystalsEarned >= 6000],
   ];
   return got.filter(([, yes]) => yes).map(([id]) => id);
 }

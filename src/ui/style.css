@@ -296,3 +296,9 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #invasion[data-claim="1"] { border-color: var(--red); }
 #frontHorde[data-claim="0"] { background: #9cc4ff; }
 #frontHorde[data-claim="1"] { background: #ffb0a8; }
+
+.window .row.choice { align-items: center; }
+.window .row.choice span { line-height: 1; }
+.window .version { font-size: 11px; font-weight: normal; color: var(--dim); }
+.window .units { gap: 22px 22px; }
+#panel .cmd.icons[data-armed] { border-color: var(--red); color: #ff8a80; }

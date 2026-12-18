@@ -205,7 +205,8 @@ function mainMenu() {
       <button data-screen="counters">What beats what</button>
       <button data-screen="achievements">Achievements</button>
       <button data-screen="records">Records</button>
-    </div>`);
+    </div>
+    <p class="version">${__BUILD__}</p>`);
 }
 
 const back = `<button data-screen="menu">Back</button>`;
@@ -229,8 +230,8 @@ const SCREENS: Record<string, () => void> = {
         <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
-        <li>Switch your army between Advance, Hold and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes monsters nest in the middle and shut down the far crystals. Kill them with your units to fill your claim bar: the first to fill it commands them. The first claim lasts ${data.invasion.durations[0]}s, the second ${data.invasion.durations[1]}s, the third for good.</li>
+        <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
+        <li>After ${data.invasion.start / 60} minutes monsters nest in the middle and shut down the far crystals. Kill them with your units to fill your claim bar: the first to fill it commands them. The first claim lasts ${data.invasion.durations[0]}s, the second ${data.invasion.durations[1]}s, the third for good. Each claim needs more kills than the last.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
@@ -293,6 +294,20 @@ function setAudio(sound: boolean, music: boolean) {
 
 const toggleReport = () => ($('report').hidden = !$('report').hidden);
 
+/** Destructive buttons act on the second click. A quick double-click does not count. */
+function confirmed(button: HTMLElement): boolean {
+  if (button.dataset.armed) return performance.now() - Number(button.dataset.armed) > 400;
+  const before = button.innerHTML;
+  button.dataset.armed = String(performance.now());
+  button.innerHTML = '<span>Sure?</span>';
+  window.setTimeout(() => {
+    delete button.dataset.armed;
+    button.innerHTML = before;
+  }, 3000);
+  play('click');
+  return false;
+}
+
 // Input ----------------------------------------------------------------------
 
 document.addEventListener('click', (event) => {
@@ -306,7 +321,10 @@ document.addEventListener('click', (event) => {
   else if (action === 'music') (setAudio(audioSettings.sound, !audioSettings.music), pauseMenu());
   else if (action === 'sound') (setAudio(!audioSettings.sound, audioSettings.music), pauseMenu());
   else if (card) chooseCard(card);
-  else if (cmd) issue(JSON.parse(cmd));
+  else if (cmd) {
+    const command: Command = JSON.parse(cmd);
+    if (command.type !== 'demolish' || confirmed(target)) issue(command);
+  }
   else if (power) choosePower(power);
   else if (target.id === 'guide') showGuide();
   else if (target.id === 'stats') toggleReport();

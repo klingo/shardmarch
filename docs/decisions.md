@@ -10,7 +10,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Desktop first**; touch is not a goal.
 - Target match length **10-15 minutes** (changed from 15-20 during the build).
 - **Continuous** unit spawning, not waves.
-- One army-wide **stance**: Advance, Hold, Charge.
+- One army-wide **stance**: Advance, Defend (called Hold until 2026-12-18), Charge.
 - Extras wanted: achievements and records, and a tug-of-war **front-line bar**. Offered and not chosen: mid-field objective, enemy scouting panel, random events.
 - Buildings are placed freely, any number of the same kind.
 - The keep is not at the map edge: Gold Mines sit behind it and can never be attacked.
@@ -34,7 +34,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Commander meter is a catch-up mechanic** (2026-12-18, replaces filling by kills): it fills when you lose units or buildings to units, towers or monsters, never to powers. It holds 500; each power has a cost and its own cooldown. **Reinforcements** (R, 250) brings a squad to the keep (see below) and is refused if that would pass the unit cap.
 - The Wolf Den costs crystals, and Dire Wolves were weakened until Footmen beat them (2026-12-18). Keep at least one gold-only counter to every gold-only unit.
 - Towers are dearer and stronger, and their upgrades cost gold only (2026-12-18).
-- A free crystal trickle from the keep was tried and removed as too strong (2026-12-18). The Crystal Well upgrade that followed was replaced by the **Keep Crystal** (500 gold): a deposit between the Gold Mines, safe from everything, which brings one extra gatherer to the first lodge.
+- A free crystal trickle from the keep was tried and removed as too strong (2026-12-18). The Crystal Well upgrade that followed was replaced by the **Keep Crystal** (800 gold, was 500): a deposit between the Gold Mines, safe from everything, which brings one extra gatherer to the first lodge.
 - **Crystals are worth more the farther out they are** (2026-12-18, the home crystals felt too weak next to the Keep Crystal). Crystals per load: keep 2, home 6, centre 18, enemy 24, so income per gatherer roughly doubles from keep to home to centre (about 0.15, 0.27 and 0.5 per second without upgrades). Each crystal shows its load, and crystal prices went up by about a quarter.
 - **Clerics only heal**; they deal no damage (2026-12-18). The Smite perk became Far Prayer (healing reach).
 - A maxed upgrade says "MAX" and keeps the button size.
@@ -43,7 +43,7 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Research belongs to the building it was bought at** (2026-12-18, replaces research applying to every unit of a type). It is correspondingly cheaper.
 - **Faster, more fragile units with stronger upgrades** (2026-12-18): shorter training times, lower unit health and damage, unit cap 65, larger upgrade steps.
-- **Hold means come home first**: units beyond the defence line walk back without fighting.
+- **Defend means come home first**: units beyond the defence line walk back without fighting.
 - Crystals show the player's gatherers and the room there; unit buildings show a training bar; a selected tower or keep lists all its stats.
 
 - **Towers and the keep can be told whom to shoot** (2026-12-18): closest (default), furthest, most health or least health, so ranged attackers behind a front line can be reached. The AI leaves its towers on closest.
@@ -60,6 +60,15 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Invasion: Fight for the Rift** (2026-12-18, replaces waves walking to both keeps, which rewarded staying home and decided every match). Monsters nest in the middle and only defend it; their ranged attackers outreach every unit so they cannot be kited. A new wave comes once two thirds of the last are dead. Each side has a claim bar, filled only by monsters its units kill (not towers, keep or powers). The first full bar commands the monsters: stage 1 for 90 s, stage 2 for 180 s with stronger monsters, stage 3 for good with further waves. After a claim the winner's bar empties and the loser keeps its progress.
 - **Far crystals are locked** during the invasion to whoever does not command the monsters: gatherers stay on their own half and wait at the lodge if there is no room.
+
+- **Playtest changes** (2026-12-18):
+  - Achievements made harder: Lightning March is under 9 minutes on Normal or Hard (the owner's best was 10:32 on Normal), Sky Fire 25 units with one Meteor, Crystal Baron 6000 crystals.
+  - The front-line bar rests in the middle until an army crosses it.
+  - Frost Nova freezes solid for 4 seconds (no moving, attacking or healing) instead of slowing.
+  - Clerics lost Mending (passive self-healing) and gained Quickening (heals more often). Healing amount and interval are written out on the building.
+  - Demolish needs a second click. The main menu shows version, build day and commit. The Lodge shows a bar while replacing a gatherer.
+  - Normal may build a third Gold Mine.
+  - Invasion: the first claim needs 400 points and each later claim twice the one before. A claimed horde keeps getting waves until the claim ends.
 
 ## Technical
 
@@ -89,9 +98,11 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
 
-Hard against Normal typically takes 15 minutes. Against Easy or the scripted opponents it is often over in 7-10, below the target.
+Hard against Normal typically takes 13-14 minutes. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
+
+- **Asked by the owner, proposals given, waiting for a decision** (2026-12-18): tower and keep target choice (suggested: replace "Least HP" with "Ranged first"), stronger damage multipliers (suggested: not across the board), and rising prices for duplicate buildings (suggested: a smaller factor than 1.5).
 
 - **Fight for the Rift** is new and untested by a person: how soon claims come, whether claim lengths feel right, whether the nest feels like a wall.
 

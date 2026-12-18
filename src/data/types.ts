@@ -224,8 +224,9 @@ export interface Invasion {
   count: { base: number; perWave: number; max: number };
   /** The next wave arrives once no more than this share of the last one survives. */
   respawnBelow: number;
-  /** Claim points needed to command the monsters. */
+  /** Claim points needed to command the monsters the first time, and the factor for each claim after. */
   goal: number;
+  goalGrowth: number;
   /** Seconds each claim stage lasts; 0 means for good. */
   durations: number[];
   /** Waves of extra strength per claim stage after the first. */

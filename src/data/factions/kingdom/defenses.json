@@ -16,7 +16,7 @@
       "attack":      { "look": "brazier", "name": "Heavy Bolts", "text": "+50% attack", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.5 },
       "range":       { "look": "flags", "name": "Watchtower", "text": "+12 range", "levels": 3, "gold": [120, 200, 300], "crystals": [0, 15, 35], "value": 12 },
       "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+40% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.4 },
-      "crystal":     { "look": "well", "name": "Keep Crystal", "text": "A safe crystal behind your keep and one extra gatherer to work it (needs a Lodge)", "levels": 1, "gold": [500], "crystals": [0], "value": 1 },
+      "crystal":     { "look": "well", "name": "Keep Crystal", "text": "A safe crystal behind your keep and one extra gatherer to work it (needs a Lodge)", "levels": 1, "gold": [800], "crystals": [0], "value": 1 },
       "thorns":      { "look": "spikes", "name": "Thorned Gate", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [140, 230, 350], "crystals": [0, 20, 45], "value": 0.25 }
     }
   }

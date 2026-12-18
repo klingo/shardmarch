@@ -2,11 +2,11 @@
   { "id": "firstWin", "name": "First Banner", "text": "Win a match." },
   { "id": "winNormal", "name": "Field Marshal", "text": "Win on Normal." },
   { "id": "winHard", "name": "Shard Lord", "text": "Win on Hard." },
-  { "id": "swift", "name": "Lightning March", "text": "Win in under 12 minutes." },
+  { "id": "swift", "name": "Lightning March", "text": "Win on Normal or Hard in under 9 minutes." },
   { "id": "veteran", "name": "Old Guard", "text": "Raise a building to level 3." },
-  { "id": "meteor", "name": "Sky Fire", "text": "Defeat 8 units with one Meteor Strike." },
+  { "id": "meteor", "name": "Sky Fire", "text": "Defeat 25 units with one Meteor Strike." },
   { "id": "slayer", "name": "Slayer", "text": "Defeat 500 enemies in one match." },
   { "id": "untouched", "name": "Untouched Walls", "text": "Win without your keep taking damage." },
   { "id": "monoWin", "name": "One Trick", "text": "Win using only one kind of army building." },
-  { "id": "hoarder", "name": "Crystal Baron", "text": "Collect 600 crystals in one match." }
+  { "id": "hoarder", "name": "Crystal Baron", "text": "Collect 6000 crystals in one match." }
 ]

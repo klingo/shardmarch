@@ -64,6 +64,8 @@ export interface Unit {
   targetId: number;
   slowUntil: number;
   slowFactor: number;
+  /** Frozen solid: no moving, attacking or healing. */
+  frozenUntil?: number;
   burnUntil: number;
   burnDps: number;
   burnHome: number;

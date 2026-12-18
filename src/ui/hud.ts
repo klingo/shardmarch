@@ -4,6 +4,7 @@ import type { Slot } from '../render/renderer';
 import { type Command, maxLodges, pendingPerks, quote, structureAt, upgradesFor } from '../sim/commands';
 import { defenseStats, unitStats } from '../sim/stats';
 import { armySize } from '../sim/step';
+import { claimGoal } from '../sim/invasion';
 import type { Focus, Game, Structure } from '../sim/types';
 import { icon } from './icons';
 import { towerTip } from './info';
@@ -80,7 +81,7 @@ export const powerOrder = (data: GameData, factionId: string) =>
 export function fillActions(data: GameData, factionId: string) {
   const stances: [string, string, string, string][] = [
     ['advance', 'Advance', 'Z', 'March on the enemy at normal pace.'],
-    ['hold', 'Hold', 'X', 'Gather at your towers and defend.'],
+    ['hold', 'Defend', 'X', 'Fall back to your towers and defend them.'],
     ['charge', 'Charge', 'C', `March ${Math.round((data.rules.stance.chargeSpeed - 1) * 100)}% faster, but take ${Math.round((data.rules.stance.chargeDamageTaken - 1) * 100)}% more damage.`],
   ];
   const powers = powerOrder(data, factionId);
@@ -251,9 +252,10 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
     const unit = [
       `<span class="dps" data-tip="${heal ? 'Healing' : 'Damage'} per second of one unit, before armour">${heal ? 'HPS' : 'DPS'} <b>${number(perSecond)}</b></span>`,
       stat('hp', Math.round(u.hp), 'Unit health'),
-      heal ? stat('heal', number(heal.amount), 'Healing per cast') : stat(u.def.attackType, number(u.attack), `Attack (${u.def.attackType})`),
+      heal ? '' : stat(u.def.attackType, number(u.attack), `Attack (${u.def.attackType})`),
       stat(u.def.armorType, '', `${u.def.armorType} armor`),
-      stat('attackSpeed', `${(heal ? heal.interval : u.attackInterval).toFixed(2)}s`, heal ? 'Time between heals' : 'Time between attacks'),
+      heal ? '' : stat('attackSpeed', `${u.attackInterval.toFixed(2)}s`, 'Time between attacks'),
+      heal ? `<span class="healing">heals <b>${number(heal.amount)}</b> HP every <b>${heal.interval.toFixed(2)}s</b>, ${heal.targets > 1 ? `${heal.targets} allies` : '1 ally'}</span>` : '',
       stat('range', Math.round(u.range), 'Range'),
       stat('speed', Math.round(u.speed), 'Walking speed'),
       u.dodge ? stat('dodge', percent(u.dodge), 'Dodge chance') : '',
@@ -297,6 +299,7 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
     stat('hp', Math.round(worker.hp * (1 + bonus('hp'))), 'Gatherer health'),
     stat('carry', `+${Math.round(bonus('carry') / f.lodge.carry * 100)}%`, 'Crystals per load, above the base'),
     stat('speed', Math.round(worker.speed * (1 + bonus('speed'))), 'Walking speed'),
+    t.timer > 0 ? stat('spawnSpeed', `${Math.max(0, data.rules.gatherer.respawn - t.timer).toFixed(0)}s`, 'Next gatherer in') : '',
   ];
   return [`${chips.join(' ')}<br>${where}`, ''];
 }
@@ -305,6 +308,8 @@ type Totals = Record<'unitDamage' | 'unitHealing', Record<string, number>>;
 
 export class Hud {
   private keepHp = [0, 0];
+  /** Whether any army has crossed the middle yet. */
+  private engaged = false;
   private hitUntil = [0, 0];
   /** Damage and healing totals of both sides, once a second for the last minute. */
   private history: { time: number; sides: Totals[] }[] = [];
@@ -321,6 +326,7 @@ export class Hud {
     this.samples.clear();
     this.history = [];
     this.keepHp = [0, 0];
+    this.engaged = false;
     this.hitUntil = [0, 0];
     this.lastFront = 0.5;
     this.trend = 0;
@@ -456,7 +462,10 @@ export class Hud {
     };
     const left = reach(0);
     const right = reach(1);
-    const x = left !== null && right !== null ? (left + right) / 2 : (left ?? right ?? field.width / 2);
+    // The bar rests in the middle until an army has crossed it.
+    const half = field.width / 2;
+    this.engaged ||= game.units.some((u) => !u.gather && (u.side === 0 ? u.x > half : u.side === 1 && u.x < half));
+    const x = !this.engaged ? half : left !== null && right !== null ? (left + right) / 2 : (left ?? right ?? half);
     const target = Math.max(0, Math.min(1, (x - field.keepX) / (field.width - 2 * field.keepX)));
     const before = this.lastFront;
     this.lastFront += (target - this.lastFront) * 0.04;
@@ -500,8 +509,9 @@ export class Hud {
     $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)}`;
     for (const side of [0, 1] as const) {
       const points = game.claimPoints[side];
-      $(`claim${side}`).style.width = `${(points / inv.goal) * 100}%`;
-      $(`points${side}`).textContent = `${Math.floor(points)}/${inv.goal}`;
+      const goal = claimGoal(this.data, game);
+      $(`claim${side}`).style.width = `${(points / goal) * 100}%`;
+      $(`points${side}`).textContent = `${Math.floor(points)}/${goal}`;
     }
     const claim = game.claim;
     const left = claim?.until == null ? 'for good' : `for ${Math.max(0, Math.ceil(claim.until - game.time))}s`;

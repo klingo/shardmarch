@@ -233,6 +233,7 @@ function runGatherer(frame: Frame, u: Unit) {
   const g = u.gather!;
   const speed = stats.speed * (1 + bonus('speed')) * slowMultiplier(game, u);
   u.moving = false;
+  if (frozen(game, u)) return;
   if ((g.phase === 'out' || g.phase === 'load') && !reachable(game, side, g.deposit)) assign(frame, u);
   if (g.phase === 'wait') {
     moveTo(frame, u, lodge.x, lodge.y, speed);
@@ -260,6 +261,8 @@ function runGatherer(frame: Frame, u: Unit) {
     assign(frame, u);
   }
 }
+
+const frozen = (game: Game, u: Unit) => (u.frozenUntil ?? 0) > game.time;
 
 const slowMultiplier = (game: Game, u: Unit) => (u.slowUntil > game.time ? 1 - u.slowFactor : 1);
 
@@ -348,9 +351,11 @@ function currentTarget(frame: Frame, u: Unit, stats: UnitStats): Target | null {
 function runUnit(frame: Frame, u: Unit) {
   const { data, game, dt } = frame;
   if (u.hp <= 0) return;
+  u.moving = false;
   const s = u.side === HORDE ? null : game.sides[u.side];
   const stats = statsOfUnit(data, game, u);
   applyStatus(frame, u, stats);
+  if (frozen(game, u)) return;
   const slow = slowMultiplier(game, u);
   u.cooldown = Math.max(0, u.cooldown - dt * slow);
   u.healCooldown = Math.max(0, u.healCooldown - dt);
@@ -406,9 +411,10 @@ function runNest(frame: Frame, u: Unit) {
   if (u.hp <= 0) return;
   const stats = statsOfUnit(data, game, u);
   applyStatus(frame, u, stats);
+  u.moving = false;
+  if (frozen(game, u)) return;
   const slow = slowMultiplier(game, u);
   u.cooldown = Math.max(0, u.cooldown - dt * slow);
-  u.moving = false;
 
   const nest = nestCentre(data);
   const { leash } = data.invasion;
@@ -694,11 +700,7 @@ function runZones(frame: Frame) {
     if (z.kind === 'healRain') {
       for (const u of frame.units[z.side]) if (inside(z, u)) restore(frame, u, z.amount * dt, z.side, 'rain');
     } else {
-      for (const u of foes(frame, z.side)) {
-        if (!inside(z, u)) continue;
-        u.slowUntil = game.time + 0.3;
-        u.slowFactor = z.amount;
-      }
+      for (const u of foes(frame, z.side)) if (inside(z, u) && !sheltered(frame.data, u)) u.frozenUntil = z.end;
     }
     return game.time < z.end;
   });

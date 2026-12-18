@@ -5,6 +5,7 @@ import { buildGameData } from '../src/data/build';
 import { loadGameData, loadRawData } from '../src/data/node';
 import { applyCommand, pendingPerks, quote } from '../src/sim/commands';
 import { createGame } from '../src/sim/create';
+import { claimGoal } from '../src/sim/invasion';
 import { depositPosition, slotPosition } from '../src/sim/layout';
 import { defenseStats, unitStats } from '../src/sim/stats';
 import { step } from '../src/sim/step';
@@ -210,10 +211,20 @@ describe('invasion', () => {
     expect(game.claimPoints).toEqual([0, 40]);
   });
 
+  it('keeps reinforcing a claimed horde and asks more for the next claim', () => {
+    const game = begin();
+    game.claimPoints = [data.invasion.goal, 0];
+    step(data, game);
+    expect(claimGoal(data, game)).toBe(data.invasion.goal * data.invasion.goalGrowth);
+    const waves = game.wave;
+    run(game, data.invasion.interval + 1);
+    expect(game.wave).toBe(waves + 1);
+  });
+
   it('keeps the claim for good on the third stage', () => {
     const game = begin();
     game.claims = 2;
-    game.claimPoints = [0, data.invasion.goal];
+    game.claimPoints = [0, data.invasion.goal * data.invasion.goalGrowth ** 2];
     step(data, game);
     expect(game.claim).toMatchObject({ side: 1, stage: 3, until: null });
     while (game.winner === null) step(data, game);
@@ -412,6 +423,20 @@ describe('holding and research', () => {
     run(game, data.factions.kingdom.spawners.barracks.spawnInterval + 1);
     const [a, b] = [0, 1].map((plot) => game.units.find((u) => u.home === game.sides[0].plots[plot]!.id && !u.promoted)!);
     expect(a.maxHp).toBeGreaterThan(b.maxHp);
+  });
+});
+
+describe('frost nova', () => {
+  it('stops enemies from moving and attacking', () => {
+    const game = createGame(data, { seed: 2 });
+    game.sides[0].meter = 500;
+    const mine = addUnit(game, 0, 'footman', 600);
+    const foe = addUnit(game, 1, 'footman', 610);
+    applyCommand(data, game, 0, { type: 'power', power: 'frost', x: 610, y: 50 });
+    run(game, 3);
+    expect(foe.x).toBe(610);
+    expect(mine.hp).toBe(mine.maxHp);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
   });
 });
 

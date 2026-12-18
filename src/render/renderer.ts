@@ -441,6 +441,12 @@ export class Renderer {
     drawBehindUnit(c, look, box);
     c.drawImage(sprite.frames[step], x, y, w, h);
     drawUnitDecor(c, look, box);
+    if ((u.frozenUntil ?? 0) > game.time) {
+      c.fillStyle = 'rgba(170,230,255,0.6)';
+      c.fillRect(x, y + 1, w, h - 1);
+      c.fillStyle = '#e8fbff';
+      for (const [dx, dy] of [[0, 1], [w - 1, 3], [1, h - 3], [w - 2, h - 2], [w >> 1, 0]]) c.fillRect(x + dx, y + dy, 2, 2);
+    }
     if (u.slowUntil > game.time) {
       c.fillStyle = 'rgba(150,220,255,0.5)';
       c.fillRect(x + 1, y + h - 5, w - 2, 4);
@@ -490,13 +496,16 @@ export class Renderer {
     for (const side of game.sides) {
       const faction = this.data.factions[side.faction];
       for (const s of side.plots) {
-        if (s?.kind !== 'spawner' || !visible(s.x)) continue;
+        if (!s || !visible(s.x)) continue;
+        // A lodge only shows a bar while a lost gatherer is being replaced.
+        if (s.kind === 'lodge' && s.timer <= 0) continue;
+        const needed = s.kind === 'lodge' ? this.data.rules.gatherer.respawn : faction.spawners[s.type].spawnInterval;
         const x = Math.round(s.x) - 8;
         const y = Math.round(this.depthY(s.y)) + 7;
         c.fillStyle = 'rgba(26,20,35,0.55)';
         c.fillRect(x, y, 16, 1);
         c.fillStyle = '#e8d27a';
-        c.fillRect(x, y, Math.round(16 * Math.min(1, s.timer / faction.spawners[s.type].spawnInterval)), 1);
+        c.fillRect(x, y, Math.round(16 * Math.min(1, s.timer / needed)), 1);
       }
     }
   }
