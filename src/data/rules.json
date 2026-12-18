@@ -1,18 +1,16 @@
 {
   "tickRate": 20,
   "field": {
-    "width": 1800,
+    "width": 1500,
     "depth": 100,
-    "mineX": [60, 130],
-    "mineY": [25, 75],
-    "keepX": 210,
-    "plotX": [268, 312, 356, 400, 444],
-    "plotY": [18, 78],
-    "towerX": 505,
+    "keepX": 180,
+    "mines": [[88, 25], [128, 25], [88, 75], [128, 75]],
+    "plots": [[232, 2], [272, 2], [312, 2], [272, 35], [312, 35], [272, 68], [312, 68], [232, 100], [272, 100], [312, 100]],
+    "towerX": 352,
     "towerY": [10, 37, 64, 91],
-    "holdX": 535,
-    "homeCrystalX": 690,
-    "richCrystalX": 900
+    "holdX": 378,
+    "homeCrystalX": 560,
+    "richCrystalX": 750
   },
   "start": { "gold": 350, "crystals": 0 },
   "keepIncome": 4,

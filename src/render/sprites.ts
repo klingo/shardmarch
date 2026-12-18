@@ -163,12 +163,12 @@ export interface Sprite {
 
 const cache = new Map<string, Sprite>();
 
-function paint(ctx: CanvasRenderingContext2D, rows: string[], dx: number, dy: number, team: [string, string]) {
+function paint(ctx: CanvasRenderingContext2D, rows: string[], dx: number, dy: number, team: [string, string], swap: Record<string, string>) {
   rows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       const ch = row[x];
       if (ch === '.') continue;
-      ctx.fillStyle = ch === 'T' ? team[0] : ch === 't' ? team[1] : (PALETTE[ch] ?? '#f0f');
+      ctx.fillStyle = ch === 'T' ? team[0] : ch === 't' ? team[1] : (swap[ch] ?? PALETTE[ch] ?? '#f0f');
       ctx.fillRect(dx + x, dy + y, 1, 1);
     }
   });
@@ -194,8 +194,8 @@ export function mirror(source: HTMLCanvasElement): HTMLCanvasElement {
  * Sprite for a unit. Unknown names (a new faction without art yet) get a
  * labelled placeholder.
  */
-export function unitSprite(name: string, team: [string, string], flip: boolean): Sprite {
-  const key = `${name}|${team[0]}|${flip}`;
+export function unitSprite(name: string, team: [string, string], flip: boolean, swap: Record<string, string> = {}): Sprite {
+  const key = `${name}|${team[0]}|${flip}|${Object.entries(swap).join()}`;
   let sprite = cache.get(key);
   if (sprite) return sprite;
 
@@ -218,8 +218,8 @@ export function unitSprite(name: string, team: [string, string], flip: boolean):
     const height = rows.length + lift;
     const frames = art.legs.map((legs, i) => {
       const [canvas, ctx] = makeCanvas(width, height);
-      paint(ctx, [...art.body, ...legs], 0, lift, team);
-      if (flying) paint(ctx, WING[i], 2, i === 0 ? 0 : 5, team);
+      paint(ctx, [...art.body, ...legs], 0, lift, team, swap);
+      if (flying) paint(ctx, WING[i], 2, i === 0 ? 0 : 5, team, swap);
       return flip ? mirror(canvas) : canvas;
     });
     sprite = { frames, width, height };

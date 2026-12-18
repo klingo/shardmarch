@@ -34,7 +34,6 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       }
       usePowers(data, game, side, issue, params);
       if (params.smartStance) chooseStance(data, game, side, issue);
-      if (params.smartStance) chooseDeposits(data, game, side, issue);
     },
   };
 }
@@ -251,17 +250,4 @@ function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
   const foe = armyValue(data, game, (1 - side) as Side);
   const stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
   issue({ type: 'stance', stance });
-}
-
-function chooseDeposits(data: GameData, game: Game, side: Side, issue: Issue) {
-  const s = game.sides[side];
-  const dir = direction(side);
-  const mid = data.rules.field.width / 2;
-  const danger = game.units.some((u) => u.side !== side && !u.gather && (u.x - mid) * dir < 80);
-  const ahead = game.units.filter((u) => u.side === side && !u.gather && (u.x - mid) * dir > 60).length;
-  s.plots.forEach((b, plot) => {
-    if (b?.kind !== 'lodge') return;
-    const want = !danger && ahead >= 5 ? 'rich' : danger ? 'home' : b.deposit;
-    if (want !== b.deposit) issue({ type: 'deposit', plot, deposit: want });
-  });
 }

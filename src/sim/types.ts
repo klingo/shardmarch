@@ -23,7 +23,6 @@ export interface Structure {
   xp: number;
   level: number;
   perks: string[];
-  deposit: DepositId;
 }
 
 export interface Unit {

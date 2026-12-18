@@ -45,7 +45,7 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 
 #top {
   display: grid;
-  grid-template-columns: 1fr minmax(240px, 1.2fr) 1fr;
+  grid-template-columns: 1fr minmax(440px, 1.6fr) 1fr;
   gap: 12px;
   align-items: center;
   padding: 5px 10px;
@@ -58,8 +58,10 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #storm { color: #ff9b6a; }
 
 .front { display: flex; align-items: center; gap: 8px; }
-.front .left { color: #7fb2ff; width: 4ch; text-align: right; }
-.front .right { color: #ff8a80; width: 4ch; }
+.keep { white-space: nowrap; font-size: 11px; padding: 2px 6px; border: 2px solid; background: var(--panel); }
+.keep b { font-size: 14px; }
+.keep.left { color: #7fb2ff; border-color: var(--blue); margin-right: 14px; }
+.keep.right { color: #ff8a80; border-color: var(--red); margin-left: 14px; }
 .front .bar { position: relative; flex: 1; height: 14px; background: var(--red); border: 2px solid #100c17; }
 #frontFill { height: 100%; background: var(--blue); width: 50%; }
 #frontMark { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); font-size: 15px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
@@ -84,6 +86,7 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 
 #build { display: grid; grid-template-columns: repeat(4, 66px); gap: 5px; align-content: start; }
 .card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; height: 60px; padding: 2px; }
+.card[hidden] { display: none; }
 .card canvas { max-width: 40px; height: 36px; object-fit: contain; }
 .card b { position: absolute; top: 1px; left: 3px; color: var(--dim); font-size: 10px; }
 .card small { font-size: 10px; white-space: nowrap; }
@@ -107,6 +110,14 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 .meter { position: relative; height: 20px; background: #100c17; border: 2px solid var(--edge); }
 #meterFill { height: 100%; background: #b06be0; width: 0; }
 #meterText { position: absolute; inset: 0; text-align: center; font-size: 12px; }
+.meter.full { border-color: var(--gold); animation: glow 0.8s ease-in-out infinite alternate; }
+.meter.full #meterFill { background: var(--gold); }
+.meter.full #meterText { color: #1a1423; }
+#actions .row button.ready { border-color: var(--gold); animation: glow 0.8s ease-in-out infinite alternate; }
+@keyframes glow {
+  from { box-shadow: 0 0 2px 0 var(--gold); }
+  to { box-shadow: 0 0 12px 3px var(--gold); }
+}
 
 #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(16, 12, 23, 0.78); z-index: 10; }
 #overlay[hidden] { display: none; }

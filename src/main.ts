@@ -67,7 +67,7 @@ function start(chosen: Difficulty) {
 
 const SOUNDS: Partial<Record<Command['type'], Effect>> = {
   build: 'build', mine: 'build', tower: 'build', upgrade: 'levelup', research: 'levelup', perk: 'levelup',
-  stance: 'horn', demolish: 'destroyed', deposit: 'click',
+  stance: 'horn', demolish: 'destroyed',
 };
 
 function issue(command: Command): boolean {

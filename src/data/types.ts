@@ -37,7 +37,22 @@ export interface UnitDef {
   abilities?: Abilities;
 }
 
+/** How a perk changes the appearance of a unit. */
+export interface UnitLook {
+  /** Palette letters of the sprite replaced by another colour. */
+  swap?: Record<string, string>;
+  cape?: string;
+  plume?: string;
+  halo?: string;
+  glint?: string;
+  motes?: string;
+  spikes?: string;
+  projectile?: string;
+}
+
 export interface UpgradeDef {
+  /** Decoration drawn on the building for each level bought. */
+  look?: string;
   name: string;
   text: string;
   levels: number;
@@ -70,11 +85,12 @@ export interface LodgeDef extends Cost {
   hp: number;
   gatherers: number;
   carry: number;
-  deposits: Record<DepositId, { name: string; carryMultiplier: number }>;
+  /** Filled in this order; each takes at most `limit` gatherers per side. */
+  deposits: { id: DepositId; name: string; limit: number; carryMultiplier: number }[];
   upgrades: Record<string, UpgradeDef>;
 }
 
-export type DepositId = 'home' | 'rich';
+export type DepositId = 'home' | 'rich' | 'enemy';
 
 export interface DefenseDef {
   name: string;
@@ -104,6 +120,7 @@ export interface Effect {
 }
 
 export interface PerkDef {
+  look?: UnitLook;
   name: string;
   text: string;
   effects?: Effect[];
@@ -111,6 +128,8 @@ export interface PerkDef {
 }
 
 export interface TrackDef extends Effect {
+  /** Decoration drawn on units that have this research. */
+  look?: string;
   name: string;
   text: string;
 }
@@ -152,11 +171,10 @@ export interface Rules {
   field: {
     width: number;
     depth: number;
-    mineX: number[];
-    mineY: number[];
     keepX: number;
-    plotX: number[];
-    plotY: number[];
+    /** [x, depth] of each gold mine slot and building plot, as seen by the left side. */
+    mines: [number, number][];
+    plots: [number, number][];
     towerX: number;
     towerY: number[];
     holdX: number;

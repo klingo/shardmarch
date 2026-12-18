@@ -2,6 +2,7 @@ import type { GameData } from '../data/types';
 import { depositPosition, slotPosition } from '../sim/layout';
 import type { Game, GameEvent, Side, Structure, StructureKind, Unit } from '../sim/types';
 import { buildingSprite } from './buildings';
+import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, unitLook } from './looks';
 import { PALETTE as P, unitSprite } from './sprites';
 
 export type SlotGroup = 'plot' | 'mine' | 'tower' | 'keep';
@@ -90,7 +91,7 @@ export class Renderer {
   }
 
   private get groundTop() {
-    return Math.round(this.height * 0.3);
+    return Math.round(this.height * 0.26);
   }
 
   /** Screen y for a depth position on the battlefield. */
@@ -348,6 +349,13 @@ export class Renderer {
     });
     c.globalAlpha = hiding ? 0.5 : 1;
     c.drawImage(image, x, y);
+    const upgrades =
+      s.kind === 'spawner' ? faction.spawnerUpgrades
+      : s.kind === 'lodge' ? faction.lodge.upgrades
+      : s.kind === 'mine' ? faction.goldMine.upgrades
+      : s.kind === 'tower' ? faction.towerUpgrades
+      : faction.keep.upgrades;
+    drawStructureUpgrades(c, s, upgrades, { x, y, w: image.width, h: image.height }, this.team(game, s.side), this.clock);
     c.globalAlpha = 1;
     if (game.time - s.attackedAt < 0.08) {
       c.fillStyle = 'rgba(255,255,255,0.35)';
@@ -383,7 +391,9 @@ export class Renderer {
   private drawUnit(game: Game, u: Unit) {
     const c = this.ctx;
     const def = this.data.factions[game.sides[u.side].faction].units[u.type];
-    const sprite = unitSprite(def.sprite, this.team(game, u.side), u.facing === -1);
+    const faction = this.data.factions[game.sides[u.side].faction];
+    const look = unitLook(faction, game.sides[u.side], u);
+    const sprite = unitSprite(def.sprite, this.team(game, u.side), u.facing === -1, look.swap);
     const step = u.moving || def.flying ? Math.floor((this.clock * (def.flying ? 5 : def.speed / 5) + u.id) % 2) : 0;
     const scale = u.promoted ? this.data.rules.promoted.scale : 1;
     const w = Math.round(sprite.width * scale);
@@ -397,11 +407,10 @@ export class Renderer {
     const y = Math.round(ground - h + 2 - float);
     c.fillStyle = 'rgba(20,20,30,0.3)';
     c.fillRect(Math.round(u.x - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
-    if (u.promoted) {
-      c.fillStyle = P.G;
-      c.fillRect(Math.round(u.x - w / 2), Math.round(ground) + 1, w, 1);
-    }
+    const box = { x, y, w, h, ground: Math.round(ground), facing: u.facing, id: u.id, moving: u.moving, clock: this.clock };
+    drawBehindUnit(c, look, box);
     c.drawImage(sprite.frames[step], x, y, w, h);
+    drawUnitDecor(c, look, box);
     if (u.slowUntil > game.time) {
       c.fillStyle = 'rgba(150,220,255,0.5)';
       c.fillRect(x + 1, y + h - 5, w - 2, 4);
@@ -415,6 +424,7 @@ export class Renderer {
       c.fillRect(Math.round(u.x) - 2, y + Math.round(h / 2) - 2, 4, 4);
     }
     if (u.hp < u.maxHp) this.bar(u.x, y - 3, Math.max(8, w - 4), u.hp / u.maxHp, u.side);
+    if (u.promoted) drawStar(c, Math.round(u.x), y - 8);
     if (u.gather?.carry) {
       c.fillStyle = P.C;
       c.fillRect(x + 2, y - 3, 4, 4);
@@ -474,20 +484,33 @@ export class Renderer {
       const x = Math.round(p.x);
       const y = Math.round(this.depthY(p.y) - 10);
       const dir = p.tx >= p.x ? 1 : -1;
+      // Perks can tint a projectile and give it a trail.
+      const tint = this.projectileTint(game, p.hit.attackerId);
+      if (tint) {
+        c.fillStyle = tint;
+        for (let i = 1; i <= 3; i++) c.fillRect(x - dir * (3 + i * 3), y - 1 + ((i + Math.floor(this.clock * 20)) % 3), 4 - i, 2);
+      }
       if (p.kind === 'arrow') {
         c.fillStyle = P.K;
         c.fillRect(x - 3, y, 7, 1);
-        c.fillStyle = p.hit.burn ? P.O : P.E;
-        c.fillRect(x + dir * 3, y, 1, 1);
+        c.fillStyle = tint ?? P.E;
+        c.fillRect(x + dir * 2, y - (tint ? 1 : 0), tint ? 3 : 1, tint ? 3 : 1);
       } else {
         const [outer, inner] = p.kind === 'fireball' ? [P.O, P.Y] : p.kind === 'arcane' ? [P.p, P.P] : [P.G, P.H];
-        c.fillStyle = outer;
+        c.fillStyle = tint ?? outer;
         c.fillRect(x - 2, y - 2, 5, 5);
         c.fillRect(x - dir * 4, y - 1, 2, 3);
         c.fillStyle = inner;
         c.fillRect(x - 1, y - 1, 3, 3);
       }
     }
+  }
+
+  private projectileTint(game: Game, attackerId: number): string | undefined {
+    const u = game.units.find((o) => o.id === attackerId);
+    if (!u) return undefined;
+    const { perks } = this.data.factions[game.sides[u.side].faction];
+    return u.perks.map((id) => perks[id].look?.projectile).find(Boolean);
   }
 
   private drawParticles(dt: number) {

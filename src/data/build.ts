@@ -81,6 +81,10 @@ export function validate(data: GameData): string[] {
     }
     num(f.goldMine, ['gold', 'crystals', 'income'], `${at}.goldMine`);
     num(f.lodge, ['gold', 'crystals', 'hp', 'gatherers', 'carry'], `${at}.lodge`);
+    for (const d of f.lodge.deposits) {
+      num(d, ['limit', 'carryMultiplier'], `${at}.lodge.deposits.${d.id}`);
+      if (!['home', 'rich', 'enemy'].includes(d.id)) errors.push(`${at}.lodge.deposits: unknown deposit "${d.id}"`);
+    }
     if (!f.units[f.lodge.unit]) errors.push(`${at}.lodge: unknown unit "${f.lodge.unit}"`);
     for (const [id, t] of Object.entries(f.towers)) {
       num(t, ['gold', 'crystals', 'hp', 'attack', 'range', 'attackInterval'], `${at}.towers.${id}`);

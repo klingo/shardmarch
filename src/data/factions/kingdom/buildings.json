@@ -1,9 +1,9 @@
 {
   "spawnerUpgrades": {
-    "hp":         { "name": "Reinforce", "text": "+30% building HP", "levels": 3, "gold": [80, 140, 220], "crystals": [0, 0, 20], "value": 0.3 },
-    "spawnSpeed": { "name": "Drill", "text": "+12% training speed", "levels": 3, "gold": [110, 200, 320], "crystals": [0, 20, 45], "value": 0.12 },
-    "twin":       { "name": "Twin Muster", "text": "+10% chance to train two", "levels": 3, "gold": [130, 220, 330], "crystals": [0, 25, 50], "value": 0.1 },
-    "promote":    { "name": "Elite Training", "text": "+10% chance of a promoted unit", "levels": 3, "gold": [130, 220, 330], "crystals": [0, 25, 50], "value": 0.1 }
+    "hp":         { "look": "bands", "name": "Reinforce", "text": "+30% building HP", "levels": 3, "gold": [80, 140, 220], "crystals": [0, 0, 20], "value": 0.3 },
+    "spawnSpeed": { "look": "smoke", "name": "Drill", "text": "+12% training speed", "levels": 3, "gold": [110, 200, 320], "crystals": [0, 20, 45], "value": 0.12 },
+    "twin":       { "look": "banner", "name": "Twin Muster", "text": "+10% chance to train two", "levels": 3, "gold": [130, 220, 330], "crystals": [0, 25, 50], "value": 0.1 },
+    "promote":    { "look": "gilding", "name": "Elite Training", "text": "+10% chance of a promoted unit", "levels": 3, "gold": [130, 220, 330], "crystals": [0, 25, 50], "value": 0.1 }
   },
   "spawners": {
     "barracks":  { "name": "Barracks", "unit": "footman", "sprite": "barracks", "gold": 110, "crystals": 0, "hp": 1680, "spawnInterval": 24, "perks": [["veterans", "sharpened"], ["cleave", "secondWind"]] },
@@ -17,16 +17,20 @@
   },
   "goldMine": {
     "name": "Gold Mine", "sprite": "mine", "gold": 160, "crystals": 0, "income": 3,
-    "upgrades": { "income": { "name": "Deeper Shaft", "text": "+1.5 gold per second", "levels": 3, "gold": [140, 240, 380], "crystals": [0, 15, 40], "value": 1.5 } }
+    "upgrades": { "income": { "look": "goldpile", "name": "Deeper Shaft", "text": "+1.5 gold per second", "levels": 3, "gold": [140, 240, 380], "crystals": [0, 15, 40], "value": 1.5 } }
   },
   "lodge": {
     "name": "Gatherer Lodge", "sprite": "lodge", "unit": "gatherer", "gold": 150, "crystals": 0, "hp": 1400, "gatherers": 3, "carry": 6,
-    "deposits": { "home": { "name": "Home crystals", "carryMultiplier": 1.0 }, "rich": { "name": "Rich crystals", "carryMultiplier": 2.2 } },
+    "deposits": [
+      { "id": "home", "name": "Home crystals", "limit": 3, "carryMultiplier": 1.0 },
+      { "id": "rich", "name": "Centre crystals", "limit": 6, "carryMultiplier": 2.2 },
+      { "id": "enemy", "name": "Enemy crystals", "limit": 3, "carryMultiplier": 1.0 }
+    ],
     "upgrades": {
-      "count": { "name": "More Gatherers", "text": "+1 gatherer", "levels": 3, "gold": [90, 150, 230], "crystals": [0, 0, 20], "value": 1 },
-      "carry": { "name": "Bigger Sacks", "text": "+2 crystals per trip", "levels": 3, "gold": [100, 170, 260], "crystals": [0, 10, 30], "value": 2 },
-      "speed": { "name": "Swift Boots", "text": "+15% walking speed", "levels": 3, "gold": [80, 130, 200], "crystals": [0, 10, 25], "value": 0.15 },
-      "hp":    { "name": "Reinforce", "text": "+30% lodge and gatherer HP", "levels": 3, "gold": [80, 140, 220], "crystals": [0, 0, 20], "value": 0.3 }
+      "count": { "look": "banner", "name": "More Gatherers", "text": "+1 gatherer", "levels": 3, "gold": [90, 150, 230], "crystals": [0, 0, 20], "value": 1 },
+      "carry": { "look": "crates", "name": "Bigger Sacks", "text": "+2 crystals per trip", "levels": 3, "gold": [100, 170, 260], "crystals": [0, 10, 30], "value": 2 },
+      "speed": { "look": "smoke", "name": "Swift Boots", "text": "+15% walking speed", "levels": 3, "gold": [80, 130, 200], "crystals": [0, 10, 25], "value": 0.15 },
+      "hp":    { "look": "bands", "name": "Reinforce", "text": "+30% lodge and gatherer HP", "levels": 3, "gold": [80, 140, 220], "crystals": [0, 0, 20], "value": 0.3 }
     }
   }
 }

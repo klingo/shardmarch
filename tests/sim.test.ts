@@ -78,6 +78,13 @@ describe('commands', () => {
     expect(applyCommand(data, game, 0, { type: 'build', plot: 3, building: 'lodge' })).toBe(true);
   });
 
+  it('limits lodges to what twelve gatherers need', () => {
+    const game = rich();
+    expect(applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' })).toBe(true);
+    expect(applyCommand(data, game, 0, { type: 'build', plot: 1, building: 'lodge' })).toBe(true);
+    expect(quote(data, game, 0, { type: 'build', plot: 2, building: 'lodge' }).reason).toBe('Gatherer limit reached');
+  });
+
   it('research strengthens living units', () => {
     const game = rich();
     const unit = addUnit(game, 0, 'footman', 600);
@@ -97,6 +104,35 @@ describe('layout', () => {
     expect(depositPosition(data, 0, 'home').x - tower.x).toBeGreaterThan(reach);
     expect(slotPosition(data, 0, 'mine', 0).x).toBeLessThan(data.rules.field.keepX);
     expect(slotPosition(data, 1, 'mine', 0).x).toBeGreaterThan(data.rules.field.width - data.rules.field.keepX);
+  });
+});
+
+describe('gatherers', () => {
+  it('fill the home crystals, then the centre, then the enemy side', () => {
+    const game = rich();
+    for (const plot of [0, 1]) {
+      applyCommand(data, game, 0, { type: 'build', plot, building: 'lodge' });
+      for (let i = 0; i < 3; i++) applyCommand(data, game, 0, { type: 'upgrade', group: 'plot', index: plot, upgrade: 'count' });
+    }
+    run(game, 40);
+    const at = (deposit: string) => game.units.filter((u) => u.gather?.deposit === deposit).length;
+    expect([at('home'), at('rich'), at('enemy')]).toEqual([3, 6, 3]);
+  });
+});
+
+describe('base layout', () => {
+  it('lets every tower reach an attacker standing at the keep', () => {
+    const game = rich();
+    const towers = Object.keys(data.factions.kingdom.towers);
+    for (let slot = 0; slot < 4; slot++) {
+      for (const tower of towers) {
+        game.sides[0].towers[slot] = null;
+        applyCommand(data, game, 0, { type: 'tower', slot, tower });
+        const t = game.sides[0].towers[slot]!;
+        const distance = Math.hypot(t.x - (data.rules.field.keepX + 34), t.y - data.rules.field.depth / 2);
+        expect(distance - 8).toBeLessThanOrEqual(defenseStats(data, game, t).range);
+      }
+    }
   });
 });
 

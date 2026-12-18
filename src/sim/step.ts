@@ -1,4 +1,4 @@
-import type { GameData } from '../data/types';
+import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
 import { depositPosition, direction, sideX } from './layout';
 import { random } from './rng';
@@ -143,12 +143,19 @@ function runBuildings(frame: Frame) {
         const n = have === 0 ? wanted : 1;
         for (let i = 0; i < n; i++) {
           const unit = newUnit(frame, b, lodge.unit, false);
-          unit.gather = { phase: 'out', timer: i * 0.8, carry: 0, deposit: b.deposit };
+          unit.gather = { phase: 'out', timer: i * 0.8, carry: 0, deposit: freeDeposit(frame, unit) };
           addUnit(frame, unit);
         }
       }
     }
   }
+}
+
+/** The first deposit, in order of preference, with room for one more gatherer. */
+function freeDeposit(frame: Frame, u: Unit): DepositId {
+  const { deposits } = frame.data.factions[frame.game.sides[u.side].faction].lodge;
+  const used = (id: DepositId) => frame.units[u.side].filter((o) => o !== u && o.hp > 0 && o.gather?.deposit === id).length;
+  return (deposits.find((d) => used(d.id) < d.limit) ?? deposits[0]).id;
 }
 
 /** Moves toward a point and reports whether it has been reached. */
@@ -199,14 +206,14 @@ function runGatherer(frame: Frame, u: Unit) {
     g.timer -= dt;
     if (g.timer <= 0) {
       g.phase = 'back';
-      g.carry = (def.carry + bonus('carry')) * def.deposits[g.deposit].carryMultiplier;
+      g.carry = (def.carry + bonus('carry')) * def.deposits.find((d) => d.id === g.deposit)!.carryMultiplier;
     }
   } else if (moveTo(frame, u, lodge.x, lodge.y, speed)) {
     s.crystals += g.carry;
     s.stats.crystalsEarned += g.carry;
     g.carry = 0;
     g.phase = 'out';
-    g.deposit = lodge.deposit;
+    g.deposit = freeDeposit(frame, u);
   }
 }
 

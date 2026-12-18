@@ -37,6 +37,12 @@ Abilities: `heal`, `splash`, `leap`, `siege`, `slow`, `burn`, `pierce`, `lifeste
 
 `unit`, `gold`, `crystals`, `hp`, `spawnInterval`, `sprite`, and `perks`: one pair of choices for level 2 and one for level 3.
 
+The Gatherer Lodge lists its `deposits` in the order gatherers fill them, each with a `limit` per side and a `carryMultiplier`. The number of lodges a side may build follows from the limits.
+
+A perk may have a `look` (colour `swap` by sprite palette letter, `cape`, `plume`, `halo`, `glint`, `motes`, `spikes`, `projectile`). Research tracks and upgrades name a decoration with `look`; the names are drawn in `src/render/looks.ts`.
+
+In `rules.json`, `field.plots` and `field.mines` are `[x, depth]` pairs for the left side; the right side is mirrored.
+
 ## Adding a faction
 
 1. Copy `factions/kingdom` to `factions/<name>` and set `id` and colours in `faction.json`.

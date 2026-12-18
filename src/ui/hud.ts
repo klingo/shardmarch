@@ -1,7 +1,7 @@
 import type { Cost, GameData, UpgradeDef } from '../data/types';
 import { buildingSprite } from '../render/buildings';
 import type { Slot } from '../render/renderer';
-import { type Command, pendingPerks, quote, structureAt, upgradesFor } from '../sim/commands';
+import { type Command, maxLodges, pendingPerks, quote, structureAt, upgradesFor } from '../sim/commands';
 import { defenseStats, unitStats } from '../sim/stats';
 import { armySize } from '../sim/step';
 import type { Game, Structure } from '../sim/types';
@@ -151,20 +151,10 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
     );
   }
   if (target.kind === 'lodge') {
-    const toggle = (['home', 'rich'] as const)
-      .map((deposit) =>
-        commandButton(
-          { type: 'deposit', plot: slot.index, deposit },
-          f.lodge.deposits[deposit].name,
-          deposit === 'home' ? 'Close to your towers: safer, but slow to mine.' : 'Mid-field: much richer, but exposed to the enemy.',
-          undefined,
-          target.deposit === deposit ? 'active' : '',
-        ),
-      )
-      .join('');
+    const order = f.lodge.deposits.map((d) => `${d.name} (${d.limit})`).join(', then ');
     return (
       head(f.lodge.name, 'crystals') +
-      `<h4>Deposit</h4><div class="grid">${toggle}</div>` +
+      `<p class="hint">Gatherers fill the ${order}. At most ${maxLodges(f.lodge)} lodges.</p>` +
       `<h4>Upgrades</h4><div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>`
     );
   }
@@ -197,8 +187,10 @@ function liveNumbers(data: GameData, game: Game, slot: Slot): string {
     return `${hp} · ${d.attack.toFixed(1)} damage every ${d.attackInterval.toFixed(1)}s · range ${Math.round(d.range)}${d.thorns ? ` · thorns ${Math.round(d.thorns * 100)}%` : ''}`;
   }
   if (t.kind === 'mine') return `+${(f.goldMine.income + (t.upgrades.income ?? 0) * f.goldMine.upgrades.income.value).toFixed(1)} gold per second`;
-  const gatherers = game.units.filter((u) => u.home === t.id).length;
-  return `${hp} · ${gatherers} gatherers at work`;
+  const where = f.lodge.deposits
+    .map((d) => `${d.name} ${game.units.filter((u) => u.side === 0 && u.gather?.deposit === d.id).length}/${d.limit}`)
+    .join(' · ');
+  return `${hp} · ${game.units.filter((u) => u.home === t.id).length} gatherers in this lodge<br>All lodges: ${where}`;
 }
 
 export class Hud {
@@ -229,21 +221,27 @@ export class Hud {
     this.panel(game, selected);
 
     const stats = $('meterText');
-    stats.textContent = `${Math.floor(s.meter)} / ${this.data.rules.meter.max}`;
+    const full = s.meter >= this.data.rules.meter.max;
+    stats.textContent = full ? '★ POWER READY ★' : `${Math.floor(s.meter)} / ${this.data.rules.meter.max}`;
+    $('meterFill').parentElement!.classList.toggle('full', full);
     $('meterFill').style.width = `${(s.meter / this.data.rules.meter.max) * 100}%`;
     for (const button of document.querySelectorAll<HTMLElement>('#actions .power')) {
       button.classList.toggle('off', s.meter < f.powers[button.dataset.power!].cost);
+      button.classList.toggle('ready', full);
     }
     for (const button of document.querySelectorAll<HTMLElement>('#actions .stance')) {
       const active = button.dataset.stance === s.stance;
       button.classList.toggle('active', active);
       button.classList.toggle('off', !active && game.time < s.stanceReadyAt);
     }
+    // With an empty slot selected, only what fits there is offered.
+    const only = selected && selected.group !== 'keep' && !structureAt(game, 0, selected.group, selected.index) ? selected.group : null;
     for (const card of document.querySelectorAll<HTMLElement>('#build .card')) {
       const def = buildCards(this.data, s.faction).find((c) => c.id === card.dataset.card)!;
       const room = (def.group === 'plot' ? s.plots : def.group === 'mine' ? s.mines : s.towers).includes(null);
       card.classList.toggle('off', !room || s.gold < def.cost.gold || s.crystals < def.cost.crystals);
       card.classList.toggle('active', placing?.id === def.id);
+      card.hidden = only !== null && def.group !== only;
     }
     for (const button of document.querySelectorAll<HTMLElement>('#panel .cmd')) {
       button.classList.toggle('off', !quote(this.data, game, 0, JSON.parse(button.dataset.cmd!)).ok);
@@ -254,7 +252,7 @@ export class Hud {
   private panel(game: Game, selected: Slot | null) {
     const t = selected && structureAt(game, 0, selected.group, selected.index);
     const s = game.sides[0];
-    const signature = JSON.stringify([selected, t && [t.id, t.type, t.level, t.perks, t.upgrades, t.deposit], s.researchVersion]);
+    const signature = JSON.stringify([selected, t && [t.id, t.type, t.level, t.perks, t.upgrades], s.researchVersion]);
     if (signature !== this.signature) {
       this.signature = signature;
       $('panel').innerHTML = panelContent(this.data, game, selected);

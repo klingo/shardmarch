@@ -1,5 +1,5 @@
 import type { GameData } from '../data/types';
-import { MINE_COUNT, PLOT_COUNT, TOWER_COUNT, slotPosition } from './layout';
+import { slotPosition } from './layout';
 import type { Game, Side, SideState, Structure, StructureKind } from './types';
 
 export function createStructure(
@@ -18,7 +18,7 @@ export function createStructure(
     upgrades: {},
     spent: { gold: 0, crystals: 0 },
     timer: 0, cooldown: 0, attackedAt: -99,
-    xp: 0, level: 1, perks: [], deposit: 'home',
+    xp: 0, level: 1, perks: [],
   };
 }
 
@@ -39,9 +39,9 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
       meter: 0,
       stance: 'advance',
       stanceReadyAt: 0,
-      plots: Array(PLOT_COUNT).fill(null),
-      mines: Array(MINE_COUNT).fill(null),
-      towers: Array(TOWER_COUNT).fill(null),
+      plots: data.rules.field.plots.map(() => null),
+      mines: data.rules.field.mines.map(() => null),
+      towers: data.rules.field.towerY.map(() => null),
       keep: createStructure(data, s + 1, s, 'keep', 'keep', 0, faction.keep.hp),
       research: {},
       researchVersion: 0,

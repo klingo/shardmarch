@@ -1,4 +1,4 @@
-import type { Cost, DepositId, GameData, UpgradeDef } from '../data/types';
+import type { Cost, GameData, LodgeDef, UpgradeDef } from '../data/types';
 import { createStructure } from './create';
 import { structureMaxHp, unitStats } from './stats';
 import type { Game, Side, Stance, Structure } from './types';
@@ -13,7 +13,6 @@ export type Command =
   | { type: 'research'; unit: string; track: string }
   | { type: 'demolish'; group: Exclude<Group, 'keep'>; index: number }
   | { type: 'perk'; plot: number; perk: string }
-  | { type: 'deposit'; plot: number; deposit: DepositId }
   | { type: 'stance'; stance: Stance }
   | { type: 'power'; power: string; x: number; y: number };
 
@@ -24,6 +23,13 @@ export interface Quote {
 }
 
 const FREE: Cost = { gold: 0, crystals: 0 };
+
+/** As many lodges as the deposits can employ when every lodge is fully upgraded. */
+export function maxLodges(lodge: LodgeDef): number {
+  const places = lodge.deposits.reduce((n, d) => n + d.limit, 0);
+  const crew = lodge.gatherers + lodge.upgrades.count.levels * lodge.upgrades.count.value;
+  return Math.max(1, Math.floor(places / crew));
+}
 
 export function structureAt(game: Game, side: Side, group: Group, index: number): Structure | null {
   const s = game.sides[side];
@@ -62,6 +68,9 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
   switch (c.type) {
     case 'build': {
       if (s.plots[c.plot] !== null) return no('Plot is not free');
+      if (c.building === 'lodge' && s.plots.filter((b) => b?.kind === 'lodge').length >= maxLodges(f.lodge)) {
+        return no('Gatherer limit reached');
+      }
       const def = c.building === 'lodge' ? f.lodge : f.spawners[c.building];
       return def ? pay(def) : no('Unknown building');
     }
@@ -93,8 +102,6 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
       const b = s.plots[c.plot];
       return b && pendingPerks(data, game, b)?.includes(c.perk) ? { ok: true, cost: FREE } : no('Not available');
     }
-    case 'deposit':
-      return s.plots[c.plot]?.kind === 'lodge' ? { ok: true, cost: FREE } : no('Not a lodge');
     case 'stance':
       if (s.stance === c.stance) return no('Already active');
       return game.time >= s.stanceReadyAt ? { ok: true, cost: FREE } : no('Stance is cooling down');
@@ -174,9 +181,6 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
       refreshTrained(data, game, b);
       break;
     }
-    case 'deposit':
-      s.plots[c.plot]!.deposit = c.deposit;
-      break;
     case 'stance':
       s.stance = c.stance;
       s.stanceReadyAt = game.time + data.rules.stance.cooldown;

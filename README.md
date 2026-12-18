@@ -7,7 +7,7 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 ## How it works
 
 - Eight kinds of army building, placed freely on ten plots. They train units that march and fight on their own.
-- Gold from your keep, Gold Mines and kills. Crystals from Gatherer Lodges, which use up building plots.
+- Gold from your keep, Gold Mines and kills. Crystals from Gatherer Lodges, which use up building plots; gatherers fill the home deposit first, then the centre, then the enemy side.
 - Attack types (blade, pierce, crush, magic) against armor types (cloth, leather, plate, stone, fortified).
 - Unit research, building upgrades, towers and keep defences.
 - Buildings gain veterancy and offer perks; kills charge commander powers.
