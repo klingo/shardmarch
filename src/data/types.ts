@@ -172,11 +172,10 @@ export interface Rules {
     width: number;
     depth: number;
     keepX: number;
-    /** [x, depth] of each gold mine slot and building plot, as seen by the left side. */
+    /** [x, depth] of each tower, gold mine slot and building plot, as seen by the left side. */
+    towers: [number, number][];
     mines: [number, number][];
     plots: [number, number][];
-    towerX: number;
-    towerY: number[];
     holdX: number;
     homeCrystalX: number;
     richCrystalX: number;
@@ -192,7 +191,8 @@ export interface Rules {
   veterancy: { levels: number[]; xpPerDamage: number; xpPerHeal: number; xpPerKill: number; hpPerLevel: number; attackPerLevel: number };
   meter: { max: number; gainPerXp: number };
   gatherer: { loadTime: number; respawn: number };
-  pacing: { shardstormStart: number; shardstormDps: number; shardstormRamp: number; hardEnd: number };
+  /** Safety limit: whoever has more keep health then wins. */
+  pacing: { hardEnd: number };
 }
 
 export interface Matchups {
@@ -201,8 +201,24 @@ export interface Matchups {
   multipliers: Record<AttackType, Record<ArmorType, number>>;
 }
 
+/** Waves of monsters from the middle of the field that end long matches. */
+export interface Invasion {
+  start: number;
+  /** Seconds of notice before the first wave. */
+  warning: number;
+  interval: number;
+  count: { base: number; perWave: number; max: number };
+  /** Factor per wave on monster health and attack. */
+  growth: { hp: number; attack: number };
+  color: [string, string];
+  /** Compositions that repeat in turn; each entry is one monster type. */
+  waves: string[][];
+  units: Record<string, UnitDef>;
+}
+
 export interface GameData {
   rules: Rules;
+  invasion: Invasion;
   matchups: Matchups;
   factions: Record<string, FactionDef>;
   ai: AIConfig;

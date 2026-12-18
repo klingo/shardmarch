@@ -1,3 +1,4 @@
+import { statsOfUnit } from '../sim/stats';
 import type { Cost, GameData, StrategistParams } from '../data/types';
 import { type Command, pendingPerks, quote, upgradesFor } from '../sim/commands';
 import { direction, sideX } from '../sim/layout';
@@ -225,7 +226,7 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
   const faction = data.factions[s.faction];
   const foes = game.units.filter((u) => u.side !== side && !u.gather);
   const own = game.units.filter((u) => u.side === side && !u.gather);
-  const valueOf = (u: Unit) => data.factions[game.sides[u.side].faction].units[u.type].value;
+  const valueOf = (u: Unit) => statsOfUnit(data, game, u).def.value;
   for (const [id, power] of Object.entries(faction.powers)) {
     if (s.meter < power.cost) continue;
     if (power.kind === 'meteor') {
@@ -248,6 +249,7 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
 function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
-  const stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
+  // Once monsters pour in, whoever stays with their towers lasts longer.
+  const stance: Stance = game.wave > 0 || own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
   issue({ type: 'stance', stance });
 }

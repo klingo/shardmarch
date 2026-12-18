@@ -1,6 +1,6 @@
 import type { FactionDef, GameData, UnitDef } from '../data/types';
-import { unitStats, type UnitStats } from '../sim/stats';
-import type { Game, Side } from '../sim/types';
+import { statsOfUnit, unitStats, type UnitStats } from '../sim/stats';
+import { type Game, HORDE, type Side, type Unit } from '../sim/types';
 
 export interface Profile {
   stats: UnitStats;
@@ -34,7 +34,20 @@ export function armyProfile(data: GameData, game: Game, side: Side): Profile[] {
     weights[type] = (weights[type] ?? 0) + 3;
   }
   for (const u of game.units) if (u.side === side && !u.gather) weights[u.type] = (weights[u.type] ?? 0) + 0.5;
-  return Object.entries(weights).map(([type, weight]) => ({ stats: baseStats(data, game, side, type), weight }));
+  const profiles = Object.entries(weights).map(([type, weight]) => ({ stats: baseStats(data, game, side, type), weight }));
+
+  // Shortly before and during an invasion, the monsters are a threat to prepare for as well.
+  const inv = data.invasion;
+  if (game.time < inv.start - 180) return profiles;
+  const total = profiles.reduce((n, p) => n + p.weight, 0) || 1;
+  const monsters = inv.waves.flat();
+  return [
+    ...profiles,
+    ...monsters.map((type) => ({
+      stats: statsOfUnit(data, game, { side: HORDE, type, wave: 1 } as Unit),
+      weight: total / monsters.length,
+    })),
+  ];
 }
 
 /** Above 1 when the unit tends to win against the given army. */

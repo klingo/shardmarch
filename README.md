@@ -13,7 +13,9 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Buildings gain veterancy and offer perks; kills charge commander powers.
 - Three opponents. All follow the same rules and income as you.
 
-Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` stance, `Q`/`W`/`E` powers, `A`/`D` or arrows to scroll, `H` home, `Space` pause, `F` speed, `Esc` cancel.
+From minute 11, ever stronger monsters attack both sides from the middle until one keep falls.
+
+Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` stance, `Q`/`W`/`E` powers, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
 
 ## Development
 

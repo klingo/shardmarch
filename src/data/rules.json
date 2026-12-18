@@ -6,9 +6,8 @@
     "keepX": 180,
     "mines": [[88, 25], [128, 25], [88, 75], [128, 75]],
     "plots": [[232, 2], [272, 2], [312, 2], [272, 35], [312, 35], [272, 68], [312, 68], [232, 100], [272, 100], [312, 100]],
-    "towerX": 352,
-    "towerY": [10, 37, 64, 91],
-    "holdX": 378,
+    "towers": [[340, 10], [362, 37], [340, 64], [362, 91]],
+    "holdX": 400,
     "homeCrystalX": 560,
     "richCrystalX": 750
   },
@@ -23,5 +22,5 @@
   "veterancy": { "levels": [120, 420], "xpPerDamage": 0.06, "xpPerHeal": 0.12, "xpPerKill": 1.0, "hpPerLevel": 0.08, "attackPerLevel": 0.08 },
   "meter": { "max": 100, "gainPerXp": 0.2 },
   "gatherer": { "loadTime": 2.5, "respawn": 14 },
-  "pacing": { "shardstormStart": 780, "shardstormDps": 0.001, "shardstormRamp": 45, "hardEnd": 1080 }
+  "pacing": { "hardEnd": 1800 }
 }

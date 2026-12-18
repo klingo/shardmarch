@@ -1,6 +1,9 @@
 import type { Cost, DepositId } from '../data/types';
 
 export type Side = 0 | 1;
+/** The invading monsters belong to neither player. */
+export const HORDE = 2;
+export type Owner = Side | typeof HORDE;
 export type Stance = 'advance' | 'hold' | 'charge';
 export type StructureKind = 'spawner' | 'lodge' | 'mine' | 'tower' | 'keep';
 
@@ -27,7 +30,10 @@ export interface Structure {
 
 export interface Unit {
   id: number;
-  side: Side;
+  side: Owner;
+  /** Monsters only: the wave they came with and the direction they head in. */
+  wave?: number;
+  march?: 1 | -1;
   type: string;
   x: number;
   y: number;
@@ -57,7 +63,7 @@ export interface Unit {
 
 export interface Hit {
   targetId: number;
-  side: Side;
+  side: Owner;
   damage: number;
   attackType: string;
   attackerId: number;
@@ -96,13 +102,14 @@ export interface Zone {
 }
 
 export type GameEvent =
-  | { type: 'death'; side: Side; x: number; y: number; unit: string; promoted: boolean }
+  | { type: 'death'; side: Owner; x: number; y: number; unit: string; promoted: boolean }
   | { type: 'destroyed'; side: Side; x: number; y: number; kind: StructureKind }
-  | { type: 'melee' | 'shot' | 'heal' | 'leap'; side: Side; x: number; y: number; kind?: string }
+  | { type: 'melee' | 'shot' | 'heal' | 'leap'; side: Owner; x: number; y: number; kind?: string }
   | { type: 'spawn'; side: Side; x: number; y: number; promoted: boolean }
   | { type: 'levelup'; side: Side; x: number; y: number }
   | { type: 'power'; side: Side; x: number; y: number; kind: string; radius: number }
-  | { type: 'impact'; side: Side; x: number; y: number; kind: string; radius: number };
+  | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
+  | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
 
 export interface SideStats {
   kills: number;
@@ -141,6 +148,8 @@ export interface Game {
   nextId: number;
   sides: [SideState, SideState];
   units: Unit[];
+  /** Invasion waves that have arrived. */
+  wave: number;
   projectiles: Projectile[];
   zones: Zone[];
   events: GameEvent[];

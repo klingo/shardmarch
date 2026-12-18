@@ -1,8 +1,9 @@
 import type { GameData } from '../data/types';
 import { depositPosition, slotPosition } from '../sim/layout';
-import type { Game, GameEvent, Side, Structure, StructureKind, Unit } from '../sim/types';
+import { statsOfUnit } from '../sim/stats';
+import { type Game, type GameEvent, HORDE, type Owner, type Side, type Structure, type StructureKind, type Unit } from '../sim/types';
 import { buildingSprite } from './buildings';
-import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, unitLook } from './looks';
+import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
 import { PALETTE as P, unitSprite } from './sprites';
 
 export type SlotGroup = 'plot' | 'mine' | 'tower' | 'keep';
@@ -188,6 +189,7 @@ export class Renderer {
     c.translate(-cam, 0);
     this.drawGround(cam);
     this.drawSlots(game, view);
+    if (game.wave > 0) this.drawRift();
 
     // Everything standing on the ground is painted back to front.
     const scene: { y: number; draw: () => void }[] = [];
@@ -323,7 +325,24 @@ export class Renderer {
     }
   }
 
-  private team(game: Game, side: Side): [string, string] {
+  /** The tear in the middle of the field that the monsters come from. */
+  private drawRift() {
+    const c = this.ctx;
+    const x = this.data.rules.field.width / 2;
+    const top = this.depthY(0) - 24;
+    const bottom = this.depthY(this.data.rules.field.depth);
+    for (let y = top; y < bottom; y += 2) {
+      const bulge = Math.sin(((y - top) / (bottom - top)) * Math.PI);
+      const w = Math.round(2 + bulge * (7 + Math.sin(this.clock * 6 + y * 0.3) * 3));
+      c.fillStyle = 'rgba(155,79,216,0.55)';
+      c.fillRect(Math.round(x - w), Math.round(y), w * 2, 2);
+      c.fillStyle = '#e8c8ff';
+      c.fillRect(Math.round(x + Math.sin(this.clock * 3 + y * 0.15) * 2), Math.round(y), 2, 2);
+    }
+  }
+
+  private team(game: Game, side: Owner): [string, string] {
+    if (side === HORDE) return this.data.invasion.color;
     const colors = this.data.factions[game.sides[side].faction].teamColors;
     return side === 0 ? colors.left : colors.right;
   }
@@ -379,20 +398,19 @@ export class Renderer {
     if (s.kind !== 'mine' && s.hp < s.maxHp) this.bar(s.x, y - 3, s.kind === 'keep' ? 50 : 24, s.hp / s.maxHp, s.side);
   }
 
-  private bar(x: number, y: number, width: number, fraction: number, side: Side) {
+  private bar(x: number, y: number, width: number, fraction: number, side: Owner) {
     const c = this.ctx;
     const left = Math.round(x - width / 2);
     c.fillStyle = P.K;
     c.fillRect(left - 1, Math.round(y) - 1, width + 2, 4);
-    c.fillStyle = side === 0 ? '#6fe06f' : '#ff7a5c';
+    c.fillStyle = side === 0 ? '#6fe06f' : side === 1 ? '#ff7a5c' : '#c77bff';
     c.fillRect(left, Math.round(y), Math.max(1, Math.round(width * fraction)), 2);
   }
 
   private drawUnit(game: Game, u: Unit) {
     const c = this.ctx;
-    const def = this.data.factions[game.sides[u.side].faction].units[u.type];
-    const faction = this.data.factions[game.sides[u.side].faction];
-    const look = unitLook(faction, game.sides[u.side], u);
+    const def = statsOfUnit(this.data, game, u).def;
+    const look: Look = u.side === HORDE ? { swap: {}, research: {} } : unitLook(this.data.factions[game.sides[u.side].faction], game.sides[u.side], u);
     const sprite = unitSprite(def.sprite, this.team(game, u.side), u.facing === -1, look.swap);
     const step = u.moving || def.flying ? Math.floor((this.clock * (def.flying ? 5 : def.speed / 5) + u.id) % 2) : 0;
     const scale = u.promoted ? this.data.rules.promoted.scale : 1;
@@ -508,7 +526,7 @@ export class Renderer {
 
   private projectileTint(game: Game, attackerId: number): string | undefined {
     const u = game.units.find((o) => o.id === attackerId);
-    if (!u) return undefined;
+    if (!u || u.side === HORDE) return undefined;
     const { perks } = this.data.factions[game.sides[u.side].faction];
     return u.perks.map((id) => perks[id].look?.projectile).find(Boolean);
   }
@@ -561,6 +579,8 @@ export class Renderer {
       c.fillStyle = color;
       for (const u of game.units) if (u.side === side) c.fillRect(mx(u.x) - 1, my(u.y), u.gather ? 1 : 2, 2);
     }
+    c.fillStyle = '#c77bff';
+    for (const u of game.units) if (u.side === HORDE) c.fillRect(mx(u.x) - 1, my(u.y), 2, 2);
     c.strokeStyle = '#fff';
     c.strokeRect(mx(this.camera) + 0.5, 0.5, mx(this.width) - 1, h - 1);
   }

@@ -2,8 +2,8 @@ import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
 import { depositPosition, direction, sideX } from './layout';
 import { random } from './rng';
-import { defenseStats, unitStats, type UnitStats } from './stats';
-import type { Game, Hit, Side, Structure, Unit, Zone } from './types';
+import { defenseStats, statsOfUnit, unitStats, type UnitStats } from './stats';
+import { type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone } from './types';
 
 export const STRUCTURE_RADIUS = { keep: 24, tower: 8, spawner: 17, lodge: 17, mine: 14 } as const;
 const UNIT_RADIUS = 4;
@@ -14,7 +14,8 @@ interface Frame {
   data: GameData;
   game: Game;
   dt: number;
-  units: [Unit[], Unit[]];
+  /** Living units by owner; the third list holds the monsters. */
+  units: [Unit[], Unit[], Unit[]];
   /** Structures that can be attacked, per owning side. Gold mines are never included. */
   structures: [Structure[], Structure[]];
   unitById: Map<number, Unit>;
@@ -22,7 +23,15 @@ interface Frame {
   hits: Hit[];
   /** Spawner that dealt the latest damage to each unit this tick, for kill experience. */
   lastHit: Map<number, number>;
+  lastHitBy: Map<number, Owner>;
 }
+
+/** Everything a unit or tower of this owner may attack. */
+const foes = (frame: Frame, owner: Owner): Unit[] =>
+  owner === HORDE ? [...frame.units[0], ...frame.units[1]] : [...frame.units[other(owner)], ...frame.units[HORDE]];
+
+const foeStructures = (frame: Frame, owner: Owner): Structure[] =>
+  owner === HORDE ? [...frame.structures[0], ...frame.structures[1]] : frame.structures[other(owner)];
 
 export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): void {
   if (game.winner !== null) return;
@@ -34,6 +43,7 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   const keepBefore = game.sides.map((s) => s.keep.hp / s.keep.maxHp);
 
   runEconomy(frame);
+  runInvasion(frame);
   runBuildings(frame);
   runZones(frame);
   for (const u of game.units) {
@@ -44,14 +54,13 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   runProjectiles(frame);
   for (const hit of frame.hits) resolveHit(frame, hit);
   separate(frame);
-  runShardstorm(frame);
   removeDead(frame);
   runVeterancy(frame);
   checkWinner(frame, keepBefore);
 }
 
 function createFrame(data: GameData, game: Game, dt: number): Frame {
-  const units: [Unit[], Unit[]] = [[], []];
+  const units: [Unit[], Unit[], Unit[]] = [[], [], []];
   const unitById = new Map<number, Unit>();
   for (const u of game.units) {
     units[u.side].push(u);
@@ -63,7 +72,7 @@ function createFrame(data: GameData, game: Game, dt: number): Frame {
     for (const x of list) structureById.set(x.id, x);
     return list;
   }) as [Structure[], Structure[]];
-  return { data, game, dt, units, structures, unitById, structureById, hits: [], lastHit: new Map() };
+  return { data, game, dt, units, structures, unitById, structureById, hits: [], lastHit: new Map(), lastHitBy: new Map() };
 }
 
 function runEconomy({ data, game, dt }: Frame) {
@@ -153,7 +162,7 @@ function runBuildings(frame: Frame) {
 
 /** The first deposit, in order of preference, with room for one more gatherer. */
 function freeDeposit(frame: Frame, u: Unit): DepositId {
-  const { deposits } = frame.data.factions[frame.game.sides[u.side].faction].lodge;
+  const { deposits } = frame.data.factions[frame.game.sides[u.side as Side].faction].lodge;
   const used = (id: DepositId) => frame.units[u.side].filter((o) => o !== u && o.hp > 0 && o.gather?.deposit === id).length;
   return (deposits.find((d) => used(d.id) < d.limit) ?? deposits[0]).id;
 }
@@ -180,7 +189,9 @@ function runGatherer(frame: Frame, u: Unit) {
   const { data, game, dt } = frame;
   const lodge = frame.structureById.get(u.home);
   if (!lodge) return;
-  const s = game.sides[u.side];
+  // Only players have gatherers.
+  const side = u.side as Side;
+  const s = game.sides[side];
   const def = data.factions[s.faction].lodge;
   const bonus = (id: string) => (lodge.upgrades[id] ?? 0) * def.upgrades[id].value;
   const stats = unitStats(data, s, u);
@@ -197,7 +208,7 @@ function runGatherer(frame: Frame, u: Unit) {
       g.timer -= dt;
       return;
     }
-    const spot = depositPosition(data, u.side, g.deposit);
+    const spot = depositPosition(data, side, g.deposit);
     if (moveTo(frame, u, spot.x, spot.y + ((u.id % 5) - 2) * 7, speed)) {
       g.phase = 'load';
       g.timer = data.rules.gatherer.loadTime;
@@ -239,18 +250,20 @@ interface Target {
 
 function findTarget(frame: Frame, u: Unit, stats: UnitStats, sight: number): Target | null {
   const { data, game } = frame;
-  const enemy = other(u.side);
-  const s = game.sides[u.side];
-  const dir = direction(u.side);
+  const stance = u.side === HORDE ? 'advance' : game.sides[u.side].stance;
   // While holding, units do not chase past the rally line.
-  const limit = sideX(data, u.side, data.rules.field.holdX + 60);
-  const allowed = (x: number, d: number) => s.stance !== 'hold' || d <= stats.range + 4 || (x - limit) * dir <= 0;
+  let allowed = (_x: number, _d: number) => true;
+  if (stance === 'hold' && u.side !== HORDE) {
+    const side = u.side;
+    const limit = sideX(data, side, data.rules.field.holdX + 60);
+    allowed = (x, d) => d <= stats.range + 4 || (x - limit) * direction(side) <= 0;
+  }
 
   let best: Target | null = null;
   let bestScore = Infinity;
-  for (const e of frame.units[enemy]) {
+  for (const e of foes(frame, u.side)) {
     if (e.hp <= 0) continue;
-    if (e.gather === undefined && data.factions[game.sides[enemy].faction].units[e.type].flying && !stats.def.canHitAir) continue;
+    if (e.gather === undefined && !stats.def.canHitAir && statsOfUnit(data, game, e).def.flying) continue;
     const d = gap(u, e, e.radius);
     if (d > sight || !allowed(e.x, d)) continue;
     // Armed enemies are dealt with before gatherers.
@@ -261,7 +274,7 @@ function findTarget(frame: Frame, u: Unit, stats: UnitStats, sight: number): Tar
     }
   }
   if (best) return best;
-  for (const b of frame.structures[enemy]) {
+  for (const b of foeStructures(frame, u.side)) {
     if (b.hp <= 0) continue;
     const radius = STRUCTURE_RADIUS[b.kind];
     const d = gap(u, b, radius);
@@ -284,8 +297,8 @@ function currentTarget(frame: Frame, u: Unit, stats: UnitStats): Target | null {
 function runUnit(frame: Frame, u: Unit) {
   const { data, game, dt } = frame;
   if (u.hp <= 0) return;
-  const s = game.sides[u.side];
-  const stats = unitStats(data, s, u);
+  const s = u.side === HORDE ? null : game.sides[u.side];
+  const stats = statsOfUnit(data, game, u);
   applyStatus(frame, u, stats);
   const slow = slowMultiplier(game, u);
   u.cooldown = Math.max(0, u.cooldown - dt * slow);
@@ -296,11 +309,10 @@ function runUnit(frame: Frame, u: Unit) {
   const heal = stats.abilities.heal;
   if (heal && u.healCooldown <= 0) healAllies(frame, u, heal);
 
-  const dir = direction(u.side);
   const sight = heal ? stats.range : Math.max(data.rules.aggroRadius, stats.range + 10);
   const target = currentTarget(frame, u, stats) ?? findTarget(frame, u, stats, sight);
   u.targetId = target?.id ?? 0;
-  const speed = stats.speed * slow * (s.stance === 'charge' ? data.rules.stance.chargeSpeed : 1);
+  const speed = stats.speed * slow * (s?.stance === 'charge' ? data.rules.stance.chargeSpeed : 1);
 
   if (stats.abilities.leap && u.leapCooldown <= 0) leap(frame, u, stats.abilities.leap);
 
@@ -310,17 +322,19 @@ function runUnit(frame: Frame, u: Unit) {
     return;
   }
 
-  if (s.stance === 'hold') {
+  if (s?.stance === 'hold') {
     // Ranged units wait behind the melee line.
-    const post = sideX(data, u.side, data.rules.field.holdX - (stats.range > 40 ? 45 : 0) - (u.id % 7) * 7);
+    const post = sideX(data, u.side as Side, data.rules.field.holdX - (stats.range > 40 ? 45 : 0) - (u.id % 7) * 7);
     if (target) moveTo(frame, u, target.x, target.y, speed);
     else if (Math.abs(u.x - post) > 2) moveTo(frame, u, post, u.y, speed);
     return;
   }
   // Healers stay back instead of walking into the enemy.
-  if (heal && frame.units[other(u.side)].some((e) => !e.gather && gap(u, e, e.radius) < stats.range + 25)) return;
+  if (heal && foes(frame, u.side).some((e) => !e.gather && gap(u, e, e.radius) < stats.range + 25)) return;
+  const dir = u.march ?? direction(u.side as Side);
   if (target) moveTo(frame, u, target.x, target.y, speed);
-  else moveTo(frame, u, u.x + dir * 50, u.y, speed);
+  // Monsters drift towards the middle lane, where the keep stands.
+  else moveTo(frame, u, u.x + dir * 50, u.side === HORDE ? u.y + (data.rules.field.depth / 2 - u.y) * 0.3 : u.y, speed);
   u.x = Math.max(data.rules.field.keepX, Math.min(data.rules.field.width - data.rules.field.keepX, u.x));
 }
 
@@ -343,12 +357,11 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
 
 function leap(frame: Frame, u: Unit, ability: { range: number; cooldown: number }) {
   const { data, game } = frame;
-  const enemy = other(u.side);
-  const units = data.factions[game.sides[enemy].faction].units;
   let prey: Unit | null = null;
   let best = ability.range;
-  for (const e of frame.units[enemy]) {
-    if (e.hp <= 0 || units[e.type].flying || (!e.gather && units[e.type].range < 40)) continue;
+  for (const e of foes(frame, u.side)) {
+    const def = statsOfUnit(data, game, e).def;
+    if (e.hp <= 0 || def.flying || (!e.gather && def.range < 40)) continue;
     const d = gap(u, e, e.radius);
     if (d > 20 && d < best) {
       best = d;
@@ -357,7 +370,7 @@ function leap(frame: Frame, u: Unit, ability: { range: number; cooldown: number 
   }
   if (!prey) return;
   game.events.push({ type: 'leap', side: u.side, x: u.x, y: u.y });
-  u.x = prey.x - direction(u.side) * (prey.radius + u.radius);
+  u.x = prey.x - (prey.x >= u.x ? 1 : -1) * (prey.radius + u.radius);
   u.y = prey.y;
   u.targetId = prey.id;
   u.leapCooldown = ability.cooldown;
@@ -407,7 +420,7 @@ function runDefenses(frame: Frame) {
       if (d.cooldown > 0) continue;
       const stats = defenseStats(data, game, d);
       const reach = stats.range + STRUCTURE_RADIUS[d.kind];
-      const prey = frame.units[other(d.side)]
+      const prey = foes(frame, d.side)
         .map((e) => ({ e, dist: Math.hypot(e.x - d.x, e.y - d.y) }))
         .filter((p) => p.e.hp > 0 && p.dist <= reach)
         .sort((a, b) => a.dist - b.dist)
@@ -456,15 +469,15 @@ function multiplier(data: GameData, attackType: string, armor: string): number {
 function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
   const { data, game } = frame;
   if (e.hp <= 0) return;
-  const side = game.sides[e.side];
-  const stats = unitStats(data, side, e);
+  const stats = statsOfUnit(data, game, e);
   if (stats.dodge > 0 && random(game) < stats.dodge) return;
   let damage = hit.damage * scale * multiplier(data, hit.attackType, stats.def.armorType);
-  if (side.stance === 'charge' && !e.gather) damage *= data.rules.stance.chargeDamageTaken;
+  if (e.side !== HORDE && game.sides[e.side].stance === 'charge' && !e.gather) damage *= data.rules.stance.chargeDamageTaken;
   credit(frame, hit, Math.min(damage, e.hp));
   e.hp -= damage;
   e.struckAt = game.time;
   frame.lastHit.set(e.id, hit.home);
+  frame.lastHitBy.set(e.id, hit.side);
   if (hit.slow) {
     e.slowUntil = game.time + hit.slow.duration;
     e.slowFactor = hit.slow.factor;
@@ -479,6 +492,7 @@ function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
 
 /** Damage statistics and experience for the building that trained the attacker. */
 function credit(frame: Frame, hit: Hit, damage: number) {
+  if (hit.side === HORDE) return;
   const stats = frame.game.sides[hit.side].stats;
   stats.unitDamage[hit.unitType] = (stats.unitDamage[hit.unitType] ?? 0) + damage;
   const home = frame.structureById.get(hit.home);
@@ -497,7 +511,6 @@ function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number) {
 
 function resolveHit(frame: Frame, hit: Hit) {
   const { data, game } = frame;
-  const enemy = other(hit.side);
   const unit = frame.unitById.get(hit.targetId);
   const structure = unit ? undefined : frame.structureById.get(hit.targetId);
   const centre = unit ?? structure;
@@ -507,7 +520,7 @@ function resolveHit(frame: Frame, hit: Hit) {
   else if (structure && structure.hp > 0) {
     const damage = hit.damage * hit.siege * multiplier(data, hit.attackType, 'fortified');
     credit(frame, hit, Math.min(damage, structure.hp));
-    if (structure.kind === 'keep') game.sides[enemy].stats.keepDamage += damage;
+    if (structure.kind === 'keep') game.sides[structure.side].stats.keepDamage += damage;
     structure.hp -= damage;
     structure.attackedAt = game.time;
     if (hit.melee) {
@@ -517,16 +530,16 @@ function resolveHit(frame: Frame, hit: Hit) {
   }
 
   if (hit.splash) {
-    for (const e of frame.units[enemy]) {
+    for (const e of foes(frame, hit.side)) {
       if (e !== unit && Math.hypot(e.x - centre.x, e.y - centre.y) <= hit.splash + e.radius) {
         damageUnit(frame, e, { ...hit, melee: false }, 0.6);
       }
     }
   }
   if (hit.pierce && unit) {
-    const dir = direction(hit.side);
+    const dir = hit.side === HORDE ? 1 : direction(hit.side);
     let left = hit.pierce.extra;
-    for (const e of frame.units[enemy]) {
+    for (const e of foes(frame, hit.side)) {
       if (left <= 0) break;
       const ahead = (e.x - unit.x) * dir;
       if (e !== unit && e.hp > 0 && ahead > 0 && ahead <= hit.pierce.length && Math.abs(e.y - unit.y) < 9) {
@@ -544,8 +557,9 @@ function runZones(frame: Frame) {
     if (game.time < z.start) return true;
     if (z.kind === 'meteor') {
       let killed = 0;
-      for (const u of frame.units[other(z.side)]) {
+      for (const u of foes(frame, z.side)) {
         if (u.hp <= 0 || !inside(z, u)) continue;
+        frame.lastHitBy.set(u.id, z.side);
         u.hp -= z.amount;
         u.struckAt = game.time;
         if (u.hp <= 0) killed++;
@@ -558,7 +572,7 @@ function runZones(frame: Frame) {
     if (z.kind === 'healRain') {
       for (const u of frame.units[z.side]) if (inside(z, u)) u.hp = Math.min(u.maxHp, u.hp + z.amount * dt);
     } else {
-      for (const u of frame.units[other(z.side)]) {
+      for (const u of foes(frame, z.side)) {
         if (!inside(z, u)) continue;
         u.slowUntil = game.time + 0.3;
         u.slowFactor = z.amount;
@@ -588,11 +602,33 @@ function separate(frame: Frame) {
   }
 }
 
-function runShardstorm({ data, game, dt }: Frame) {
-  const p = data.rules.pacing;
-  const over = game.time - p.shardstormStart;
-  if (over <= 0) return;
-  for (const s of game.sides) s.keep.hp -= s.keep.maxHp * p.shardstormDps * (1 + over / p.shardstormRamp) * dt;
+/** Waves march both ways from the middle, identical on each side and ever stronger. */
+function runInvasion(frame: Frame) {
+  const { data, game } = frame;
+  const inv = data.invasion;
+  if (game.time < inv.start + game.wave * inv.interval) return;
+  game.wave++;
+  const x = data.rules.field.width / 2;
+  const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
+  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));
+  for (let i = 0; i < count; i++) {
+    const type = pattern[i % pattern.length];
+    const y = 8 + random(game) * (data.rules.field.depth - 16);
+    for (const march of [-1, 1] as const) {
+      const unit: Unit = {
+        id: game.nextId++, side: HORDE, type, wave: game.wave, march,
+        x: x + march * (8 + (i % 4) * 7), y, hp: 0, maxHp: 0,
+        radius: inv.units[type].radius ?? UNIT_RADIUS,
+        home: 0, level: 1, perks: [], promoted: false,
+        cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
+        slowUntil: 0, slowFactor: 0, burnUntil: 0, burnDps: 0, burnHome: 0,
+        attackedAt: -99, struckAt: -99, moving: false, facing: march,
+      };
+      unit.hp = unit.maxHp = statsOfUnit(data, game, unit).hp;
+      addUnit(frame, unit);
+    }
+  }
+  game.events.push({ type: 'wave', side: HORDE, x, y: data.rules.field.depth / 2, wave: game.wave });
 }
 
 function removeDead(frame: Frame) {
@@ -619,12 +655,14 @@ function removeDead(frame: Frame) {
 
   game.units = game.units.filter((u) => {
     if (u.hp > 0) return true;
-    const faction = data.factions[game.sides[u.side].faction];
-    const value = faction.units[u.type].value;
-    const killer = other(u.side);
-    reward(killer, value * data.rules.bountyScale * (u.promoted ? 1.5 : 1), value);
-    game.sides[killer].stats.kills++;
-    game.sides[u.side].stats.losses++;
+    const value = statsOfUnit(data, game, u).def.value;
+    const killer = frame.lastHitBy.get(u.id) ?? (u.side === HORDE ? HORDE : other(u.side));
+    if (killer !== HORDE) {
+      // Monsters pay no bounty, only meter and experience.
+      reward(killer, u.side === HORDE ? 0 : value * data.rules.bountyScale * (u.promoted ? 1.5 : 1), value);
+      game.sides[killer].stats.kills++;
+    }
+    if (u.side !== HORDE) game.sides[u.side].stats.losses++;
     const home = frame.structureById.get(frame.lastHit.get(u.id) ?? 0);
     if (home) home.xp += value * data.rules.veterancy.xpPerKill;
     game.events.push({ type: 'death', side: u.side, x: u.x, y: u.y, unit: u.type, promoted: u.promoted });

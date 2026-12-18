@@ -1,0 +1,14 @@
+{
+  "start": 660,
+  "warning": 60,
+  "interval": 20,
+  "count": { "base": 3, "perWave": 0.7, "max": 10 },
+  "growth": { "hp": 1.25, "attack": 1.2 },
+  "color": ["#9b4fd8", "#4d2377"],
+  "waves": [["shardling", "spitter"], ["shardling", "brute", "spitter"], ["brute", "spitter", "shardling", "brute"]],
+  "units": {
+    "shardling": { "name": "Shardling", "sprite": "shardling", "hp": 130, "attack": 11, "attackType": "crush", "armorType": "leather", "range": 9, "attackInterval": 0.9, "speed": 30, "value": 9, "canHitAir": false, "text": "Quick crystal beast." },
+    "spitter":   { "name": "Spitter", "sprite": "spitter", "hp": 100, "attack": 18, "attackType": "magic", "armorType": "cloth", "range": 75, "attackInterval": 1.8, "speed": 22, "value": 12, "canHitAir": true, "projectile": "arcane", "text": "Spits crystal bolts, also at flyers." },
+    "brute":     { "name": "Shard Brute", "sprite": "brute", "radius": 8, "hp": 520, "attack": 32, "attackType": "crush", "armorType": "stone", "range": 12, "attackInterval": 1.8, "speed": 18, "value": 30, "canHitAir": false, "abilities": { "siege": { "multiplier": 2.0 } }, "text": "Slow and huge. Wrecks buildings." }
+  }
+}

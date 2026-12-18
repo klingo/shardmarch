@@ -209,7 +209,7 @@ export function refreshTrained(data: GameData, game: Game, b: Structure) {
     if (u.home !== b.id) continue;
     u.level = b.level;
     u.perks = [...b.perks];
-    const hp = unitStats(data, game.sides[u.side], u).hp;
+    const hp = unitStats(data, game.sides[u.side as Side], u).hp;
     u.hp += hp - u.maxHp;
     u.maxHp = hp;
   }

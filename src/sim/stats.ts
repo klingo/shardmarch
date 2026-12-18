@@ -1,5 +1,5 @@
 import type { Abilities, DefenseDef, GameData, UnitDef } from '../data/types';
-import type { Game, SideState, Structure, Unit } from './types';
+import { type Game, HORDE, type SideState, type Structure, type Unit } from './types';
 
 export interface UnitStats {
   def: UnitDef;
@@ -121,4 +121,35 @@ export function structureMaxHp(data: GameData, game: Game, s: Structure): number
   return 1;
 }
 
-export const statsOfUnit = (data: GameData, game: Game, u: Unit) => unitStats(data, game.sides[u.side], u);
+const monsters = new WeakMap<GameData, Map<string, UnitStats>>();
+
+/** Monsters have no research or perks; they only grow with each wave. */
+function monsterStats(data: GameData, type: string, wave: number): UnitStats {
+  let map = monsters.get(data);
+  if (!map) monsters.set(data, (map = new Map()));
+  const key = `${type}|${wave}`;
+  let stats = map.get(key);
+  if (!stats) {
+    const def = data.invasion.units[type];
+    const { growth } = data.invasion;
+    map.set(key, (stats = {
+      def,
+      hp: def.hp * growth.hp ** (wave - 1),
+      attack: def.attack * growth.attack ** (wave - 1),
+      range: def.range,
+      speed: def.speed,
+      attackInterval: def.attackInterval,
+      dodge: def.dodge ?? 0,
+      crit: 0,
+      critMult: 2,
+      regen: 0,
+      thorns: 0,
+      siege: def.abilities?.siege?.multiplier ?? 1,
+      abilities: def.abilities ?? {},
+    }));
+  }
+  return stats;
+}
+
+export const statsOfUnit = (data: GameData, game: Game, u: Unit) =>
+  u.side === HORDE ? monsterStats(data, u.type, u.wave!) : unitStats(data, game.sides[u.side], u);

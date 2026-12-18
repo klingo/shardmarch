@@ -147,6 +147,49 @@ const UNIT_ART: Record<string, UnitArt> = {
     ],
     legs: [['...Kb.bK..', '...KK.KK..'], ['..Kb...bK.', '..KK...KK.']],
   },
+  shardling: {
+    body: [
+      '....K..K...',
+      '...KCKKCK..',
+      '..KCPPPPCK.',
+      '.KPPPPPPPPK',
+      'KpPPPPCPCPK',
+      'KpPPPPPPPPK',
+      '.KppPPPHKHK',
+      '..KpppPPPK.',
+    ],
+    legs: [['..KpK.KpK..', '..KK..KK...'], ['.KpK...KpK.', '.KK.....KK.']],
+  },
+  spitter: {
+    body: [
+      '...KKKK....',
+      '..KPPPPK...',
+      '.KPPCCPPK..',
+      '.KPCHKCPKK.',
+      '.KPPCCPPKCK',
+      '..KPPPPKCCK',
+      '...KppK.KK.',
+      '..KppppK...',
+      '.KppKKppK..',
+    ],
+    legs: [['.KpK..KpK..', '.KK....KK..'], ['..KpKKpK...', '..KK..KK...']],
+  },
+  brute: {
+    body: [
+      '....K.....K.....',
+      '...KCK...KCK....',
+      '...KCCKKKCCK....',
+      '..KpCPPPPPCpK...',
+      '.KpPPPPPPPPPpK..',
+      'KpPPPPPCKPCKPpK.',
+      'KpPPKPPPPPPPKPpK',
+      'KpPPKPPKHKHKKPpK',
+      'KCPPKpPPPPPpKPCK',
+      'KCCKKpPPCPPpKCCK',
+      '.KK.KppPPPppKKK.',
+    ],
+    legs: [['...KppK.KppK....', '...KKKK.KKKK....'], ['..KppK...KppK...', '..KKKK...KKKK...']],
+  },
 };
 
 /** Wings are drawn separately so they can flap. */

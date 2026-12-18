@@ -26,6 +26,11 @@ Newest changes go into the section they belong to; note the date when a decision
 - Factions may be added later with their own units, buildings and stats. Only one ships.
 - All stats in JSON; a game simulator for tuning and for checking factions.
 
+- **Shard Invasion** (2026-12-18, replaces the Shardstorm, which ended in draws): from minute 11, monster waves come out of a rift in the middle, identical towards both sides and stronger each wave, until one keep falls. Announced 60 seconds ahead and with a large centre-screen alert. Monsters pay no gold bounty.
+- Tower slots are staggered so they can be clicked (2026-12-18).
+- **Icons over text** (2026-12-18): attack and armor types, stats and upgrades are pixel icons; names move to tooltips. Perk choices keep their names.
+- **Counter guide** (2026-12-18): the "?" button or V, and each unit's card, show what beats what.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -38,7 +43,10 @@ Newest changes go into the section they belong to; note the date when a decision
 - **No AI look-ahead or Web Worker** (changed from the plan). A look-ahead for stances was built and removed: Hard won 31% against Normal with it and 81% without.
 - Hard was tuned by hand with batches of simulated matches. There is no automated tournament or weight search.
 - Keeps fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes.
-- Shardstorm sudden death starts at 13 minutes and the match is decided at 18 at the latest.
+- Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. Their numbers are in `src/data/invasion.json`. `hardEnd` (30 minutes) is only a safety limit.
+- Unit-wise counters are not hand-written: `src/sim/duel.ts` fights equally valuable groups and reads off the result, so they follow the stats.
+- Normal and Hard hold at their towers once the invasion starts, and count monsters in their counter-picking shortly before. Without this, an opponent with no army could win by waiting behind towers.
+- Monsters deal mostly crush and magic damage; with blade damage, plate-armoured single-building armies (Footmen, Shieldbearers) won most matches.
 
 ## Current balance
 
@@ -46,19 +54,15 @@ Simulated, so only an indication of how it plays for a person.
 
 | Matchup | First side wins |
 |---|---|
-| Hard vs Normal (80 matches) | 94% |
-| Normal vs Easy (80 matches) | 100% |
-| Hard vs rush | 100% |
-| Hard vs greed | 99% |
-| Hard vs turtle | 87% (goal 90%) |
-| One building type only vs Hard | 0-33% |
+| Hard vs Normal (80 matches) | 98% |
+| Normal vs Easy (80 matches) | 95% |
+| Hard vs rush, greed, turtle | 100% |
+| One building type only vs Hard | 0-17% |
 
-Matches mostly run about 10-16 minutes; stalemates run to about 17.
+Matches take about 8-15 minutes.
 
 ## Open items
 
-- Hard is just short of the goal against turtling.
-- Stalemates exceed the 10-15 minute target.
-- From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the new visuals and tighter base work.
+- From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the invasion feels fair and exciting, whether the icons are understandable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.
 - Ideas not built: faction picker, second faction.

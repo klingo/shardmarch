@@ -9,6 +9,7 @@ All tunable numbers are in these files. They are checked when the game loads and
 | `rules.json` | Field layout, starting resources, unit cap, stances, veterancy, commander meter, match pacing |
 | `matchups.json` | Damage multiplier for each attack type against each armor type |
 | `ai.json` | Behaviour of Easy, Normal and Hard |
+| `invasion.json` | The monster waves: timing, size, growth and the monsters |
 | `achievements.json` | Achievement names and texts (the conditions are in `src/ui/records.ts`) |
 
 ## Faction files (`factions/<name>/`)

@@ -14,7 +14,7 @@ function merge(target: any, patch: any) {
 }
 
 export function loadRawData(): RawData {
-  const raw: RawData = { rules: read('rules.json'), matchups: read('matchups.json'), ai: read('ai.json'), factions: {} };
+  const raw: RawData = { rules: read('rules.json'), matchups: read('matchups.json'), ai: read('ai.json'), invasion: read('invasion.json'), factions: {} };
   for (const dir of readdirSync(fileURLToPath(new URL('factions/', root)), { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
     const files: Record<string, unknown> = {};

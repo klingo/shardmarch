@@ -15,8 +15,7 @@ export function slotPosition(data: GameData, side: Side, kind: StructureKind, in
   } else if (kind === 'mine') {
     [x, y] = f.mines[index];
   } else if (kind === 'tower') {
-    x = f.towerX;
-    y = f.towerY[index];
+    [x, y] = f.towers[index];
   }
   return { x: sideX(data, side, x), y };
 }

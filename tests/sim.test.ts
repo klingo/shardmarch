@@ -1,3 +1,4 @@
+import { unitCounters } from '../src/sim/duel';
 import { describe, expect, it } from 'vitest';
 import { createBrain, runMatch } from '../src/ai';
 import { buildGameData } from '../src/data/build';
@@ -133,6 +134,37 @@ describe('base layout', () => {
         expect(distance - 8).toBeLessThanOrEqual(defenseStats(data, game, t).range);
       }
     }
+  });
+});
+
+describe('invasion', () => {
+  it('sends equal waves both ways that grow stronger', () => {
+    const game = createGame(data, { seed: 3 });
+    game.time = data.invasion.start;
+    step(data, game);
+    const wave = (march: number) => game.units.filter((u) => u.side === 2 && u.march === march);
+    expect(game.wave).toBe(1);
+    expect(wave(1).length).toBeGreaterThan(0);
+    expect(wave(1).map((u) => u.type)).toEqual(wave(-1).map((u) => u.type));
+    const first = wave(1)[0].maxHp;
+    game.time += data.invasion.interval;
+    step(data, game);
+    expect(game.units.filter((u) => u.side === 2 && u.wave === 2 && u.type === wave(1)[0].type)[0].maxHp).toBeGreaterThan(first);
+  });
+
+  it('brings down an undefended side long before the safety limit', () => {
+    const game = createGame(data, { seed: 3 });
+    game.time = data.invasion.start;
+    while (game.winner === null) step(data, game);
+    expect(game.time).toBeLessThan(data.invasion.start + 600);
+  });
+});
+
+describe('unit counters', () => {
+  it('finds that ground melee cannot beat flyers', () => {
+    const counters = unitCounters(data, 'kingdom');
+    expect(counters.gryphon.beats).toContain('footman');
+    expect(counters.footman.losesTo).toContain('gryphon');
   });
 });
 

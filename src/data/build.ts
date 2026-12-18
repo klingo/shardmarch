@@ -1,10 +1,11 @@
-import type { AIConfig, FactionDef, GameData, Matchups, Rules } from './types';
+import type { AIConfig, FactionDef, GameData, Invasion, Matchups, Rules } from './types';
 
 /** Raw JSON as read from disk: shared files plus one record of files per faction folder. */
 export interface RawData {
   rules: unknown;
   matchups: unknown;
   ai: unknown;
+  invasion: unknown;
   factions: Record<string, Record<string, unknown>>;
 }
 
@@ -36,6 +37,7 @@ export function buildGameData(raw: RawData): GameData {
     rules: structuredClone(raw.rules) as Rules,
     matchups: structuredClone(raw.matchups) as Matchups,
     ai: structuredClone(raw.ai) as AIConfig,
+    invasion: structuredClone(raw.invasion) as Invasion,
     factions,
   };
   const errors = validate(data);
@@ -54,7 +56,7 @@ export function validate(data: GameData): string[] {
   const { matchups, rules } = data;
   for (const a of matchups.attackTypes) num(matchups.multipliers[a], matchups.armorTypes, `matchups.${a}`);
   num(rules, ['tickRate', 'keepIncome', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
-  num(rules.field, ['width', 'depth', 'keepX', 'towerX', 'holdX', 'homeCrystalX', 'richCrystalX'], 'rules.field');
+  num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'homeCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
 
   const upgrades = (list: Record<string, any>, where: string) => {
@@ -63,6 +65,16 @@ export function validate(data: GameData): string[] {
       if (u.gold?.length < u.levels || u.crystals?.length < u.levels) errors.push(`${where}.${id} needs a gold and crystal cost per level`);
     }
   };
+
+  const { invasion } = data;
+  num(invasion, ['start', 'warning', 'interval'], 'invasion');
+  num(invasion.count, ['base', 'perWave', 'max'], 'invasion.count');
+  num(invasion.growth, ['hp', 'attack'], 'invasion.growth');
+  for (const [id, u] of Object.entries(invasion.units)) {
+    num(u, ['hp', 'attack', 'range', 'attackInterval', 'speed', 'value'], `invasion.units.${id}`);
+    if (!matchups.attackTypes.includes(u.attackType) || !matchups.armorTypes.includes(u.armorType)) errors.push(`invasion.units.${id}: unknown attack or armor type`);
+  }
+  for (const id of invasion.waves.flat()) if (!invasion.units[id]) errors.push(`invasion.waves: unknown monster "${id}"`);
 
   for (const f of Object.values(data.factions)) {
     const at = `factions.${f.id}`;

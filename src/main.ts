@@ -8,6 +8,7 @@ import { applyCommand, type Command, quote } from './sim/commands';
 import { createGame } from './sim/create';
 import { step } from './sim/step';
 import type { Game } from './sim/types';
+import { guide, unitCard } from './ui/guide';
 import { buildCards, fillActions, fillBuildBar, Hud, type Placing } from './ui/hud';
 import { ACHIEVEMENTS, clock, earned, load, recordMatch, save, unlock } from './ui/records';
 
@@ -52,6 +53,8 @@ function start(chosen: Difficulty) {
   paused = false;
   speed = 1;
   selected = placing = aiming = null;
+  warned = false;
+  $('alert').hidden = true;
   renderer.reset();
   hud.reset();
   fillBuildBar(data, factionId, faction.teamColors.left);
@@ -146,6 +149,19 @@ function choosePower(id: string) {
   play('click');
 }
 
+// Alerts ---------------------------------------------------------------------
+
+let warned = false;
+let alertTimer = 0;
+function alarm(title: string, text: string) {
+  const box = $('alert');
+  box.innerHTML = `<b>${title}</b><span>${text}</span>`;
+  box.hidden = false;
+  play('horn');
+  window.clearTimeout(alertTimer);
+  alertTimer = window.setTimeout(() => (box.hidden = true), 5000);
+}
+
 // Menus ----------------------------------------------------------------------
 
 function screen(html: string) {
@@ -155,6 +171,7 @@ function screen(html: string) {
 
 function mainMenu() {
   running = false;
+  $('alert').hidden = true;
   screen(`
     <h1>Shardmarch</h1>
     <p class="tagline">Raise your buildings, march your armies, break their keep.</p>
@@ -165,6 +182,7 @@ function mainMenu() {
     </div>
     <div class="row">
       <button data-screen="help">How to play</button>
+      <button data-screen="counters">What beats what</button>
       <button data-screen="achievements">Achievements</button>
       <button data-screen="records">Records</button>
     </div>`);
@@ -172,21 +190,29 @@ function mainMenu() {
 
 const back = `<button data-screen="menu">Back</button>`;
 
+/** The counter guide, from the menu or during a match (which it pauses). */
+function showGuide() {
+  if (running) paused = true;
+  screen(`${guide(data, faction)}${running ? '<button data-action="resume">Back to the battle</button>' : back}`);
+  updateControls();
+}
+
 const SCREENS: Record<string, () => void> = {
   menu: mainMenu,
+  counters: showGuide,
   help: () =>
     screen(`
       <h2>How to play</h2>
       <ul>
         <li>Buildings train units for free, forever. Units march and fight on their own.</li>
         <li><b>Gold</b> comes from your keep, Gold Mines and defeated enemies. <b>Crystals</b> come from Gatherer Lodges, which take up a building plot.</li>
-        <li>Every unit has an attack type and an armor type. Hover a card to see what it beats.</li>
+        <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
         <li>Defeating enemies fills the commander meter for Meteor, Healing Rain and Frost Nova.</li>
         <li>Switch your army between Advance, Hold and Charge.</li>
-        <li>After ${data.rules.pacing.shardstormStart / 60} minutes the Shardstorm starts wearing down both keeps.</li>
+        <li>After ${data.invasion.start / 60} minutes monsters pour from the middle of the field and attack both sides, stronger with every wave. Outlast your opponent.</li>
       </ul>
-      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E powers · A/D or arrows scroll · H home · Space pause · F speed · Esc cancel</p>
+      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E powers · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
   achievements: () =>
     screen(`<h2>Achievements</h2><ul class="list">${ACHIEVEMENTS.map(
@@ -259,6 +285,7 @@ document.addEventListener('click', (event) => {
   else if (card) chooseCard(card);
   else if (cmd) issue(JSON.parse(cmd));
   else if (power) choosePower(power);
+  else if (target.id === 'guide') showGuide();
   else if (target.id === 'pause' && running) (paused ? resume() : pauseMenu(), updateControls());
   else if (target.id === 'speed') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
   else if (target.id === 'mute') {
@@ -273,7 +300,11 @@ document.addEventListener('pointermove', (event) => {
   const box = $('tooltip');
   box.hidden = !tip;
   if (!tip) return;
-  box.textContent = tip.dataset.tip!;
+  const unit = tip.dataset.unit;
+  box.classList.toggle('rich', !!unit);
+  if (!unit) box.textContent = tip.dataset.tip!;
+  else if (box.dataset.shown !== unit + tip.dataset.tip) box.innerHTML = unitCard(data, faction, unit, tip.dataset.tip!);
+  box.dataset.shown = unit ? unit + tip.dataset.tip : '';
   const x = Math.min(window.innerWidth - box.offsetWidth - 8, event.clientX + 14);
   const above = event.clientY - box.offsetHeight - 14;
   box.style.left = `${Math.max(8, x)}px`;
@@ -372,6 +403,7 @@ window.addEventListener('keydown', (event) => {
   else if ('qwe'.includes(key) && powers['qwe'.indexOf(key)]) choosePower(powers['qwe'.indexOf(key)]);
   else if (key === 'f') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
   else if (key === 'h') renderer.camera = 0;
+  else if (key === 'v') showGuide();
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
@@ -387,6 +419,7 @@ document.addEventListener('visibilitychange', () => {
 
 function finish() {
   running = false;
+  $('alert').hidden = true;
   recordMatch(saved, game, difficulty);
   const fresh = unlock(saved, earned(game, difficulty));
   play(game.winner === 0 ? 'win' : 'lose');
@@ -407,7 +440,12 @@ function advance(dt: number) {
     }
     step(data, game);
     renderer.addEvents(game.events);
+    if (!warned && game.time >= data.invasion.start - data.invasion.warning) {
+      warned = true;
+      alarm('Something stirs...', `Monsters break through in ${data.invasion.warning} seconds`);
+    }
     for (const e of game.events) {
+      if (e.type === 'wave' && e.wave === 1) alarm('SHARD INVASION!', 'Monsters attack both sides, stronger with every wave. Outlast your enemy!');
       // Only what is on screen can be heard.
       if (e.x < renderer.camera - 40 || e.x > renderer.camera + renderer.width + 40) continue;
       if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup') play(e.type);

@@ -5,7 +5,8 @@ import { type Command, maxLodges, pendingPerks, quote, structureAt, upgradesFor 
 import { defenseStats, unitStats } from '../sim/stats';
 import { armySize } from '../sim/step';
 import type { Game, Structure } from '../sim/types';
-import { spawnerTip, towerTip, unitTip } from './info';
+import { icon } from './icons';
+import { towerTip } from './info';
 import { clock } from './records';
 
 export type Placing = { group: 'plot' | 'mine' | 'tower'; id: string } | null;
@@ -30,20 +31,22 @@ export interface Card {
   cost: Cost;
   key: string;
   tip: string;
+  /** Unit whose picture card replaces the text tooltip. */
+  unit?: string;
 }
 
 export function buildCards(data: GameData, factionId: string): Card[] {
   const f = data.factions[factionId];
   const spawners = Object.entries(f.spawners).map(([id, b], i): Card => ({
-    id, group: 'plot', name: b.name, sprite: b.sprite, cost: b, key: String(i + 1), tip: spawnerTip(data, f, id),
+    id, group: 'plot', name: b.name, sprite: b.sprite, cost: b, key: String(i + 1), tip: b.name, unit: b.unit,
   }));
   const towerKeys = ['T', 'Y', 'U', 'I'];
   return [
     ...spawners,
     { id: 'lodge', group: 'plot', name: f.lodge.name, sprite: f.lodge.sprite, cost: f.lodge, key: 'G',
-      tip: `${f.lodge.name}: uses a building plot. Its ${f.lodge.gatherers} gatherers collect crystals, which pay for advanced research and buildings.` },
+      tip: `${f.lodge.name}: gathers crystals. Uses a building plot.` },
     { id: 'mine', group: 'mine', name: f.goldMine.name, sprite: f.goldMine.sprite, cost: f.goldMine, key: 'M',
-      tip: `${f.goldMine.name}: +${f.goldMine.income} gold per second. Built behind your keep, where nothing can reach it.` },
+      tip: `${f.goldMine.name}: +${f.goldMine.income} gold per second.` },
     ...Object.entries(f.towers).map(([id, t], i): Card => ({
       id, group: 'tower', name: t.name, sprite: t.sprite, cost: t, key: towerKeys[i], tip: towerTip(data, f, id),
     })),
@@ -58,6 +61,7 @@ export function fillBuildBar(data: GameData, factionId: string, team: [string, s
     button.className = 'card';
     button.dataset.card = card.id;
     button.dataset.tip = card.tip;
+    if (card.unit) button.dataset.unit = card.unit;
     const picture = document.createElement('canvas');
     const sprite = buildingSprite(card.sprite, team, false);
     picture.width = sprite.width;
@@ -88,12 +92,14 @@ export function fillActions(data: GameData, factionId: string) {
 
 const levels = (have: number, max: number) => `<em>${'■'.repeat(have)}${'□'.repeat(Math.max(0, max - have))}</em>`;
 
+const pips = (have: number, max: number) => `<span class="pips">${levels(have, max)}</span>`;
+
 function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): string {
   return Object.entries(upgradesFor(data, game, s))
     .map(([upgrade, def]: [string, UpgradeDef]) => {
       const level = s.upgrades[upgrade] ?? 0;
       const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;
-      return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${def.name} ${levels(level, def.levels)}`, def.text, cost);
+      return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${icon(upgrade, def.name)}${pips(level, def.levels)}`, `${def.name}: ${def.text}`, cost, 'icons');
     })
     .join('');
 }
@@ -107,7 +113,7 @@ function researchButtons(data: GameData, game: Game, unit: string): string {
       const level = s.research[`${unit}.${track}`] ?? 0;
       const max = f.research.cost.gold.length;
       const cost = level < max ? { gold: f.research.cost.gold[level], crystals: f.research.cost.crystals[level] } : undefined;
-      return commandButton({ type: 'research', unit, track }, `${def.name} ${levels(level, max)}`, `${def.text} for all your ${f.units[unit].name}s.`, cost);
+      return commandButton({ type: 'research', unit, track }, `${icon(track, def.name)}${pips(level, max)}`, `${def.name}: ${def.text} for all your ${f.units[unit].name}s.`, cost, 'icons');
     })
     .join('');
 }
@@ -115,10 +121,10 @@ function researchButtons(data: GameData, game: Game, unit: string): string {
 const demolish = (data: GameData, slot: Slot) =>
   commandButton(
     { type: 'demolish', group: slot.group as 'plot', index: slot.index },
-    'Demolish',
-    `Returns ${Math.round(data.rules.demolishRefund * 100)}% of what was spent, less for damage.`,
+    icon('demolish', 'Demolish'),
+    `Demolish: returns ${Math.round(data.rules.demolishRefund * 100)}% of what was spent, less for damage.`,
     undefined,
-    'danger',
+    'danger icons',
   );
 
 /** Content of the selection panel. Returns the markup and a list of live numbers. */
@@ -126,12 +132,12 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
   const s = game.sides[0];
   const f = data.factions[s.faction];
   if (!slot) {
-    return `<p class="hint">Click a building, tower or your keep to upgrade it. Pick a card on the left (or press its key), then click a highlighted plot. Hold Shift to place several.</p>`;
+    return `<p class="hint">Click a building to upgrade it, or a card to build.</p>`;
   }
   const target = structureAt(game, 0, slot.group, slot.index);
   if (!target) {
     const names = { plot: 'building plot', mine: 'mine plot', tower: 'tower plot', keep: 'keep' };
-    return `<h3>Empty ${names[slot.group]}</h3><p class="hint">Pick a card on the left to build here.</p>`;
+    return `<h3>Empty ${names[slot.group]}</h3>`;
   }
   const head = (title: string, sub: string) => `<h3>${title} <small>${sub}</small></h3><div class="live" id="live"></div>`;
 
@@ -140,31 +146,30 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
     const perks = pendingPerks(data, game, target);
     const chosen = target.perks.map((p) => f.perks[p].name).join(', ');
     return (
-      head(def.name, `level ${target.level}${chosen ? ` · ${chosen}` : ''}`) +
+      head(`${def.name} ${'I'.repeat(target.level)}`, chosen) +
       (perks
         ? `<h4>Level up! Choose one</h4><div class="grid perks">${perks
             .map((perk) => commandButton({ type: 'perk', plot: slot.index, perk }, f.perks[perk].name, f.perks[perk].text, undefined, 'perk'))
             .join('')}</div>`
         : '') +
-      `<h4>Building</h4><div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
-      `<h4 data-tip="${esc(unitTip(data, f, def.unit))}">${f.units[def.unit].name} research</h4><div class="grid">${researchButtons(data, game, def.unit)}</div>`
+      `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
+      `<h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="grid">${researchButtons(data, game, def.unit)}</div>`
     );
   }
   if (target.kind === 'lodge') {
     const order = f.lodge.deposits.map((d) => `${d.name} (${d.limit})`).join(', then ');
     return (
-      head(f.lodge.name, 'crystals') +
-      `<p class="hint">Gatherers fill the ${order}. At most ${maxLodges(f.lodge)} lodges.</p>` +
-      `<h4>Upgrades</h4><div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>`
+      head(f.lodge.name, `<span data-tip="${esc(`Gatherers fill the ${order}. At most ${maxLodges(f.lodge)} lodges.`)}">ⓘ</span>`) +
+      `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>`
     );
   }
   if (target.kind === 'mine') {
-    return head(f.goldMine.name, 'safe behind your keep') + `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>`;
+    return head(f.goldMine.name, '') + `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>`;
   }
   const isKeep = target.kind === 'keep';
   const def = isKeep ? f.keep : f.towers[target.type];
   return (
-    head(def.name, isKeep ? 'lose it and the match is over' : `${f.towers[target.type].attackType} damage`) +
+    head(def.name, isKeep ? '' : icon(f.towers[target.type].attackType)) +
     `<div class="grid">${upgradeButtons(data, game, slot, target)}${isKeep ? '' : demolish(data, slot)}</div>`
   );
 }
@@ -174,23 +179,29 @@ function liveNumbers(data: GameData, game: Game, slot: Slot): string {
   const f = data.factions[s.faction];
   const t = structureAt(game, 0, slot.group, slot.index);
   if (!t) return '';
-  const hp = `HP ${Math.ceil(t.hp)} / ${Math.round(t.maxHp)}`;
+  const hp = `${icon('hp')}${Math.ceil(t.hp)}/${Math.round(t.maxHp)}`;
+  const stat = (name: string, value: string | number, tip: string) => `<span data-tip="${tip}">${icon(name)}${value}</span>`;
   if (t.kind === 'spawner') {
     const def = f.spawners[t.type];
     const u = unitStats(data, s, { type: def.unit, level: t.level, perks: t.perks, promoted: false });
     const interval = def.spawnInterval / (1 + (t.upgrades.spawnSpeed ?? 0) * f.spawnerUpgrades.spawnSpeed.value);
     const next = data.rules.veterancy.levels[t.level - 1];
-    return `${hp} · trains every ${interval.toFixed(1)}s · next in ${Math.max(0, interval - t.timer / (def.spawnInterval / interval)).toFixed(0)}s<br>Unit: ${Math.round(u.hp)} HP, ${u.attack.toFixed(1)} attack, ${Math.round(u.range)} range · EXP ${next ? `${Math.floor(t.xp)} / ${next}` : 'max'}`;
+    const wait = Math.max(0, interval - t.timer / (def.spawnInterval / interval)).toFixed(0);
+    return (
+      `${hp} ${stat('spawnSpeed', `${wait}s`, 'Next unit')} ${next ? stat('promote', `${Math.floor(t.xp)}/${next}`, 'Experience to the next level') : ''}<br>` +
+      `${stat('hp', Math.round(u.hp), 'Unit health')} ${stat(u.def.attackType, Math.round(u.attack), `Unit attack (${u.def.attackType})`)} ` +
+      `${stat(u.def.armorType, '', `${u.def.armorType} armor`)} ${stat('range', Math.round(u.range), 'Unit range')}`
+    );
   }
   if (t.kind === 'tower' || t.kind === 'keep') {
     const d = defenseStats(data, game, t);
-    return `${hp} · ${d.attack.toFixed(1)} damage every ${d.attackInterval.toFixed(1)}s · range ${Math.round(d.range)}${d.thorns ? ` · thorns ${Math.round(d.thorns * 100)}%` : ''}`;
+    return `${hp} ${stat(d.attackType, Math.round(d.attack), 'Damage per shot')} ${stat('range', Math.round(d.range), 'Range')} ${d.thorns ? stat('thorns', `${Math.round(d.thorns * 100)}%`, 'Melee damage reflected') : ''}`;
   }
-  if (t.kind === 'mine') return `+${(f.goldMine.income + (t.upgrades.income ?? 0) * f.goldMine.upgrades.income.value).toFixed(1)} gold per second`;
+  if (t.kind === 'mine') return `${icon('income')}+${(f.goldMine.income + (t.upgrades.income ?? 0) * f.goldMine.upgrades.income.value).toFixed(1)}/s`;
   const where = f.lodge.deposits
     .map((d) => `${d.name} ${game.units.filter((u) => u.side === 0 && u.gather?.deposit === d.id).length}/${d.limit}`)
     .join(' · ');
-  return `${hp} · ${game.units.filter((u) => u.home === t.id).length} gatherers in this lodge<br>All lodges: ${where}`;
+  return `${hp} ${icon('count')}${game.units.filter((u) => u.home === t.id).length}<br>${where}`;
 }
 
 export class Hud {
@@ -214,9 +225,9 @@ export class Hud {
     $('income').textContent = `+${income.toFixed(income % 1 ? 1 : 0)}/s`;
     $('crystals').textContent = String(Math.floor(s.crystals));
     $('army').textContent = `${armySize(game, 0)}/${this.data.rules.unitCap}`;
-    const storm = this.data.rules.pacing.shardstormStart - game.time;
+    const soon = this.data.invasion.start - game.time;
     $('time').textContent = clock(game.time);
-    $('storm').textContent = storm <= 0 ? 'SHARDSTORM!' : storm < 90 ? `Shardstorm in ${Math.ceil(storm)}s` : '';
+    $('storm').textContent = game.wave ? `Invasion wave ${game.wave}` : soon < this.data.invasion.warning ? `Invasion in ${Math.ceil(soon)}s` : '';
     this.frontLine(game);
     this.panel(game, selected);
 
@@ -288,14 +299,14 @@ export class Hud {
   /** A short suggestion for new players during the early game. */
   tip(game: Game): string {
     const s = game.sides[0];
-    if (s.plots.some((b) => b && pendingPerks(this.data, game, b))) return 'A building levelled up: click the one marked "!" and choose a perk.';
+    if (s.plots.some((b) => b && pendingPerks(this.data, game, b))) return 'Level up! Click the building marked "!"';
     if (game.time > 600) return '';
     const spawners = s.plots.filter((b) => b?.kind === 'spawner').length;
-    if (!s.mines.some(Boolean)) return 'Press M, then click a plot behind your keep: a Gold Mine pays for everything else.';
-    if (spawners < 3) return 'Press 1 to 8 and click the dashed plots to build your army. Hover a card to see what its unit beats.';
-    if (s.meter >= 100) return 'Your commander meter is full: press Q, then click the enemy army.';
-    if (game.time > 120 && !s.plots.some((b) => b?.kind === 'lodge')) return 'A Gatherer Lodge (G) collects crystals for advanced research, Golems and Gryphons.';
-    if (game.time > 240 && !s.towers.some(Boolean)) return 'Towers (T or Y) guard your border.';
+    if (!s.mines.some(Boolean)) return 'M: build a Gold Mine';
+    if (spawners < 3) return '1-8: build your army · ?: what beats what';
+    if (s.meter >= 100) return 'Power ready: press Q';
+    if (game.time > 120 && !s.plots.some((b) => b?.kind === 'lodge')) return 'G: gather crystals';
+    if (game.time > 240 && !s.towers.some(Boolean)) return 'T / Y: build towers';
     return '';
   }
 
