@@ -1,0 +1,5 @@
+{
+  "id": "kingdom",
+  "name": "The Kingdom",
+  "teamColors": { "left": ["#3f7fd8", "#234a94"], "right": ["#d8483f", "#8e2430"] }
+}

@@ -1,0 +1,28 @@
+{
+  "easy": {
+    "interval": 9,
+    "order": ["mine", "s0", "s0", "s1", "mine", "s0", "tower", "s2", "s1", "s0", "lodge", "s2", "s3", "s1", "s0", "s2"],
+    "researchChance": 0,
+    "powerChance": 0
+  },
+  "normal": {
+    "interval": 2,
+    "mineEvery": 90, "startMines": 1, "maxMines": 2,
+    "lodgeAt": 220, "maxLodges": 1,
+    "towerAt": 420, "towers": 1,
+    "counterWeight": 0.7, "noise": 0.3, "diversity": 0.25,
+    "upgradeBias": 0.55,
+    "meteorMin": 5,
+    "smartStance": 0, "rebuild": 0
+  },
+  "hard": {
+    "interval": 0.5,
+    "mineEvery": 60, "startMines": 1, "maxMines": 3,
+    "lodgeAt": 110, "maxLodges": 1,
+    "towerAt": 240, "towers": 2,
+    "counterWeight": 1.0, "noise": 0.04, "diversity": 0.12,
+    "upgradeBias": 1.1,
+    "meteorMin": 5,
+    "smartStance": 1, "rebuild": 1
+  }
+}

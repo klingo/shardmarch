@@ -1,0 +1,267 @@
+import type { Cost, GameData, StrategistParams } from '../data/types';
+import { type Command, pendingPerks, quote, upgradesFor } from '../sim/commands';
+import { direction, sideX } from '../sim/layout';
+import { random } from '../sim/rng';
+import type { Game, Side, Stance, Unit } from '../sim/types';
+import { type Brain, count, freeSlot, type Issue } from './brain';
+import { armyProfile, armyValue, baseStats, damagePerSecond, matchup, type Profile, spawnerStrength, toughness } from './evaluate';
+
+interface Plan {
+  command: Command;
+  /** Expected gain per gold; the best one is bought, or saved up for. */
+  score: number;
+}
+
+export function strategistBrain(params: StrategistParams, seed: number): Brain {
+  const rng = { rng: seed };
+  const luck = new Map<string, number>();
+
+  /** A random taste per building type, so sloppy players stay consistently sloppy for a while. */
+  const taste = (key: string) => {
+    if (!luck.has(key)) luck.set(key, 1 + (random(rng) - 0.5) * 2 * params.noise);
+    return luck.get(key)!;
+  };
+
+  return {
+    interval: params.interval,
+    think(data, game, side, issue) {
+      const enemy = (1 - side) as Side;
+      const threats = armyProfile(data, game, enemy);
+      choosePerks(data, game, side, threats, issue);
+      for (let i = 0; i < 4; i++) {
+        if (!spend(data, game, side, threats, issue, params, taste)) break;
+        if (random(rng) < 0.3) luck.clear();
+      }
+      usePowers(data, game, side, issue, params);
+      if (params.smartStance) chooseStance(data, game, side, issue);
+      if (params.smartStance) chooseDeposits(data, game, side, issue);
+    },
+  };
+}
+
+function choosePerks(data: GameData, game: Game, side: Side, threats: Profile[], issue: Issue) {
+  const s = game.sides[side];
+  s.plots.forEach((b, plot) => {
+    const options = b && pendingPerks(data, game, b);
+    if (!b || !options) return;
+    const unit = data.factions[s.faction].spawners[b.type].unit;
+    const value = (perk: string) => {
+      // Compare the unit with and without the perk.
+      const before = baseStats(data, game, side, unit);
+      const perked = data.factions[s.faction].perks[perk];
+      const next = { ...before };
+      for (const e of perked.effects ?? []) {
+        if (e.stat === 'attackSpeed') next.attackInterval /= 1 + e.value;
+        const key = e.stat as 'hp' | 'attack' | 'range' | 'speed' | 'dodge' | 'crit' | 'regen';
+        if (key in next) next[key] = e.op === 'mul' ? next[key] * (1 + e.value) : next[key] + e.value;
+      }
+      next.abilities = { ...before.abilities, ...perked.abilities };
+      const gain = Math.sqrt((damagePerSecond(next) * toughness(next)) / (damagePerSecond(before) * toughness(before) || 1));
+      return gain * matchup(data, next, threats);
+    };
+    const best = [...options].sort((a, c) => value(c) - value(a))[0];
+    issue({ type: 'perk', plot, perk: best });
+  });
+}
+
+/** Buys the most worthwhile thing. Returns false when saving up or nothing is left. */
+function spend(
+  data: GameData,
+  game: Game,
+  side: Side,
+  threats: Profile[],
+  issue: Issue,
+  params: StrategistParams,
+  taste: (key: string) => number,
+): boolean {
+  const s = game.sides[side];
+  const faction = data.factions[s.faction];
+  const plot = freeSlot(s.plots);
+  const spawners = s.plots.filter((b) => b?.kind === 'spawner').length;
+  const lodges = s.plots.filter((b) => b?.kind === 'lodge').length;
+  const mines = count(s.mines);
+  const plans: Plan[] = [];
+  const add = (command: Command, score: number) => plans.push({ command, score });
+  const per100 = (cost: Cost) => 100 / (cost.gold + 2 * cost.crystals);
+
+  const wantedMines = Math.min(params.maxMines, params.startMines + Math.floor(game.time / params.mineEvery));
+  const dir = direction(side);
+  const threatened = game.units.some((u) => u.side !== side && (u.x - sideX(data, side, data.rules.field.homeCrystalX)) * dir < 0);
+  if (mines < wantedMines && (spawners >= 2 || mines === 0) && !threatened) add({ type: 'mine', slot: freeSlot(s.mines) }, 100);
+  if (plot >= 0 && lodges < 1 && game.time >= params.lodgeAt && spawners >= 3) add({ type: 'build', plot, building: 'lodge' }, 90);
+  if (plot >= 0 && lodges >= 1 && lodges < params.maxLodges && spawners >= 6 && s.crystals < 30 && game.time > params.lodgeAt * 3) {
+    add({ type: 'build', plot, building: 'lodge' }, 2);
+  }
+  const towersWanted = game.time >= params.towerAt ? params.towers + (threatened ? 1 : 0) : threatened && game.time > 90 ? 1 : 0;
+  if (count(s.towers) < Math.min(s.towers.length, towersWanted)) {
+    const towers = Object.entries(faction.towers);
+    const armored = threats.reduce((n, p) => n + (p.stats.def.armorType === 'plate' || p.stats.def.armorType === 'stone' ? p.weight : -p.weight), 0);
+    const pick = towers.find(([, t]) => (armored > 0 ? t.attackType === 'magic' : t.attackType !== 'magic')) ?? towers[0];
+    add({ type: 'tower', slot: freeSlot(s.towers), tower: pick[0] }, threatened ? 80 : 3);
+  }
+
+  // Buildings, scored against what the opponent is fielding.
+  const ids = Object.keys(faction.spawners);
+  const average = ids.reduce((n, id) => n + spawnerStrength(data, game, side, id), 0) / ids.length;
+  const frontline = s.plots.filter((b) => b?.kind === 'spawner' && baseStats(data, game, side, faction.spawners[b.type].unit).range < 40).length;
+  const values: Record<string, number> = {};
+  for (const id of ids) {
+    const def = faction.spawners[id];
+    const unit = baseStats(data, game, side, def.unit);
+    const same = s.plots.filter((b) => b?.type === id).length;
+    let value = Math.sqrt(spawnerStrength(data, game, side, id) / average) * matchup(data, unit, threats) ** params.counterWeight;
+    if (unit.abilities.heal) value = Math.min(1.3, frontline * 0.3) / (1 + same);
+    else if (unit.range >= 40 && frontline === 0) value *= 0.6;
+    if (unit.def.flying && threats.length && threats.every((t) => !t.stats.def.canHitAir)) value *= 2;
+    value = (value * taste(id)) / (1 + params.diversity * same);
+    values[id] = value;
+    const needsCrystals = def.crystals > 0 && lodges === 0;
+    if (plot >= 0 && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(def) ** (threatened ? 0.8 : 0.35));
+  }
+
+  // Research and upgrades, worth more the more buildings they affect.
+  if (spawners >= 4) {
+    for (const [unit, tracks] of Object.entries(faction.research.units)) {
+      const n = s.plots.filter((b) => b?.kind === 'spawner' && faction.spawners[b.type].unit === unit).length;
+      if (!n) continue;
+      for (const track of tracks) {
+        const level = s.research[`${unit}.${track}`] ?? 0;
+        if (level >= faction.research.cost.gold.length) continue;
+        const stat = faction.research.tracks[track].stat;
+        const gain = stat === 'speed' ? 0.04 : stat === 'range' ? 0.09 : stat === 'regen' ? 0.07 : 0.12;
+        const cost = { gold: faction.research.cost.gold[level], crystals: faction.research.cost.crystals[level] };
+        add({ type: 'research', unit, track }, params.upgradeBias * n * gain * per100(cost) * 1.6);
+      }
+    }
+    const gains: Record<string, number> = { spawnSpeed: 0.12, twin: 0.1, promote: 0.07, hp: threatened ? 0.04 : 0.01 };
+    s.plots.forEach((b, index) => {
+      if (b?.kind !== 'spawner') return;
+      for (const [upgrade, def] of Object.entries(upgradesFor(data, game, b))) {
+        const level = b.upgrades[upgrade] ?? 0;
+        if (level >= def.levels) continue;
+        const cost = { gold: def.gold[level], crystals: def.crystals[level] };
+        const score = params.upgradeBias * (gains[upgrade] ?? 0.05) * (values[b.type] ?? 1) * per100(cost) * 1.6;
+        add({ type: 'upgrade', group: 'plot', index, upgrade }, score);
+      }
+    });
+  }
+  s.mines.forEach((m, index) => {
+    const level = m?.upgrades.income ?? 0;
+    const def = faction.goldMine.upgrades.income;
+    if (m && level < def.levels && game.time < 600 && spawners >= 6 && !threatened) {
+      add({ type: 'upgrade', group: 'mine', index, upgrade: 'income' }, 1.6 * params.upgradeBias * per100({ gold: def.gold[level], crystals: def.crystals[level] }));
+    }
+  });
+  s.plots.forEach((b, index) => {
+    if (b?.kind !== 'lodge') return;
+    for (const [upgrade, def] of Object.entries(faction.lodge.upgrades)) {
+      const level = b.upgrades[upgrade] ?? 0;
+      if (level < def.levels && upgrade !== 'hp' && s.crystals < 120 && spawners >= 5) {
+        add({ type: 'upgrade', group: 'plot', index, upgrade }, 0.9 * params.upgradeBias * per100({ gold: def.gold[level], crystals: def.crystals[level] }));
+      }
+    }
+  });
+  if (game.time > params.towerAt) {
+    s.towers.forEach((t, index) => {
+      if (!t) return;
+      for (const [upgrade, def] of Object.entries(faction.towerUpgrades)) {
+        const level = t.upgrades[upgrade] ?? 0;
+        if (level >= def.levels) continue;
+        const cost = { gold: def.gold[level], crystals: def.crystals[level] };
+        add({ type: 'upgrade', group: 'tower', index, upgrade }, (threatened ? 0.12 : 0.03) * per100(cost));
+      }
+    });
+  }
+  if (threatened && s.keep.hp < s.keep.maxHp * 0.9) {
+    for (const [upgrade, def] of Object.entries(faction.keep.upgrades)) {
+      const level = s.keep.upgrades[upgrade] ?? 0;
+      if (level >= def.levels) continue;
+      add({ type: 'upgrade', group: 'keep', index: 0, upgrade }, 0.2 * per100({ gold: def.gold[level], crystals: def.crystals[level] }));
+    }
+  }
+
+  plans.sort((a, b) => b.score - a.score);
+  for (const plan of plans) {
+    const q = quote(data, game, side, plan.command);
+    if (q.ok) return issue(plan.command);
+    // Missing crystals must not block all spending, but short gold is worth saving for.
+    if (q.reason === 'Not enough gold') return false;
+  }
+  if (params.rebuild && plot < 0 && s.gold > 900) return rebuild(data, game, side, values, issue);
+  return false;
+}
+
+/** Replaces the worst building when the opponent's army has changed and money is piling up. */
+function rebuild(data: GameData, game: Game, side: Side, values: Record<string, number>, issue: Issue): boolean {
+  const s = game.sides[side];
+  const best = Object.keys(values).sort((a, b) => values[b] - values[a])[0];
+  let worst = -1;
+  s.plots.forEach((b, i) => {
+    if (b?.kind === 'spawner' && b.level === 1 && (worst < 0 || values[b.type] < values[s.plots[worst]!.type])) worst = i;
+  });
+  if (worst < 0 || values[best] < values[s.plots[worst]!.type] * 1.5) return false;
+  if (s.crystals < data.factions[s.faction].spawners[best].crystals) return false;
+  return issue({ type: 'demolish', group: 'plot', index: worst }) && issue({ type: 'build', plot: worst, building: best });
+}
+
+/** The position that covers the most unit value. */
+export function bestCluster(units: Unit[], radius: number, weigh: (u: Unit) => number) {
+  let best = { x: 0, y: 0, total: 0, count: 0 };
+  for (const c of units) {
+    let total = 0;
+    let n = 0;
+    for (const u of units) {
+      if (Math.hypot(u.x - c.x, u.y - c.y) <= radius * 0.9) {
+        total += weigh(u);
+        n++;
+      }
+    }
+    if (total > best.total) best = { x: c.x, y: c.y, total, count: n };
+  }
+  return best;
+}
+
+function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params: StrategistParams) {
+  const s = game.sides[side];
+  const faction = data.factions[s.faction];
+  const foes = game.units.filter((u) => u.side !== side && !u.gather);
+  const own = game.units.filter((u) => u.side === side && !u.gather);
+  const valueOf = (u: Unit) => data.factions[game.sides[u.side].faction].units[u.type].value;
+  for (const [id, power] of Object.entries(faction.powers)) {
+    if (s.meter < power.cost) continue;
+    if (power.kind === 'meteor') {
+      const c = bestCluster(foes, power.radius, valueOf);
+      if (c.count < params.meteorMin) continue;
+      // Aim ahead of the marching group.
+      const lead = params.smartStance ? -direction(side) * (power.delay ?? 0) * 15 : 0;
+      issue({ type: 'power', power: id, x: c.x + lead, y: c.y });
+    } else if (power.kind === 'healRain') {
+      const c = bestCluster(own, power.radius, (u) => (1 - u.hp / u.maxHp) * valueOf(u));
+      if (c.total > 45 && s.meter > 75) issue({ type: 'power', power: id, x: c.x, y: c.y });
+    } else {
+      const c = bestCluster(foes, power.radius, valueOf);
+      const near = (c.x - data.rules.field.width / 2) * direction(side) < 0;
+      if (c.count >= 6 && near && s.meter < 90) issue({ type: 'power', power: id, x: c.x, y: c.y });
+    }
+  }
+}
+
+function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
+  const own = armyValue(data, game, side);
+  const foe = armyValue(data, game, (1 - side) as Side);
+  const stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
+  issue({ type: 'stance', stance });
+}
+
+function chooseDeposits(data: GameData, game: Game, side: Side, issue: Issue) {
+  const s = game.sides[side];
+  const dir = direction(side);
+  const mid = data.rules.field.width / 2;
+  const danger = game.units.some((u) => u.side !== side && !u.gather && (u.x - mid) * dir < 80);
+  const ahead = game.units.filter((u) => u.side === side && !u.gather && (u.x - mid) * dir > 60).length;
+  s.plots.forEach((b, plot) => {
+    if (b?.kind !== 'lodge') return;
+    const want = !danger && ahead >= 5 ? 'rich' : danger ? 'home' : b.deposit;
+    if (want !== b.deposit) issue({ type: 'deposit', plot, deposit: want });
+  });
+}

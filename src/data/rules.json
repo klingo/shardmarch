@@ -1,0 +1,29 @@
+{
+  "tickRate": 20,
+  "field": {
+    "width": 1800,
+    "depth": 100,
+    "mineX": [60, 130],
+    "mineY": [25, 75],
+    "keepX": 210,
+    "plotX": [268, 312, 356, 400, 444],
+    "plotY": [18, 78],
+    "towerX": 505,
+    "towerY": [10, 37, 64, 91],
+    "holdX": 535,
+    "homeCrystalX": 690,
+    "richCrystalX": 900
+  },
+  "start": { "gold": 350, "crystals": 0 },
+  "keepIncome": 4,
+  "unitCap": 50,
+  "demolishRefund": 0.5,
+  "bountyScale": 0.3,
+  "stance": { "cooldown": 6, "chargeSpeed": 1.3, "chargeDamageTaken": 1.2 },
+  "aggroRadius": 90,
+  "promoted": { "hp": 1.6, "attack": 1.5, "scale": 1.25 },
+  "veterancy": { "levels": [120, 420], "xpPerDamage": 0.06, "xpPerHeal": 0.12, "xpPerKill": 1.0, "hpPerLevel": 0.08, "attackPerLevel": 0.08 },
+  "meter": { "max": 100, "gainPerXp": 0.2 },
+  "gatherer": { "loadTime": 2.5, "respawn": 14 },
+  "pacing": { "shardstormStart": 780, "shardstormDps": 0.001, "shardstormRamp": 45, "hardEnd": 1080 }
+}

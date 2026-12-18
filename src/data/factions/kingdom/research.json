@@ -1,0 +1,25 @@
+{
+  "tracks": {
+    "hp":          { "name": "Vitality", "text": "+15% HP", "stat": "hp", "op": "mul", "value": 0.15 },
+    "attack":      { "name": "Weapons", "text": "+15% attack", "stat": "attack", "op": "mul", "value": 0.15 },
+    "range":       { "name": "Reach", "text": "+10 range", "stat": "range", "op": "add", "value": 10 },
+    "speed":       { "name": "March", "text": "+12% move speed", "stat": "speed", "op": "mul", "value": 0.12 },
+    "attackSpeed": { "name": "Fervor", "text": "+10% attack speed", "stat": "attackSpeed", "op": "mul", "value": 0.1 },
+    "dodge":       { "name": "Reflexes", "text": "+6% dodge chance", "stat": "dodge", "op": "add", "value": 0.06 },
+    "crit":        { "name": "Precision", "text": "+8% critical hit chance", "stat": "crit", "op": "add", "value": 0.08 },
+    "regen":       { "name": "Mending", "text": "+1.5 HP per second", "stat": "regen", "op": "add", "value": 1.5 },
+    "heal":        { "name": "Devotion", "text": "+20% healing", "stat": "healAmount", "op": "mul", "value": 0.2 },
+    "splash":      { "name": "Blast", "text": "+15% splash radius", "stat": "splashRadius", "op": "mul", "value": 0.15 }
+  },
+  "cost": { "gold": [120, 220, 360], "crystals": [0, 30, 70] },
+  "units": {
+    "footman":      ["hp", "attack", "attackSpeed", "speed", "crit"],
+    "shieldbearer": ["hp", "attack", "speed", "regen"],
+    "archer":       ["attack", "range", "attackSpeed", "crit"],
+    "wolf":         ["hp", "attack", "speed", "dodge", "crit"],
+    "cleric":       ["hp", "heal", "range", "regen"],
+    "pyromancer":   ["attack", "range", "splash", "attackSpeed"],
+    "golem":        ["hp", "attack", "speed", "regen"],
+    "gryphon":      ["hp", "attack", "speed", "dodge", "crit"]
+  }
+}

@@ -1,0 +1,149 @@
+import type { Cost, DepositId } from '../data/types';
+
+export type Side = 0 | 1;
+export type Stance = 'advance' | 'hold' | 'charge';
+export type StructureKind = 'spawner' | 'lodge' | 'mine' | 'tower' | 'keep';
+
+export interface Structure {
+  id: number;
+  kind: StructureKind;
+  /** Spawner or tower id from the faction data; the kind itself otherwise. */
+  type: string;
+  side: Side;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  upgrades: Record<string, number>;
+  spent: Cost;
+  /** Training progress (spawner) or gatherer respawn progress (lodge), in seconds. */
+  timer: number;
+  cooldown: number;
+  attackedAt: number;
+  xp: number;
+  level: number;
+  perks: string[];
+  deposit: DepositId;
+}
+
+export interface Unit {
+  id: number;
+  side: Side;
+  type: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  /** Structure that trained this unit. */
+  home: number;
+  level: number;
+  perks: string[];
+  promoted: boolean;
+  cooldown: number;
+  healCooldown: number;
+  leapCooldown: number;
+  targetId: number;
+  slowUntil: number;
+  slowFactor: number;
+  burnUntil: number;
+  burnDps: number;
+  burnHome: number;
+  attackedAt: number;
+  struckAt: number;
+  moving: boolean;
+  facing: 1 | -1;
+  gather?: { phase: 'out' | 'load' | 'back'; timer: number; carry: number; deposit: DepositId };
+}
+
+export interface Hit {
+  targetId: number;
+  side: Side;
+  damage: number;
+  attackType: string;
+  attackerId: number;
+  home: number;
+  unitType: string;
+  melee: boolean;
+  siege: number;
+  splash?: number;
+  slow?: { factor: number; duration: number };
+  burn?: { dps: number; duration: number };
+  pierce?: { extra: number; length: number };
+  lifesteal?: number;
+}
+
+export interface Projectile {
+  id: number;
+  kind: string;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  speed: number;
+  hit: Hit;
+}
+
+export interface Zone {
+  id: number;
+  kind: 'meteor' | 'healRain' | 'frostNova';
+  side: Side;
+  x: number;
+  y: number;
+  radius: number;
+  amount: number;
+  start: number;
+  end: number;
+}
+
+export type GameEvent =
+  | { type: 'death'; side: Side; x: number; y: number; unit: string; promoted: boolean }
+  | { type: 'destroyed'; side: Side; x: number; y: number; kind: StructureKind }
+  | { type: 'melee' | 'shot' | 'heal' | 'leap'; side: Side; x: number; y: number; kind?: string }
+  | { type: 'spawn'; side: Side; x: number; y: number; promoted: boolean }
+  | { type: 'levelup'; side: Side; x: number; y: number }
+  | { type: 'power'; side: Side; x: number; y: number; kind: string; radius: number }
+  | { type: 'impact'; side: Side; x: number; y: number; kind: string; radius: number };
+
+export interface SideStats {
+  kills: number;
+  losses: number;
+  spawned: number;
+  goldEarned: number;
+  crystalsEarned: number;
+  keepDamage: number;
+  bestMeteor: number;
+  maxLevel: number;
+  spawnerTypes: string[];
+  unitDamage: Record<string, number>;
+  unitSpawned: Record<string, number>;
+}
+
+export interface SideState {
+  faction: string;
+  gold: number;
+  crystals: number;
+  meter: number;
+  stance: Stance;
+  stanceReadyAt: number;
+  plots: (Structure | null)[];
+  mines: (Structure | null)[];
+  towers: (Structure | null)[];
+  keep: Structure;
+  research: Record<string, number>;
+  researchVersion: number;
+  stats: SideStats;
+}
+
+export interface Game {
+  tick: number;
+  time: number;
+  rng: number;
+  nextId: number;
+  sides: [SideState, SideState];
+  units: Unit[];
+  projectiles: Projectile[];
+  zones: Zone[];
+  events: GameEvent[];
+  winner: Side | 'draw' | null;
+}

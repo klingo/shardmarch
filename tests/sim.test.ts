@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import { createBrain, runMatch } from '../src/ai';
+import { buildGameData } from '../src/data/build';
+import { loadGameData, loadRawData } from '../src/data/node';
+import { applyCommand, pendingPerks, quote } from '../src/sim/commands';
+import { createGame } from '../src/sim/create';
+import { depositPosition, slotPosition } from '../src/sim/layout';
+import { defenseStats, unitStats } from '../src/sim/stats';
+import { step } from '../src/sim/step';
+import type { Game, Side, Unit } from '../src/sim/types';
+
+const data = loadGameData();
+
+function rich(seed = 1): Game {
+  const game = createGame(data, { seed });
+  for (const s of game.sides) {
+    s.gold = 100000;
+    s.crystals = 100000;
+  }
+  return game;
+}
+
+const run = (game: Game, seconds: number) => {
+  for (let i = 0; i < seconds * data.rules.tickRate; i++) step(data, game);
+};
+
+function addUnit(game: Game, side: Side, type: string, x: number, y = 50): Unit {
+  const stats = unitStats(data, game.sides[side], { type, level: 1, perks: [], promoted: false });
+  const unit: Unit = {
+    id: game.nextId++, side, type, x, y,
+    hp: stats.hp, maxHp: stats.hp, radius: stats.def.radius ?? 4,
+    home: 0, level: 1, perks: [], promoted: false,
+    cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
+    slowUntil: 0, slowFactor: 0, burnUntil: 0, burnDps: 0, burnHome: 0,
+    attackedAt: -99, struckAt: -99, moving: false, facing: side === 0 ? 1 : -1,
+  };
+  game.units.push(unit);
+  return unit;
+}
+
+describe('game data', () => {
+  it('rejects a missing value with a readable message', () => {
+    const raw = loadRawData();
+    delete (raw.factions.kingdom.units as any).archer.hp;
+    expect(() => buildGameData(raw)).toThrow(/units\.archer\.hp/);
+  });
+
+  it('accepts a second faction with its own units', () => {
+    const raw = loadRawData();
+    const copy = structuredClone(raw.factions.kingdom) as any;
+    copy.faction.id = 'test';
+    copy.units.footman.hp = 500;
+    raw.factions.test = copy;
+    const two = buildGameData(raw);
+    const game = createGame(two, { factions: ['kingdom', 'test'] });
+    for (const side of [0, 1] as Side[]) applyCommand(two, game, side, { type: 'build', plot: 0, building: 'barracks' });
+    for (let i = 0; i < 600; i++) step(two, game);
+    const hp = (side: Side) => game.units.find((u) => u.side === side)!.maxHp;
+    expect(hp(0)).toBe(data.factions.kingdom.units.footman.hp);
+    expect(hp(1)).toBe(500);
+  });
+});
+
+describe('commands', () => {
+  it('charges gold and refuses what cannot be paid', () => {
+    const game = createGame(data);
+    expect(applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'barracks' })).toBe(true);
+    expect(game.sides[0].gold).toBe(data.rules.start.gold - 110);
+    game.sides[0].gold = 10;
+    expect(quote(data, game, 0, { type: 'mine', slot: 0 }).reason).toBe('Not enough gold');
+  });
+
+  it('allows the same building on every plot, and lodges use up plots', () => {
+    const game = rich();
+    for (let plot = 0; plot < 10; plot++) expect(applyCommand(data, game, 0, { type: 'build', plot, building: 'aviary' })).toBe(true);
+    expect(applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' })).toBe(false);
+    expect(applyCommand(data, game, 0, { type: 'demolish', group: 'plot', index: 3 })).toBe(true);
+    expect(applyCommand(data, game, 0, { type: 'build', plot: 3, building: 'lodge' })).toBe(true);
+  });
+
+  it('research strengthens living units', () => {
+    const game = rich();
+    const unit = addUnit(game, 0, 'footman', 600);
+    applyCommand(data, game, 0, { type: 'research', unit: 'footman', track: 'hp' });
+    expect(unit.maxHp).toBeCloseTo(data.factions.kingdom.units.footman.hp * 1.15);
+    expect(unit.hp).toBeCloseTo(unit.maxHp);
+  });
+});
+
+describe('layout', () => {
+  it('keeps mines behind the keep and home crystals beyond the fully upgraded towers', () => {
+    const game = rich();
+    applyCommand(data, game, 0, { type: 'tower', slot: 0, tower: 'arrow' });
+    for (let i = 0; i < 3; i++) applyCommand(data, game, 0, { type: 'upgrade', group: 'tower', index: 0, upgrade: 'range' });
+    const tower = game.sides[0].towers[0]!;
+    const reach = defenseStats(data, game, tower).range + 8;
+    expect(depositPosition(data, 0, 'home').x - tower.x).toBeGreaterThan(reach);
+    expect(slotPosition(data, 0, 'mine', 0).x).toBeLessThan(data.rules.field.keepX);
+    expect(slotPosition(data, 1, 'mine', 0).x).toBeGreaterThan(data.rules.field.width - data.rules.field.keepX);
+  });
+});
+
+describe('combat', () => {
+  it('applies the attack and armor table', () => {
+    const damage = (attacker: string, victim: string) => {
+      const game = createGame(data);
+      addUnit(game, 0, attacker, 800);
+      const target = addUnit(game, 1, victim, 806);
+      target.cooldown = target.healCooldown = 99;
+      step(data, game);
+      run(game, 0.3);
+      return target.maxHp - target.hp;
+    };
+    expect(damage('footman', 'cleric')).toBeCloseTo(data.factions.kingdom.units.footman.attack * 1.25);
+    expect(damage('footman', 'golem')).toBeCloseTo(data.factions.kingdom.units.footman.attack * 0.5);
+  });
+
+  it('only lets units that can reach the air attack flyers', () => {
+    const game = createGame(data);
+    const gryphon = addUnit(game, 1, 'gryphon', 806);
+    addUnit(game, 0, 'footman', 800);
+    gryphon.cooldown = 99;
+    run(game, 3);
+    expect(gryphon.hp).toBe(gryphon.maxHp);
+  });
+
+  it('reflects melee damage from a thornwall', () => {
+    const game = rich();
+    applyCommand(data, game, 1, { type: 'tower', slot: 1, tower: 'arrow' });
+    applyCommand(data, game, 1, { type: 'upgrade', group: 'tower', index: 1, upgrade: 'thorns' });
+    const tower = game.sides[1].towers[1]!;
+    tower.cooldown = 999;
+    const attacker = addUnit(game, 0, 'footman', tower.x - 14, tower.y);
+    step(data, game);
+    expect(attacker.hp).toBeCloseTo(attacker.maxHp - data.factions.kingdom.units.footman.attack * 0.5 * 0.2);
+  });
+
+  it('lets the keep defend itself', () => {
+    const game = createGame(data);
+    const unit = addUnit(game, 1, 'footman', data.rules.field.keepX + 70);
+    run(game, 2);
+    expect(unit.hp).toBeLessThan(unit.maxHp);
+  });
+
+  it('never lets attackers reach the gold mines', () => {
+    const game = rich();
+    applyCommand(data, game, 0, { type: 'mine', slot: 0 });
+    const golem = addUnit(game, 1, 'golem', data.rules.field.keepX + 30);
+    golem.hp = golem.maxHp = 100000;
+    game.sides[0].keep.hp = game.sides[0].keep.maxHp = 100000;
+    run(game, 60);
+    expect(golem.x).toBeGreaterThanOrEqual(data.rules.field.keepX);
+    expect(game.sides[0].mines[0]).not.toBeNull();
+  });
+
+  it('ends the match when a keep falls', () => {
+    const game = createGame(data);
+    game.sides[1].keep.hp = 1;
+    addUnit(game, 0, 'footman', data.rules.field.width - data.rules.field.keepX - 30);
+    run(game, 3);
+    expect(game.winner).toBe(0);
+  });
+});
+
+describe('economy and progression', () => {
+  it('pays mine income', () => {
+    const game = rich();
+    const before = game.sides[0].gold;
+    applyCommand(data, game, 0, { type: 'mine', slot: 0 });
+    const paid = before - game.sides[0].gold;
+    run(game, 10);
+    expect(game.sides[0].gold - before + paid).toBeCloseTo(10 * (data.rules.keepIncome + 3), 0);
+  });
+
+  it('brings crystals home with gatherers, faster with speed upgrades', () => {
+    const haul = (speed: number) => {
+      const game = rich();
+      game.sides[0].crystals = 1000;
+      applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
+      for (let i = 0; i < speed; i++) applyCommand(data, game, 0, { type: 'upgrade', group: 'plot', index: 0, upgrade: 'speed' });
+      run(game, 200);
+      return game.sides[0].stats.crystalsEarned;
+    };
+    expect(haul(0)).toBeGreaterThan(50);
+    expect(haul(3)).toBeGreaterThan(haul(0));
+  });
+
+  it('offers a veterancy choice and applies it to living units', () => {
+    const game = rich();
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'barracks' });
+    run(game, 30);
+    const barracks = game.sides[0].plots[0]!;
+    const unit = game.units[0];
+    barracks.xp = 130;
+    step(data, game);
+    expect(pendingPerks(data, game, barracks)).toEqual(['veterans', 'sharpened']);
+    const before = unit.maxHp;
+    applyCommand(data, game, 0, { type: 'perk', plot: 0, perk: 'veterans' });
+    expect(unit.maxHp).toBeGreaterThan(before * 1.25);
+  });
+});
+
+describe('matches', () => {
+  it('replays identically from the same seed', () => {
+    const play = () => {
+      const game = createGame(data, { seed: 7 });
+      runMatch(data, game, [createBrain(data, 'normal', 1), createBrain(data, 'easy', 2)]);
+      return { time: game.time, winner: game.winner, stats: game.sides.map((s) => s.stats) };
+    };
+    expect(play()).toEqual(play());
+  });
+});

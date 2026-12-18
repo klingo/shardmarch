@@ -1,0 +1,212 @@
+import type { Cost, DepositId, GameData, UpgradeDef } from '../data/types';
+import { createStructure } from './create';
+import { structureMaxHp, unitStats } from './stats';
+import type { Game, Side, Stance, Structure } from './types';
+
+export type Group = 'plot' | 'mine' | 'tower' | 'keep';
+
+export type Command =
+  | { type: 'build'; plot: number; building: string } // spawner id or "lodge"
+  | { type: 'mine'; slot: number }
+  | { type: 'tower'; slot: number; tower: string }
+  | { type: 'upgrade'; group: Group; index: number; upgrade: string }
+  | { type: 'research'; unit: string; track: string }
+  | { type: 'demolish'; group: Exclude<Group, 'keep'>; index: number }
+  | { type: 'perk'; plot: number; perk: string }
+  | { type: 'deposit'; plot: number; deposit: DepositId }
+  | { type: 'stance'; stance: Stance }
+  | { type: 'power'; power: string; x: number; y: number };
+
+export interface Quote {
+  ok: boolean;
+  cost: Cost;
+  reason?: string;
+}
+
+const FREE: Cost = { gold: 0, crystals: 0 };
+
+export function structureAt(game: Game, side: Side, group: Group, index: number): Structure | null {
+  const s = game.sides[side];
+  if (group === 'keep') return s.keep;
+  return (group === 'plot' ? s.plots : group === 'mine' ? s.mines : s.towers)[index] ?? null;
+}
+
+export function upgradesFor(data: GameData, game: Game, s: Structure): Record<string, UpgradeDef> {
+  const f = data.factions[game.sides[s.side].faction];
+  if (s.kind === 'spawner') return f.spawnerUpgrades;
+  if (s.kind === 'lodge') return f.lodge.upgrades;
+  if (s.kind === 'mine') return f.goldMine.upgrades;
+  if (s.kind === 'tower') return f.towerUpgrades;
+  return f.keep.upgrades;
+}
+
+/** Number of veterancy choices the building has earned but not yet made. */
+export function pendingPerks(data: GameData, game: Game, s: Structure): string[] | null {
+  if (s.kind !== 'spawner' || s.perks.length >= s.level - 1) return null;
+  return data.factions[game.sides[s.side].faction].spawners[s.type].perks[s.perks.length] ?? null;
+}
+
+/** Checks a command and prices it without changing anything. */
+export function quote(data: GameData, game: Game, side: Side, c: Command): Quote {
+  const s = game.sides[side];
+  const f = data.factions[s.faction];
+  const no = (reason: string, cost = FREE): Quote => ({ ok: false, cost, reason });
+  const pay = (cost: Cost): Quote => {
+    const price = { gold: cost.gold, crystals: cost.crystals };
+    if (s.gold < price.gold) return no('Not enough gold', price);
+    if (s.crystals < price.crystals) return no('Not enough crystals', price);
+    return { ok: true, cost: price };
+  };
+  if (game.winner !== null) return no('The match is over');
+
+  switch (c.type) {
+    case 'build': {
+      if (s.plots[c.plot] !== null) return no('Plot is not free');
+      const def = c.building === 'lodge' ? f.lodge : f.spawners[c.building];
+      return def ? pay(def) : no('Unknown building');
+    }
+    case 'mine':
+      return s.mines[c.slot] === null ? pay(f.goldMine) : no('Slot is not free');
+    case 'tower': {
+      if (s.towers[c.slot] !== null) return no('Slot is not free');
+      return f.towers[c.tower] ? pay(f.towers[c.tower]) : no('Unknown tower');
+    }
+    case 'upgrade': {
+      const target = structureAt(game, side, c.group, c.index);
+      if (!target) return no('Nothing to upgrade');
+      const up = upgradesFor(data, game, target)[c.upgrade];
+      if (!up) return no('Unknown upgrade');
+      const level = target.upgrades[c.upgrade] ?? 0;
+      if (level >= up.levels) return no('Fully upgraded');
+      return pay({ gold: up.gold[level], crystals: up.crystals[level] });
+    }
+    case 'research': {
+      if (!f.research.units[c.unit]?.includes(c.track)) return no('Unknown research');
+      const level = s.research[`${c.unit}.${c.track}`] ?? 0;
+      const cost = f.research.cost;
+      if (level >= cost.gold.length) return no('Fully researched');
+      return pay({ gold: cost.gold[level], crystals: cost.crystals[level] });
+    }
+    case 'demolish':
+      return structureAt(game, side, c.group, c.index) ? { ok: true, cost: FREE } : no('Nothing to demolish');
+    case 'perk': {
+      const b = s.plots[c.plot];
+      return b && pendingPerks(data, game, b)?.includes(c.perk) ? { ok: true, cost: FREE } : no('Not available');
+    }
+    case 'deposit':
+      return s.plots[c.plot]?.kind === 'lodge' ? { ok: true, cost: FREE } : no('Not a lodge');
+    case 'stance':
+      if (s.stance === c.stance) return no('Already active');
+      return game.time >= s.stanceReadyAt ? { ok: true, cost: FREE } : no('Stance is cooling down');
+    case 'power': {
+      const power = f.powers[c.power];
+      if (!power) return no('Unknown power');
+      return s.meter >= power.cost ? { ok: true, cost: FREE } : no('Commander meter too low');
+    }
+  }
+}
+
+export function applyCommand(data: GameData, game: Game, side: Side, c: Command): boolean {
+  const q = quote(data, game, side, c);
+  if (!q.ok) return false;
+  const s = game.sides[side];
+  const f = data.factions[s.faction];
+  s.gold -= q.cost.gold;
+  s.crystals -= q.cost.crystals;
+
+  const place = (list: (Structure | null)[], index: number, structure: Structure) => {
+    structure.spent = { ...q.cost };
+    list[index] = structure;
+  };
+
+  switch (c.type) {
+    case 'build':
+      if (c.building === 'lodge') {
+        const lodge = createStructure(data, game.nextId++, side, 'lodge', 'lodge', c.plot, f.lodge.hp);
+        lodge.timer = data.rules.gatherer.respawn;
+        place(s.plots, c.plot, lodge);
+      } else {
+        const def = f.spawners[c.building];
+        place(s.plots, c.plot, createStructure(data, game.nextId++, side, 'spawner', c.building, c.plot, def.hp));
+        if (!s.stats.spawnerTypes.includes(c.building)) s.stats.spawnerTypes.push(c.building);
+      }
+      break;
+    case 'mine':
+      place(s.mines, c.slot, createStructure(data, game.nextId++, side, 'mine', 'mine', c.slot, 1));
+      break;
+    case 'tower':
+      place(s.towers, c.slot, createStructure(data, game.nextId++, side, 'tower', c.tower, c.slot, f.towers[c.tower].hp));
+      break;
+    case 'upgrade': {
+      const target = structureAt(game, side, c.group, c.index)!;
+      target.upgrades[c.upgrade] = (target.upgrades[c.upgrade] ?? 0) + 1;
+      target.spent.gold += q.cost.gold;
+      target.spent.crystals += q.cost.crystals;
+      const max = structureMaxHp(data, game, target);
+      target.hp += max - target.maxHp;
+      target.maxHp = max;
+      break;
+    }
+    case 'research': {
+      const key = `${c.unit}.${c.track}`;
+      s.research[key] = (s.research[key] ?? 0) + 1;
+      s.researchVersion++;
+      for (const u of game.units) {
+        if (u.side !== side || u.type !== c.unit) continue;
+        const hp = unitStats(data, s, u).hp;
+        u.hp += hp - u.maxHp;
+        u.maxHp = hp;
+      }
+      break;
+    }
+    case 'demolish': {
+      const target = structureAt(game, side, c.group, c.index)!;
+      const back = data.rules.demolishRefund * (target.hp / target.maxHp);
+      s.gold += target.spent.gold * back;
+      s.crystals += target.spent.crystals * back;
+      (c.group === 'plot' ? s.plots : c.group === 'mine' ? s.mines : s.towers)[c.index] = null;
+      if (target.kind === 'lodge') game.units = game.units.filter((u) => u.home !== target.id);
+      break;
+    }
+    case 'perk': {
+      const b = s.plots[c.plot]!;
+      b.perks.push(c.perk);
+      refreshTrained(data, game, b);
+      break;
+    }
+    case 'deposit':
+      s.plots[c.plot]!.deposit = c.deposit;
+      break;
+    case 'stance':
+      s.stance = c.stance;
+      s.stanceReadyAt = game.time + data.rules.stance.cooldown;
+      break;
+    case 'power': {
+      const power = f.powers[c.power];
+      s.meter -= power.cost;
+      const field = data.rules.field;
+      const x = Math.max(field.keepX, Math.min(field.width - field.keepX, c.x));
+      const y = Math.max(0, Math.min(field.depth, c.y));
+      const start = game.time + (power.delay ?? 0);
+      game.zones.push({
+        id: game.nextId++, kind: power.kind, side, x, y,
+        radius: power.radius, amount: power.amount, start, end: start + (power.duration ?? 0),
+      });
+      game.events.push({ type: 'power', side, x, y, kind: power.kind, radius: power.radius });
+      break;
+    }
+  }
+  return true;
+}
+
+/** Gives living units the level and perks of the building that trained them. */
+export function refreshTrained(data: GameData, game: Game, b: Structure) {
+  for (const u of game.units) {
+    if (u.home !== b.id) continue;
+    u.level = b.level;
+    u.perks = [...b.perks];
+    const hp = unitStats(data, game.sides[u.side], u).hp;
+    u.hp += hp - u.maxHp;
+    u.maxHp = hp;
+  }
+}
