@@ -344,6 +344,38 @@ describe('holding and research', () => {
   });
 });
 
+describe('tower experience, reports and overrides', () => {
+  it('levels a tower up and lets it take a perk', () => {
+    const game = createGame(data, { seed: 2 });
+    game.sides[0].gold = 2000;
+    applyCommand(data, game, 0, { type: 'tower', slot: 0, tower: 'arrow' });
+    const tower = game.sides[0].towers[0]!;
+    tower.xp = data.rules.veterancy.towerLevels[0];
+    step(data, game);
+    expect(tower.level).toBe(2);
+    expect(applyCommand(data, game, 0, { type: 'perk', group: 'tower', plot: 0, perk: 'fireArrows' })).toBe(true);
+    const foe = addUnit(game, 1, 'golem', tower.x + 60, tower.y);
+    run(game, 3);
+    expect(foe.burnBy?.type).toBe('arrow');
+    expect(tower.xp).toBeGreaterThan(data.rules.veterancy.towerLevels[0]);
+    expect(game.sides[0].stats.unitDamage.arrow).toBeGreaterThan(0);
+  });
+
+  it('counts only health that was actually restored', () => {
+    const game = createGame(data, { seed: 2 });
+    const cleric = addUnit(game, 0, 'cleric', 600);
+    const hurt = addUnit(game, 0, 'footman', 610);
+    hurt.hp -= 5;
+    run(game, 3);
+    expect(game.sides[0].stats.unitHealing[cleric.type]).toBeCloseTo(5);
+  });
+
+  it('ignores prototype keys in override files', () => {
+    loadGameData(JSON.parse('{"__proto__": {"polluted": 1}, "rules": {"constructor": {"prototype": {"polluted": 1}}}}'));
+    expect(({} as { polluted?: number }).polluted).toBeUndefined();
+  });
+});
+
 describe('tower targeting and reinforcements', () => {
   it('shoots whichever enemy the tower is told to', () => {
     const shot = (focus: 'closest' | 'furthest' | 'mostHp' | 'leastHp') => {

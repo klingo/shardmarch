@@ -390,7 +390,7 @@ export class Renderer {
       c.fillRect(x + i * 6 - 4, y + image.height, 3, 3);
     }
     // A bouncing marker asks the player to pick a veterancy perk.
-    if (s.side === 0 && s.kind === 'spawner' && s.perks.length < s.level - 1) {
+    if (s.side === 0 && (s.kind === 'spawner' || s.kind === 'tower') && s.perks.length < s.level - 1) {
       const up = Math.round(Math.sin(this.clock * 6) * 2);
       c.fillStyle = P.K;
       c.fillRect(s.x - 4, y - 14 + up, 9, 11);
@@ -508,7 +508,7 @@ export class Renderer {
       const html = `${d.label[0]} <b>${d.label[1]}</b>`;
       if (span.innerHTML !== html) span.innerHTML = html;
       span.style.left = `${(d.x - cam) * this.scale}px`;
-      span.style.top = `${(this.depthY(d.y) - (d.rich ? 24 : 18)) * this.scale}px`;
+      span.style.top = `${(this.depthY(d.y) + 5) * this.scale}px`;
     });
   }
 
@@ -588,7 +588,7 @@ export class Renderer {
   }
 
   private projectileTint(game: Game, attackerId: number): string | undefined {
-    const u = game.units.find((o) => o.id === attackerId);
+    const u = game.units.find((o) => o.id === attackerId) ?? game.sides.flatMap((s) => s.towers).find((t) => t?.id === attackerId);
     if (!u || u.side === HORDE) return undefined;
     const { perks } = this.data.factions[game.sides[u.side].faction];
     return u.perks.map((id) => perks[id].look?.projectile).find(Boolean);

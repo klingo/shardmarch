@@ -1,4 +1,5 @@
-import { statsOfUnit } from '../sim/stats';
+import { defenseStats, statsOfUnit } from '../sim/stats';
+import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
 import { type Command, pendingPerks, quote, upgradesFor } from '../sim/commands';
 import { direction, sideX } from '../sim/layout';
@@ -34,13 +35,32 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
         if (random(rng) < 0.3) luck.clear();
       }
       usePowers(data, game, side, issue, params);
+      if (params.aim) aimTowers(data, game, side, issue);
       if (params.smartStance) chooseStance(data, game, side, issue);
     },
   };
 }
 
+/** Shoots past the front line when ranged attackers stand behind it. */
+function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
+  const s = game.sides[side];
+  const defenses = [{ t: s.keep, group: 'keep' as const, index: 0 }, ...s.towers.map((t, index) => ({ t, group: 'tower' as const, index }))];
+  for (const { t, group, index } of defenses) {
+    if (!t) continue;
+    const reach = defenseStats(data, game, t).range + STRUCTURE_RADIUS[t.kind];
+    const near = game.units.filter((u) => u.side !== side && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) <= reach);
+    const ranged = near.filter((u) => statsOfUnit(data, game, u).def.range >= 40).length;
+    const focus = ranged > 0 && ranged < near.length ? 'furthest' : 'closest';
+    if ((t.focus ?? 'closest') !== focus) issue({ type: 'target', group, index, focus });
+  }
+}
+
 function choosePerks(data: GameData, game: Game, side: Side, threats: Profile[], issue: Issue) {
   const s = game.sides[side];
+  s.towers.forEach((t, plot) => {
+    const options = t && pendingPerks(data, game, t);
+    if (options) issue({ type: 'perk', group: 'tower', plot, perk: options[plot % options.length] });
+  });
   s.plots.forEach((b, plot) => {
     const options = b && pendingPerks(data, game, b);
     if (!b || !options) return;
@@ -80,6 +100,8 @@ function spend(
   const spawners = s.plots.filter((b) => b?.kind === 'spawner').length;
   const lodges = s.plots.filter((b) => b?.kind === 'lodge').length;
   const mines = count(s.mines);
+  const reserved = lodges === 0 && params.maxLodges > 0 ? 1 : 0;
+  const open = s.plots.filter((b) => !b).length;
   const plans: Plan[] = [];
   const add = (command: Command, score: number) => plans.push({ command, score });
   const per100 = (cost: Cost) => 100 / (cost.gold + 2 * cost.crystals);
@@ -116,7 +138,7 @@ function spend(
     value = (value * taste(id)) / (1 + params.diversity * same);
     values[id] = value;
     const needsCrystals = def.crystals > 0 && lodges === 0;
-    if (plot >= 0 && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(def) ** (threatened ? 0.8 : 0.35));
+    if (open > reserved && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(def) ** (threatened ? 0.8 : 0.35));
   }
 
   // Research and upgrades, worth more the more buildings they affect.

@@ -7,8 +7,8 @@
     "thorns":      { "look": "spikes", "name": "Thornwall", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [130, 220, 340], "crystals": [0, 0, 0], "value": 0.25 }
   },
   "towers": {
-    "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 9.5, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow" },
-    "arcane": { "name": "Arcane Tower", "sprite": "arcanetower", "gold": 270, "crystals": 0, "hp": 1450, "attack": 19, "attackType": "magic", "range": 148, "attackInterval": 1.8, "projectile": "arcane" }
+    "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 9.5, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow", "perks": [["fireArrows", "piercingShot"], ["volley", "heavyArrows"]] },
+    "arcane": { "name": "Arcane Tower", "sprite": "arcanetower", "gold": 270, "crystals": 0, "hp": 1450, "attack": 19, "attackType": "magic", "range": 148, "attackInterval": 1.8, "projectile": "arcane", "perks": [["scorch", "frostfire"], ["arcaneNova", "focus"]] }
   },
   "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 26, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 5, "projectile": "arrow",
     "upgrades": {

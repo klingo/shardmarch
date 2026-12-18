@@ -73,21 +73,33 @@ export function fillBuildBar(data: GameData, factionId: string, team: [string, s
   }
 }
 
+/** Powers from cheapest to most expensive, which is also the order of their keys. */
+export const powerOrder = (data: GameData, factionId: string) =>
+  Object.entries(data.factions[factionId].powers).sort((a, b) => a[1].cost - b[1].cost);
+
 export function fillActions(data: GameData, factionId: string) {
   const stances: [string, string, string, string][] = [
     ['advance', 'Advance', 'Z', 'March on the enemy at normal pace.'],
     ['hold', 'Hold', 'X', 'Gather at your towers and defend.'],
     ['charge', 'Charge', 'C', `March ${Math.round((data.rules.stance.chargeSpeed - 1) * 100)}% faster, but take ${Math.round((data.rules.stance.chargeDamageTaken - 1) * 100)}% more damage.`],
   ];
-  const powers = Object.entries(data.factions[factionId].powers);
+  const powers = powerOrder(data, factionId);
   $('actions').innerHTML =
     `<div class="row">${stances
-      .map(([stance, name, key, tip]) => `<button class="stance cmd" data-stance="${stance}" data-cmd="${esc(JSON.stringify({ type: 'stance', stance }))}" data-tip="${esc(tip)}">${name}<b>${key}</b></button>`)
+      .map(([stance, name, key, tip]) => `<button class="stance cmd" data-stance="${stance}" data-cmd="${esc(JSON.stringify({ type: 'stance', stance }))}" data-tip="${esc(tip)}">${name}<b>${key}</b><i class="cool" hidden></i></button>`)
       .join('')}</div>` +
     `<div class="meter" data-tip="Commander meter: fills as you lose units and buildings to enemy units and towers."><div id="meterFill"></div><span id="meterText"></span></div>` +
     `<div class="row">${powers
-      .map(([id, p], i) => `<button class="power" data-power="${id}" data-tip="${esc(`${p.name}: ${p.text}\nCosts ${p.cost}, ready again after ${p.cooldown}s.`)}">${p.name}<b>${'QWER'[i] ?? ''}</b><small></small></button>`)
+      .map(([id, p], i) => `<button class="power" data-power="${id}" data-tip="${esc(`${p.name}: ${p.text}\nCosts ${p.cost}, ready again after ${p.cooldown}s.`)}">${p.name}<b>${'QWER'[i] ?? ''}</b><small></small><i class="cool" hidden></i></button>`)
       .join('')}</div>`;
+}
+
+/** Lays the seconds left over a button that cannot be used yet. */
+function cooldown(button: HTMLElement, seconds: number) {
+  const cover = button.querySelector<HTMLElement>('.cool')!;
+  cover.hidden = seconds <= 0;
+  if (seconds > 0) cover.textContent = String(seconds);
+  button.classList.toggle('cooling', seconds > 0);
 }
 
 const levels = (have: number, max: number) => `<em>${'■'.repeat(have)}${'□'.repeat(Math.max(0, max - have))}</em>`;
@@ -147,6 +159,16 @@ const demolish = (data: GameData, slot: Slot) =>
     'danger icons',
   );
 
+function levelUp(data: GameData, game: Game, slot: Slot, s: Structure): string {
+  const f = data.factions[game.sides[0].faction];
+  const perks = pendingPerks(data, game, s);
+  if (!perks) return '';
+  const group = s.kind === 'tower' ? ('tower' as const) : undefined;
+  return `<div class="levelup"><b>★ LEVEL UP! ★</b>${perks
+    .map((perk) => commandButton({ type: 'perk', plot: slot.index, perk, group }, `${f.perks[perk].name}<i>${f.perks[perk].text}</i>`, f.perks[perk].text, undefined, 'perk'))
+    .join('')}</div>`;
+}
+
 /** Content of the selection panel. Returns the markup and a list of live numbers. */
 function panelContent(data: GameData, game: Game, slot: Slot | null): string {
   const s = game.sides[0];
@@ -163,7 +185,6 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
 
   if (target.kind === 'spawner') {
     const def = f.spawners[target.type];
-    const perks = pendingPerks(data, game, target);
     const chosen = target.perks.map((p) => f.perks[p].name).join(', ');
     return (
       `<div class="split"><div>` +
@@ -171,13 +192,7 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
       `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
       `<div class="unitline"><h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="live" id="liveUnit"></div></div>` +
       `<div class="grid">${researchButtons(data, game, slot.index, target, def.unit)}</div>` +
-      `</div>` +
-      (perks
-        ? `<div class="levelup"><b>★ LEVEL UP! ★</b>${perks
-            .map((perk) => commandButton({ type: 'perk', plot: slot.index, perk }, `${f.perks[perk].name}<i>${f.perks[perk].text}</i>`, f.perks[perk].text, undefined, 'perk'))
-            .join('')}</div>`
-        : '') +
-      `</div>`
+      `</div>${levelUp(data, game, slot, target)}</div>`
     );
   }
   if (target.kind === 'lodge') {
@@ -194,10 +209,13 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
   }
   const isKeep = target.kind === 'keep';
   const def = isKeep ? f.keep : f.towers[target.type];
+  const chosen = target.perks.map((p) => f.perks[p].name).join(', ');
   return (
-    head(def.name, isKeep ? '' : icon(f.towers[target.type].attackType)) +
+    `<div class="split"><div>` +
+    head(isKeep ? def.name : `${def.name} ${'I'.repeat(target.level)}`, isKeep ? '' : `${icon(f.towers[target.type].attackType)} ${chosen}`) +
     `<div class="grid">${upgradeButtons(data, game, slot, target)}${isKeep ? '' : demolish(data, slot)}</div>` +
-    focusButtons(slot, target)
+    focusButtons(slot, target) +
+    `</div>${levelUp(data, game, slot, target)}</div>`
   );
 }
 
@@ -259,6 +277,9 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
         chip('range', String(Math.round(d.range)), 'range'),
         chip('twin', String(targets), targets > 1 ? 'targets' : 'target'),
         chip('thorns', `${Math.round(d.thorns * 100)}%`, 'thorns'),
+        t.kind === 'tower' && data.rules.veterancy.towerLevels[t.level - 1]
+          ? chip('levelXp', `${Math.floor(t.xp)}/${data.rules.veterancy.towerLevels[t.level - 1]}`, 'EXP')
+          : '',
         measured(rate, 'Damage'),
       ].join(''),
       '',
@@ -280,7 +301,13 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
   return [`${chips.join(' ')}<br>${where}`, ''];
 }
 
+type Totals = Record<'unitDamage' | 'unitHealing', Record<string, number>>;
+
 export class Hud {
+  private keepHp = [0, 0];
+  private hitUntil = [0, 0];
+  /** Damage and healing totals of both sides, once a second for the last minute. */
+  private history: { time: number; sides: Totals[] }[] = [];
   private signature = '';
   /** Recent output totals per structure, for the measured rate. */
   private samples = new Map<number, [time: number, total: number][]>();
@@ -292,6 +319,9 @@ export class Hud {
   reset() {
     this.signature = '';
     this.samples.clear();
+    this.history = [];
+    this.keepHp = [0, 0];
+    this.hitUntil = [0, 0];
     this.lastFront = 0.5;
     this.trend = 0;
   }
@@ -310,6 +340,7 @@ export class Hud {
     this.invasion(game);
     this.frontLine(game);
     this.sample(game);
+    this.report(game);
     this.panel(game, selected);
 
     const { max } = this.data.rules.meter;
@@ -322,7 +353,8 @@ export class Hud {
       any ||= ready;
       button.classList.toggle('off', !ready);
       button.classList.toggle('ready', ready);
-      const label = wait > 0 ? `${wait}s` : `${f.powers[id].cost}`;
+      cooldown(button, wait);
+      const label = `${f.powers[id].cost}`;
       const small = button.querySelector('small')!;
       if (small.textContent !== label) small.textContent = label;
     }
@@ -333,6 +365,7 @@ export class Hud {
       const active = button.dataset.stance === s.stance;
       button.classList.toggle('active', active);
       button.classList.toggle('off', !active && game.time < s.stanceReadyAt);
+      cooldown(button, active ? 0 : Math.ceil(s.stanceReadyAt - game.time));
     }
     // With an empty slot selected, only what fits there is offered.
     const only = selected && selected.group !== 'keep' && !structureAt(game, 0, selected.group, selected.index) ? selected.group : null;
@@ -362,6 +395,36 @@ export class Hud {
       const el = document.getElementById(id);
       if (el) el.innerHTML = numbers[i];
     });
+  }
+
+  /** Which units did the most damage and healing in the last minute. */
+  private report(game: Game) {
+    const last = this.history[this.history.length - 1];
+    if (!last || game.time - last.time >= 1) {
+      this.history.push({ time: game.time, sides: game.sides.map((s) => ({ unitDamage: { ...s.stats.unitDamage }, unitHealing: { ...s.stats.unitHealing } })) });
+      while (this.history[0].time < game.time - 60) this.history.shift();
+    }
+    const box = $('report');
+    if (box.hidden) return;
+    const f = this.data.factions[game.sides[0].faction];
+    const name = (id: string) => (id === 'keep' ? f.keep.name : id === 'rain' ? f.powers.rain.name : (f.units[id] ?? f.towers[id])?.name ?? id);
+    const from = this.history[0];
+    const table = (what: keyof Totals, title: string) => {
+      const gained = (side: number, id: string) => (game.sides[side].stats[what][id] ?? 0) - (from.sides[side][what][id] ?? 0);
+      const rows = [...new Set(game.sides.flatMap((s) => Object.keys(s.stats[what])))]
+        .map((id) => ({ id, you: gained(0, id), foe: gained(1, id) }))
+        .filter((row) => row.you >= 0.5 || row.foe >= 0.5)
+        .sort((a, b) => b.you - a.you || b.foe - a.foe);
+      const top = Math.max(1, ...rows.flatMap((row) => [row.you, row.foe]));
+      const cell = (value: number, side: string) => `<td><i class="${side}" style="width:${(value / top) * 100}%"></i><span>${Math.round(value)}</span></td>`;
+      return (
+        `<table><tr><th>${title}</th><th>You</th><th>Enemy</th></tr>` +
+        (rows.map((row) => `<tr><td>${name(row.id)}</td>${cell(row.you, 'you')}${cell(row.foe, 'foe')}</tr>`).join('') || '<tr><td>Nothing yet</td></tr>') +
+        `</table>`
+      );
+    };
+    const html = `<b>Last ${Math.round(Math.min(60, game.time - from.time))} seconds</b>${table('unitDamage', 'Damage')}${table('unitHealing', 'Healing')}`;
+    if (box.innerHTML !== html) box.innerHTML = html;
   }
 
   private sample(game: Game) {
@@ -416,7 +479,12 @@ export class Hud {
     $('frontMark').textContent = this.trend > 0.00004 ? '▶' : this.trend < -0.00004 ? '◀' : '◆';
     for (const side of [0, 1] as const) {
       const keep = game.sides[side].keep;
-      $(`keep${side}`).textContent = `${Math.max(0, Math.ceil((keep.hp / keep.maxHp) * 100))}%`;
+      const share = Math.max(0, keep.hp / keep.maxHp);
+      $(`keep${side}`).textContent = `${Math.ceil(share * 100)}%`;
+      $(`keepFill${side}`).style.width = `${share * 100}%`;
+      if (keep.hp < this.keepHp[side]) this.hitUntil[side] = game.time + 1.5;
+      this.keepHp[side] = keep.hp;
+      $(`keepBox${side}`).classList.toggle('hit', game.time < this.hitUntil[side]);
     }
   }
 
@@ -436,7 +504,7 @@ export class Hud {
   /** A short suggestion for new players during the early game. */
   tip(game: Game): string {
     const s = game.sides[0];
-    if (s.plots.some((b) => b && pendingPerks(this.data, game, b))) return 'Level up! Click the building marked "!"';
+    if ([...s.plots, ...s.towers].some((b) => b && pendingPerks(this.data, game, b))) return 'Level up! Click the building marked "!"';
     if (game.time > 600) return '';
     const spawners = s.plots.filter((b) => b?.kind === 'spawner').length;
     if (!s.mines.some(Boolean)) return 'M: build a Gold Mine';

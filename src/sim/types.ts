@@ -65,6 +65,8 @@ export interface Unit {
   burnUntil: number;
   burnDps: number;
   burnHome: number;
+  /** Who set this unit alight, for the damage report. */
+  burnBy?: { side: Owner; type: string };
   attackedAt: number;
   struckAt: number;
   moving: boolean;
@@ -133,6 +135,7 @@ export interface SideStats {
   maxLevel: number;
   spawnerTypes: string[];
   unitDamage: Record<string, number>;
+  unitHealing: Record<string, number>;
   unitSpawned: Record<string, number>;
 }
 

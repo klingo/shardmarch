@@ -9,7 +9,7 @@ import { createGame } from './sim/create';
 import { step } from './sim/step';
 import type { Game } from './sim/types';
 import { guide, unitCard } from './ui/guide';
-import { buildCards, fillActions, fillBuildBar, Hud, type Placing } from './ui/hud';
+import { buildCards, fillActions, fillBuildBar, Hud, type Placing, powerOrder } from './ui/hud';
 import { ACHIEVEMENTS, clock, earned, load, recordMatch, save, unlock } from './ui/records';
 
 const data = loadGameData();
@@ -42,6 +42,17 @@ let mouse = { x: -1, y: -1, inside: false };
 let drag: { x: number; camera: number; moved: boolean } | null = null;
 let minimapDrag = false;
 const keys = new Set<string>();
+
+const INVASION_CHOICES = [5, 10, 15, 20];
+/** How long a match may still run once the invasion has begun. */
+const afterInvasion = data.rules.pacing.hardEnd - data.invasion.start;
+
+function setInvasion(minutes: number) {
+  saved.invasionMinutes = INVASION_CHOICES.includes(minutes) ? minutes : 10;
+  data.invasion.start = saved.invasionMinutes * 60;
+  data.rules.pacing.hardEnd = data.invasion.start + afterInvasion;
+}
+setInvasion(saved.invasionMinutes);
 
 function start(chosen: Difficulty) {
   difficulty = chosen;
@@ -186,6 +197,9 @@ function mainMenu() {
       <button data-start="normal">Normal <small>a steady opponent</small></button>
       <button data-start="hard">Hard <small>counters your army, same rules and income as you</small></button>
     </div>
+    <div class="row choice"><span>Invasion after</span>${INVASION_CHOICES.map(
+      (n) => `<button data-invasion="${n}" class="${n === saved.invasionMinutes ? 'active' : ''}">${n} min</button>`,
+    ).join('')}</div>
     <div class="row">
       <button data-screen="help">How to play</button>
       <button data-screen="counters">What beats what</button>
@@ -214,11 +228,11 @@ const SCREENS: Record<string, () => void> = {
         <li><b>Gold</b> comes from your keep, Gold Mines and defeated enemies. <b>Crystals</b> come from Gatherer Lodges, which take up a building plot. The farther a crystal is from your keep, the more each load is worth.</li>
         <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
-        <li>Losing units and buildings fills the commander meter: Meteor, Healing Rain, Frost Nova and Reinforcements.</li>
+        <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
         <li>Switch your army between Advance, Hold and Charge.</li>
         <li>After ${data.invasion.start / 60} minutes monsters pour from the middle of the field and attack both sides, stronger with every wave. Outlast your opponent.</li>
       </ul>
-      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
+      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
   achievements: () =>
     screen(`<h2>Achievements</h2><ul class="list">${ACHIEVEMENTS.map(
@@ -277,13 +291,16 @@ function setAudio(sound: boolean, music: boolean) {
   updateControls();
 }
 
+const toggleReport = () => ($('report').hidden = !$('report').hidden);
+
 // Input ----------------------------------------------------------------------
 
 document.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('button');
   if (!target) return;
-  const { start: level, screen: page, action, card, cmd, power } = target.dataset;
-  if (level) start(level as Difficulty);
+  const { start: level, screen: page, action, card, cmd, power, invasion } = target.dataset;
+  if (invasion) (setInvasion(Number(invasion)), save(saved), mainMenu());
+  else if (level) start(level as Difficulty);
   else if (page) SCREENS[page]();
   else if (action === 'resume') resume();
   else if (action === 'music') (setAudio(audioSettings.sound, !audioSettings.music), pauseMenu());
@@ -292,6 +309,7 @@ document.addEventListener('click', (event) => {
   else if (cmd) issue(JSON.parse(cmd));
   else if (power) choosePower(power);
   else if (target.id === 'guide') showGuide();
+  else if (target.id === 'stats') toggleReport();
   else if (target.id === 'pause' && running) (paused ? resume() : pauseMenu(), updateControls());
   else if (target.id === 'speed') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
   else if (target.id === 'mute') {
@@ -402,7 +420,7 @@ window.addEventListener('keydown', (event) => {
   keys.add(key);
   if (event.repeat) return;
   const stances = { z: 'advance', x: 'hold', c: 'charge' } as const;
-  const powers = Object.keys(faction.powers);
+  const powers = powerOrder(data, factionId).map(([id]) => id);
   const card = buildCards(data, factionId).find((c) => c.key.toLowerCase() === key);
   if (card) chooseCard(card.id, event.shiftKey);
   else if (key in stances) issue({ type: 'stance', stance: stances[key as keyof typeof stances] });
@@ -410,6 +428,7 @@ window.addEventListener('keydown', (event) => {
   else if (key === 'f') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
   else if (key === 'h') renderer.camera = 0;
   else if (key === 'v') showGuide();
+  else if (key === 'b') toggleReport();
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());

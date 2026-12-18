@@ -8,6 +8,8 @@ const read = (path: string) => JSON.parse(readFileSync(fileURLToPath(new URL(pat
 /** Deep-merges an override object into the raw data (used by the simulator). */
 function merge(target: any, patch: any) {
   for (const [k, v] of Object.entries(patch)) {
+    // These keys would change the prototype of every object.
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
     if (v && typeof v === 'object' && !Array.isArray(v) && typeof target[k] === 'object') merge(target[k], v);
     else target[k] = v;
   }

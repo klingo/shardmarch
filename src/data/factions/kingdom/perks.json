@@ -1,4 +1,6 @@
 {
+  "heavyArrows":   { "name": "Heavy Arrows", "text": "+30% attack", "effects": [{ "stat": "attack", "op": "mul", "value": 0.3 }] },
+  "arcaneNova":    { "name": "Arcane Nova", "text": "Bolts burst onto nearby foes", "abilities": { "splash": { "radius": 18 } } },
   "veterans":      { "name": "Veterans", "text": "+30% HP", "effects": [{ "stat": "hp", "op": "mul", "value": 0.3 }], "look": {"cape": "#c8912e"} },
   "sharpened":     { "name": "Sharpened Blades", "text": "+30% attack", "effects": [{ "stat": "attack", "op": "mul", "value": 0.3 }], "look": {"swap": {"M": "#c8f6ff", "m": "#5fb6d6"}} },
   "cleave":        { "name": "Cleave", "text": "Hits also strike nearby foes", "abilities": { "splash": { "radius": 12 } }, "look": {"glint": "#ff6a5a"} },
@@ -20,8 +22,8 @@
   "circle":        { "name": "Healing Circle", "text": "Heals 2 extra allies", "effects": [{ "stat": "healTargets", "op": "add", "value": 2 }], "look": {"motes": "#ffe27a"} },
   "farPrayer":     { "name": "Far Prayer", "text": "+25 healing reach", "effects": [{ "stat": "range", "op": "add", "value": 25 }], "look": {"swap": {"H": "#ffd9a0"}} },
   "wildfire":      { "name": "Wildfire", "text": "+45% splash radius", "effects": [{ "stat": "splashRadius", "op": "mul", "value": 0.45 }], "look": {"swap": {"P": "#d8383a", "p": "#8c1f2b"}} },
-  "scorch":        { "name": "Scorch", "text": "Fireballs leave foes burning", "abilities": { "burn": { "dps": 6, "duration": 3 } }, "look": {"swap": {"P": "#d8383a", "p": "#8c1f2b"}, "glint": "#ff8a30", "projectile": "#ff4a20"} },
-  "frostfire":     { "name": "Frostfire", "text": "Fireballs slow", "abilities": { "slow": { "factor": 0.4, "duration": 2.5 } }, "look": {"swap": {"P": "#4aa8e8", "p": "#245f9c"}, "glint": "#bdf3ff", "projectile": "#6fd8ff"} },
+  "scorch":        { "name": "Scorch", "text": "Hits leave foes burning", "abilities": { "burn": { "dps": 6, "duration": 3 } }, "look": {"swap": {"P": "#d8383a", "p": "#8c1f2b"}, "glint": "#ff8a30", "projectile": "#ff4a20"} },
+  "frostfire":     { "name": "Frostfire", "text": "Hits slow the target", "abilities": { "slow": { "factor": 0.4, "duration": 2.5 } }, "look": {"swap": {"P": "#4aa8e8", "p": "#245f9c"}, "glint": "#bdf3ff", "projectile": "#6fd8ff"} },
   "focus":         { "name": "Arcane Focus", "text": "+35% attack", "effects": [{ "stat": "attack", "op": "mul", "value": 0.35 }], "look": {"swap": {"P": "#35306b", "p": "#1d1a40"}, "halo": "#7cf0f0"} },
   "granite":       { "name": "Granite Skin", "text": "+35% HP", "effects": [{ "stat": "hp", "op": "mul", "value": 0.35 }], "look": {"swap": {"N": "#77738a", "n": "#474358"}} },
   "quake":         { "name": "Quake", "text": "Blows shake nearby foes", "abilities": { "splash": { "radius": 24 } }, "look": {"swap": {"N": "#b58d62", "n": "#7a5a3c"}} },

@@ -14,7 +14,7 @@ export type Command =
   | { type: 'research'; plot: number; track: string }
   | { type: 'target'; group: 'tower' | 'keep'; index: number; focus: Focus }
   | { type: 'demolish'; group: Exclude<Group, 'keep'>; index: number }
-  | { type: 'perk'; plot: number; perk: string }
+  | { type: 'perk'; plot: number; perk: string; group?: 'tower' } // plot is the slot in that group
   | { type: 'stance'; stance: Stance }
   | { type: 'power'; power: string; x: number; y: number };
 
@@ -51,8 +51,9 @@ export function upgradesFor(data: GameData, game: Game, s: Structure): Record<st
 
 /** Number of veterancy choices the building has earned but not yet made. */
 export function pendingPerks(data: GameData, game: Game, s: Structure): string[] | null {
-  if (s.kind !== 'spawner' || s.perks.length >= s.level - 1) return null;
-  return data.factions[game.sides[s.side].faction].spawners[s.type].perks[s.perks.length] ?? null;
+  if ((s.kind !== 'spawner' && s.kind !== 'tower') || s.perks.length >= s.level - 1) return null;
+  const f = data.factions[game.sides[s.side].faction];
+  return (s.kind === 'tower' ? f.towers : f.spawners)[s.type].perks[s.perks.length] ?? null;
 }
 
 /** Checks a command and prices it without changing anything. */
@@ -107,7 +108,7 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
     case 'demolish':
       return structureAt(game, side, c.group, c.index) ? { ok: true, cost: FREE } : no('Nothing to demolish');
     case 'perk': {
-      const b = s.plots[c.plot];
+      const b = (c.group === 'tower' ? s.towers : s.plots)[c.plot];
       return b && pendingPerks(data, game, b)?.includes(c.perk) ? { ok: true, cost: FREE } : no('Not available');
     }
     case 'stance':
@@ -190,7 +191,7 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
       break;
     }
     case 'perk': {
-      const b = s.plots[c.plot]!;
+      const b = (c.group === 'tower' ? s.towers : s.plots)[c.plot]!;
       b.perks.push(c.perk);
       refreshTrained(data, game, b);
       break;

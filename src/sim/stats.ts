@@ -94,23 +94,31 @@ function computeStats(data: GameData, side: SideState, unit: UnitKey): UnitStats
 
 export interface DefenseStats extends Omit<DefenseDef, 'name' | 'sprite'> {
   thorns: number;
+  /** Shot effects gained through perks. */
+  abilities: Abilities;
 }
 
-/** Attack values of a tower or keep, including its upgrades. */
+/** Attack values of a tower or keep, including its upgrades, level and perks. */
 export function defenseStats(data: GameData, game: Game, s: Structure): DefenseStats {
   const faction = data.factions[game.sides[s.side].faction];
   const def = s.kind === 'keep' ? faction.keep : faction.towers[s.type];
   const ups = s.kind === 'keep' ? faction.keep.upgrades : faction.towerUpgrades;
   const bonus = (id: string) => (s.upgrades[id] ?? 0) * (ups[id]?.value ?? 0);
+  const perks = s.perks.map((id) => faction.perks[id]);
+  const perked = (stat: string, op: 'add' | 'mul') =>
+    perks.flatMap((p) => p.effects ?? []).reduce((n, e) => n + (e.stat === stat && e.op === op ? e.value : 0), 0);
+  const level = s.level - 1;
+  const v = data.rules.veterancy;
   return {
-    hp: def.hp * (1 + bonus('hp')),
-    attack: def.attack * (1 + bonus('attack')),
+    hp: def.hp * (1 + bonus('hp')) * (1 + v.hpPerLevel * level),
+    attack: def.attack * (1 + bonus('attack')) * (1 + perked('attack', 'mul')) * (1 + v.attackPerLevel * level),
     attackType: def.attackType,
-    range: def.range + bonus('range'),
-    attackInterval: def.attackInterval / (1 + bonus('attackSpeed')),
+    range: def.range + bonus('range') + perked('range', 'add'),
+    attackInterval: def.attackInterval / (1 + bonus('attackSpeed') + perked('attackSpeed', 'mul')),
     projectile: def.projectile,
     targets: def.targets ?? 1,
     thorns: bonus('thorns'),
+    abilities: Object.assign({}, ...perks.map((p) => p.abilities ?? {})),
   };
 }
 

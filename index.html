@@ -14,13 +14,12 @@
         <span data-tip="Army size and limit">⚔ <b id="army">0</b></span>
       </div>
       <div class="front">
-        <span class="keep left" data-tip="Health of your keep">Your keep <b id="keep0">100%</b></span>
         <div class="bar" data-tip="Front line: where the armies meet and which way it is moving."><div id="frontFill"></div><div id="frontHorde" hidden></div><div id="frontMark">◆</div></div>
-        <span class="keep right" data-tip="Health of the enemy keep">Enemy keep <b id="keep1">100%</b></span>
       </div>
       <div class="controls">
         <span id="storm"></span>
         <span id="time">0:00</span>
+        <button id="stats" data-tip="Damage and healing (B)">DPS</button>
         <button id="guide" data-tip="What beats what (V)">?</button>
         <button id="speed" data-tip="Game speed (F)">1×</button>
         <button id="pause" data-tip="Pause (Space)">❚❚</button>
@@ -29,6 +28,9 @@
     </header>
     <main id="stage">
       <canvas id="field"></canvas>
+      <div id="keepBox0" class="keepbox left" data-tip="Health of your keep">Your keep <b id="keep0">100%</b><div class="hpbar"><i id="keepFill0"></i></div></div>
+      <div id="keepBox1" class="keepbox right" data-tip="Health of the enemy keep">Enemy keep <b id="keep1">100%</b><div class="hpbar"><i id="keepFill1"></i></div></div>
+      <div id="report" hidden></div>
       <div id="invasion" hidden><b id="invasionLevel"></b><span id="invasionPower"></span><div class="progress"><div id="invasionFill"></div></div></div>
       <div id="alert" hidden></div>
       <div id="hint"></div>

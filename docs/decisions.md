@@ -51,6 +51,13 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Panels show all stats** of every building and its unit, with DPS (HPS for Clerics) per unit and the damage or healing actually done over the last 10 seconds.
 - The training bar is a thin line that is never hidden behind buildings, crystal labels are small page text, and the Keep Crystal upgrade has its own row with icons.
 
+- **Invasion delay** is chosen in the main menu: 5, 10 (default), 15 or 20 minutes. The simulator always uses 10.
+- **Towers earn EXP** and offer perks at levels 2 and 3 (for example Fire Arrows), like unit buildings.
+- **Damage and healing report** (B or the DPS button): totals per unit type and tower for both sides over the last 60 seconds. Healing counts health actually restored, including regeneration and life steal.
+- **Keep health** sits large in the top corners and flashes while the keep is being hit. Powers are ordered cheapest first; powers and stances show their cooldown as a countdown.
+- Hard switches its towers and keep to Furthest when ranged attackers stand behind a front line; Easy and Normal do not.
+- Golem Forge costs 380 gold and 110 crystals. The AI keeps one plot free for its Gatherer Lodge (Normal used to fill all ten and never gathered).
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -74,7 +81,7 @@ Simulated, so only an indication of how it plays for a person.
 
 | Matchup | First side wins |
 |---|---|
-| Hard vs Normal (200 matches) | 92% |
+| Hard vs Normal (60 matches) | 90% |
 | Normal vs Easy (60 matches) | 100% |
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
@@ -82,6 +89,8 @@ Simulated, so only an indication of how it plays for a person.
 Hard against Normal typically takes 15 minutes. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
+
+- **Invasion needs a redesign** (playtest 2026-12-18): it rewards holding the army at home and recent matches were all decided by it, not by regular play. Proposals were requested; none chosen yet.
 
 - From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the invasion feels fair and exciting, whether the icons are understandable, whether being pushed back to the towers is now recoverable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.

@@ -46,7 +46,7 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
       keep: createStructure(data, s + 1, s, 'keep', 'keep', 0, faction.keep.hp),
       stats: {
         kills: 0, losses: 0, spawned: 0, goldEarned: 0, crystalsEarned: 0, keepDamage: 0,
-        bestMeteor: 0, maxLevel: 1, spawnerTypes: [], unitDamage: {}, unitSpawned: {},
+        bestMeteor: 0, maxLevel: 1, spawnerTypes: [], unitDamage: {}, unitHealing: {}, unitSpawned: {},
       },
     };
   };

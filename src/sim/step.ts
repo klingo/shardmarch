@@ -2,7 +2,7 @@ import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
 import { depositPosition, direction, sideX } from './layout';
 import { random } from './rng';
-import { defenseStats, statsOfUnit, unitStats, type UnitStats } from './stats';
+import { defenseStats, statsOfUnit, structureMaxHp, unitStats, type UnitStats } from './stats';
 import { type Focus, type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone } from './types';
 
 export const STRUCTURE_RADIUS = { keep: 24, tower: 8, spawner: 17, lodge: 17, mine: 14 } as const;
@@ -241,13 +241,28 @@ const slowMultiplier = (game: Game, u: Unit) => (u.slowUntil > game.time ? 1 - u
 
 function applyStatus(frame: Frame, u: Unit, stats: UnitStats) {
   if (u.hp <= 0) return;
-  if (stats.regen) u.hp = Math.min(u.maxHp, u.hp + stats.regen * frame.dt);
+  if (stats.regen) restore(frame, u, stats.regen * frame.dt, u.side, u.type);
   if (u.burnUntil > frame.game.time) {
+    if (u.burnBy) tally(frame, 'unitDamage', u.burnBy.side, u.burnBy.type, Math.min(u.burnDps * frame.dt, u.hp));
     u.hp -= u.burnDps * frame.dt;
     const source = frame.structureById.get(u.burnHome);
     if (source) source.output += u.burnDps * frame.dt;
     frame.lastHit.set(u.id, u.burnHome);
   }
+}
+
+function tally(frame: Frame, what: 'unitDamage' | 'unitHealing', side: Owner, type: string, amount: number) {
+  if (side === HORDE || amount <= 0) return;
+  const totals = frame.game.sides[side].stats[what];
+  totals[type] = (totals[type] ?? 0) + amount;
+}
+
+/** Heals a unit, crediting only the health that was actually missing. */
+function restore(frame: Frame, u: Unit, amount: number, by: Owner, type: string): number {
+  const gained = Math.max(0, Math.min(amount, u.maxHp - u.hp));
+  u.hp += gained;
+  tally(frame, 'unitHealing', by, type, gained);
+  return gained;
 }
 
 const gap = (u: Unit, t: { x: number; y: number }, radius: number) => Math.hypot(t.x - u.x, t.y - u.y) - radius - u.radius;
@@ -369,8 +384,7 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
   u.attackedAt = frame.game.time;
   const home = frame.structureById.get(u.home);
   for (const a of hurt) {
-    const amount = Math.min(heal.amount, a.maxHp - a.hp);
-    a.hp += amount;
+    const amount = restore(frame, a, heal.amount, u.side, u.type);
     if (home) {
       home.xp += amount * frame.data.rules.veterancy.xpPerHeal;
       home.output += amount;
@@ -462,7 +476,8 @@ function runDefenses(frame: Frame) {
       for (const { e } of prey) {
         shoot(frame, stats.projectile, d.x, d.y, e, {
           targetId: e.id, side: d.side, damage: stats.attack, attackType: stats.attackType,
-          attackerId: d.id, home: 0, unitType: d.kind, melee: false, siege: 1,
+          attackerId: d.id, home: d.kind === 'tower' ? d.id : 0, unitType: d.kind === 'tower' ? d.type : 'keep', melee: false, siege: 1,
+          splash: stats.abilities.splash?.radius, slow: stats.abilities.slow, burn: stats.abilities.burn, pierce: stats.abilities.pierce,
         });
       }
     }
@@ -518,8 +533,9 @@ function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
     e.burnUntil = game.time + hit.burn.duration;
     e.burnDps = hit.burn.dps;
     e.burnHome = hit.home;
+    e.burnBy = { side: hit.side, type: hit.unitType };
   }
-  if (hit.melee) afterMelee(frame, hit, damage, stats.thorns);
+  if (hit.melee) afterMelee(frame, hit, damage, stats.thorns, e.side, e.type);
 }
 
 /** Damage statistics and experience for the building that trained the attacker. */
@@ -534,11 +550,12 @@ function credit(frame: Frame, hit: Hit, damage: number) {
   if (source) source.output += damage;
 }
 
-function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number) {
+function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number, defender: Owner, defenderType: string) {
   const attacker = frame.unitById.get(hit.attackerId);
   if (!attacker) return;
-  if (hit.lifesteal) attacker.hp = Math.min(attacker.maxHp, attacker.hp + damage * hit.lifesteal);
+  if (hit.lifesteal) restore(frame, attacker, damage * hit.lifesteal, attacker.side, attacker.type);
   if (thorns > 0) {
+    tally(frame, 'unitDamage', defender, defenderType, Math.min(damage * thorns, attacker.hp));
     attacker.hp -= damage * thorns;
     attacker.struckAt = frame.game.time;
   }
@@ -560,7 +577,7 @@ function resolveHit(frame: Frame, hit: Hit) {
     structure.attackedAt = game.time;
     if (hit.melee) {
       const thorns = structure.kind === 'tower' || structure.kind === 'keep' ? defenseStats(data, game, structure).thorns : 0;
-      afterMelee(frame, hit, damage, thorns);
+      afterMelee(frame, hit, damage, thorns, structure.side, structure.kind === 'tower' ? structure.type : structure.kind);
     }
   }
 
@@ -606,7 +623,7 @@ function runZones(frame: Frame) {
       return false;
     }
     if (z.kind === 'healRain') {
-      for (const u of frame.units[z.side]) if (inside(z, u)) u.hp = Math.min(u.maxHp, u.hp + z.amount * dt);
+      for (const u of frame.units[z.side]) if (inside(z, u)) restore(frame, u, z.amount * dt, z.side, 'rain');
     } else {
       for (const u of foes(frame, z.side)) {
         if (!inside(z, u)) continue;
@@ -715,13 +732,19 @@ function removeDead(frame: Frame) {
 }
 
 function runVeterancy({ data, game }: Frame) {
-  const levels = data.rules.veterancy.levels;
+  const { levels, towerLevels } = data.rules.veterancy;
   for (const s of game.sides) {
-    for (const b of s.plots) {
-      if (!b || b.kind !== 'spawner' || b.level > levels.length || b.xp < levels[b.level - 1]) continue;
+    for (const b of [...s.plots, ...s.towers]) {
+      if (!b || (b.kind !== 'spawner' && b.kind !== 'tower')) continue;
+      const needed = b.kind === 'tower' ? towerLevels : levels;
+      if (b.level > needed.length || b.xp < needed[b.level - 1]) continue;
       b.level++;
       s.stats.maxLevel = Math.max(s.stats.maxLevel, b.level);
-      refreshTrained(data, game, b);
+      if (b.kind === 'tower') {
+        const max = structureMaxHp(data, game, b);
+        b.hp += max - b.maxHp;
+        b.maxHp = max;
+      } else refreshTrained(data, game, b);
       game.events.push({ type: 'levelup', side: b.side, x: b.x, y: b.y });
     }
   }

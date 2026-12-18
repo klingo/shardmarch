@@ -101,6 +101,7 @@ export function validate(data: GameData): string[] {
     for (const [id, t] of Object.entries(f.towers)) {
       num(t, ['gold', 'crystals', 'hp', 'attack', 'range', 'attackInterval'], `${at}.towers.${id}`);
       attackType(t.attackType, `${at}.towers.${id}`);
+      for (const p of (t.perks ?? []).flat()) if (!f.perks[p]) errors.push(`${at}.towers.${id}: unknown perk "${p}"`);
     }
     num(f.keep, ['hp', 'attack', 'range', 'attackInterval'], `${at}.keep`);
     upgrades(f.spawnerUpgrades, `${at}.spawnerUpgrades`);

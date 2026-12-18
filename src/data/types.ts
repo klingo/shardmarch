@@ -104,7 +104,10 @@ export interface DefenseDef {
   /** Enemies shot at once. */
   targets?: number;
 }
-export interface TowerDef extends DefenseDef, Cost {}
+export interface TowerDef extends DefenseDef, Cost {
+  /** One pair of choices per veterancy level above 1. */
+  perks: string[][];
+}
 export interface KeepDef extends DefenseDef {
   upgrades: Record<string, UpgradeDef>;
 }
@@ -195,7 +198,7 @@ export interface Rules {
   stance: { cooldown: number; chargeSpeed: number; chargeDamageTaken: number };
   aggroRadius: number;
   promoted: { hp: number; attack: number; scale: number };
-  veterancy: { levels: number[]; xpPerDamage: number; xpPerHeal: number; xpPerKill: number; hpPerLevel: number; attackPerLevel: number };
+  veterancy: { levels: number[]; towerLevels: number[]; xpPerDamage: number; xpPerHeal: number; xpPerKill: number; hpPerLevel: number; attackPerLevel: number };
   /** Filled by losing units and buildings, so that it helps whoever is behind. */
   meter: { max: number; gainPerXp: number; perBuilding: number };
   gatherer: { loadTime: number; respawn: number };
@@ -250,6 +253,8 @@ export interface StrategistParams {
   meteorMin: number;
   smartStance: number;
   rebuild: number;
+  /** Whether towers pick their targets to suit the attackers. */
+  aim: number;
 }
 
 export interface AIConfig {

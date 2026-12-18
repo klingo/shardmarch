@@ -58,10 +58,6 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #storm { color: #ff9b6a; }
 
 .front { display: flex; align-items: center; gap: 8px; }
-.keep { white-space: nowrap; font-size: 11px; padding: 2px 6px; border: 2px solid; background: var(--panel); }
-.keep b { font-size: 14px; }
-.keep.left { color: #7fb2ff; border-color: var(--blue); margin-right: 14px; }
-.keep.right { color: #ff8a80; border-color: var(--red); margin-left: 14px; }
 .front .bar { position: relative; flex: 1; height: 14px; background: var(--red); border: 2px solid #100c17; }
 #frontFill { height: 100%; background: var(--blue); width: 50%; }
 #frontMark { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); font-size: 15px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
@@ -248,8 +244,8 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 
 #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #labels span {
-  position: absolute; transform: translate(-50%, -100%); white-space: nowrap;
-  padding: 0 4px; font-size: 10px; color: var(--crystal); background: rgba(26, 20, 35, 0.75);
+  position: absolute; transform: translateX(-50%); white-space: nowrap;
+  padding: 0 5px; font-size: 13px; color: var(--crystal); background: rgba(26, 20, 35, 0.75);
 }
 #labels b { color: #ffe27a; }
 
@@ -262,3 +258,29 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #panel .unitline h4 { margin: 0; white-space: nowrap; }
 #panel .live .dps b { color: var(--gold); font-size: 14px; }
 #panel .live .rate { color: var(--text); }
+
+.keepbox { position: absolute; top: 8px; z-index: 3; width: 170px; padding: 4px 8px 6px; text-align: center; background: rgba(26, 20, 35, 0.85); border: 3px solid; }
+.keepbox b { display: block; font-size: 28px; line-height: 1.1; }
+.keepbox.left { left: 8px; color: #7fb2ff; border-color: var(--blue); }
+.keepbox.right { right: 8px; color: #ff8a80; border-color: var(--red); }
+.hpbar { height: 6px; background: #100c17; }
+.hpbar i { display: block; height: 100%; background: currentColor; }
+.keepbox.hit { animation: hurt 0.35s steps(2, jump-none) infinite; }
+@keyframes hurt {
+  from { background: rgba(26, 20, 35, 0.85); box-shadow: none; }
+  to { background: #7a1f1f; box-shadow: 0 0 18px 4px var(--gold); border-color: var(--gold); color: #fff; }
+}
+
+#actions .row button { position: relative; }
+#actions .row button.cooling { opacity: 1; }
+.cool { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 22px; color: var(--gold); background: rgba(16, 12, 23, 0.8); }
+.cool[hidden] { display: none; }
+
+#report { position: absolute; left: 8px; top: 78px; z-index: 3; max-height: calc(100% - 90px); overflow: auto; padding: 6px 10px; font-size: 12px; background: rgba(26, 20, 35, 0.9); border: 3px solid var(--edge); pointer-events: none; }
+#report[hidden] { display: none; }
+#report table { border-collapse: collapse; margin-top: 6px; }
+#report th { text-align: left; color: var(--gold); padding-right: 8px; }
+#report td { position: relative; padding: 0 6px 0 0; min-width: 62px; white-space: nowrap; }
+#report td i { position: absolute; left: 0; bottom: 1px; height: 3px; }
+#report td i.you { background: var(--blue); }
+#report td i.foe { background: var(--red); }

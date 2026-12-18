@@ -11,6 +11,10 @@ export function scriptedBrain(script: Script): Brain {
       const s = game.sides[side];
       const faction = data.factions[s.faction];
       const byCost = Object.keys(faction.spawners).sort((a, b) => faction.spawners[a].gold - faction.spawners[b].gold);
+      s.towers.forEach((t, plot) => {
+        const options = t && pendingPerks(data, game, t);
+        if (options) issue({ type: 'perk', group: 'tower', plot, perk: options[0] });
+      });
       s.plots.forEach((b, plot) => {
         const options = b && pendingPerks(data, game, b);
         if (options) issue({ type: 'perk', plot, perk: options[0] });

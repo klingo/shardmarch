@@ -20,6 +20,11 @@ export function easyBrain(data: GameData, seed: number): Brain {
         if (options) issue({ type: 'perk', plot, perk: options[Math.floor(random(rng) * options.length)] });
       });
 
+      s.towers.forEach((t, plot) => {
+        const options = t && pendingPerks(data, game, t);
+        if (options) issue({ type: 'perk', group: 'tower', plot, perk: options[Math.floor(random(rng) * options.length)] });
+      });
+
       const step = cfg.order[next % cfg.order.length];
       const plot = freeSlot(s.plots);
       let done: boolean;
