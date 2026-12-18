@@ -113,7 +113,7 @@ function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): s
   const opens = new Set(data.factions[game.sides[0].faction].lodge.deposits.map((d) => d.needs));
   const buttons = (unlocks: boolean) =>
     Object.entries(upgradesFor(data, game, s))
-      .filter(([upgrade]) => (s.kind === 'keep' && (opens.has(upgrade) || upgrade === 'repair')) === unlocks)
+      .filter(([upgrade]) => (s.kind === 'keep' && (opens.has(upgrade) || upgrade === 'repair' || upgrade === 'colossus')) === unlocks)
       .map(([upgrade, def]: [string, UpgradeDef]) => {
         const level = s.upgrades[upgrade] ?? 0;
         const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;

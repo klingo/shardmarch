@@ -420,7 +420,7 @@ export class Renderer {
     const look: Look = u.side === HORDE ? { swap: {}, research: {} } : unitLook(this.data.factions[game.sides[u.side].faction], u);
     const sprite = unitSprite(def.sprite, this.team(game, u.side), u.facing === -1, look.swap);
     const step = u.moving || def.flying ? Math.floor((this.clock * (def.flying ? 5 : def.speed / 5) + u.id) % 2) : 0;
-    const scale = u.promoted ? this.data.rules.promoted.scale : 1;
+    const scale = def.scale ?? (u.promoted ? this.data.rules.promoted.scale : 1);
     const w = Math.round(sprite.width * scale);
     const h = Math.round(sprite.height * scale);
     // A short lunge shows the attack.

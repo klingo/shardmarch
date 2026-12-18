@@ -31,7 +31,15 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       const enemy = (1 - side) as Side;
       const threats = armyProfile(data, game, enemy);
       choosePerks(data, game, side, threats, issue);
-      for (let i = 0; i < 4; i++) {
+      // Once the army stands, spending pauses until the Colossus is paid for.
+      const own = game.sides[side];
+      let saving = false;
+      if (params.colossus && game.time >= params.colossus && !own.keep.upgrades.colossus && own.plots.filter((b) => b?.kind === 'spawner').length >= 8) {
+        const buy: Command = { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' };
+        if (quote(data, game, side, buy).ok) issue(buy);
+        else saving = true;
+      }
+      for (let i = 0; i < 4 && !saving; i++) {
         if (!spend(data, game, side, threats, issue, params, taste)) break;
         if (random(rng) < 0.3) luck.clear();
       }
@@ -197,6 +205,7 @@ function spend(
   // Spare gold also goes into the keep.
   if ((threatened && s.keep.hp < s.keep.maxHp * 0.9) || s.gold > 900) {
     for (const [upgrade, def] of Object.entries(faction.keep.upgrades)) {
+      if (upgrade === 'colossus') continue;
       const level = s.keep.upgrades[upgrade] ?? 0;
       if (level >= def.levels) continue;
       add({ type: 'upgrade', group: 'keep', index: 0, upgrade }, 0.2 * per100({ gold: def.gold[level], crystals: def.crystals[level] }));

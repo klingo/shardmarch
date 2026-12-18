@@ -23,7 +23,7 @@ export const nestCentre = (data: GameData) => ({ x: data.rules.field.width / 2, 
 
 /** Claim points come only from monsters killed by units, never by towers, the keep or powers. */
 export const killClaim = (data: GameData, game: Game, side: Owner, type: string): Side | undefined =>
-  side !== HORDE && data.factions[game.sides[side].faction].units[type] ? side : undefined;
+  side !== HORDE && Object.values(data.factions[game.sides[side].faction].spawners).some((s) => s.unit === type) ? side : undefined;
 
 /** Points needed for the next claim; every claim makes the one after it dearer. */
 export const claimGoal = (data: GameData, game: Game) => Math.round(data.invasion.goal * data.invasion.goalGrowth ** game.claims);

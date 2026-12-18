@@ -37,6 +37,7 @@ const ART: Record<string, string[]> = {
   thorns: ['....W....', '.W..M..W.', '..M.M.M..', '...MmM...', 'WMMmmmMMW', '...MmM...', '..M.M.M..', '.W..M..W.', '....W....'],
   demolish: ['.........', '.RR...RR.', '.RRR.RRR.', '..RRRRR..', '...RRR...', '..RRRRR..', '.RRR.RRR.', '.RR...RR.', '.........'],
   repair: ['.MMMMM...', 'MWWWWWM..', '.MMMMMM..', '....By...', '.....By..', '......By.', '.......By', '........B', '.........'],
+  colossus: ['...PPP...', '...PCP...', 'PPPPPPPPP', 'PP.PCP.PP', 'PP.PPP.PP', 'P..PPP..P', '...P.P...', '..PP.PP..', '..PP.PP..'],
   well: ['....C....', '...CWC...', '...CWC...', '.C.CWC.C.', 'CWCCWCCWC', 'CWCCWCCWC', 'MMMMMMMMM', '.MmMMmMM.', '.MMMMMMM.'],
   crystal: ['....C....', '...CWC...', '...CWC...', '..CWWCC..', '..CWCCC..', '..CCCCC..', '...CCC...', '...CCC...', '....C....'],
   levelXp: ['.........', '....G....', '...GGG...', '..GGWGG..', '.GG.W.GG.', '....W....', '....G....', '....G....', '.........'],

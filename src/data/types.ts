@@ -28,6 +28,8 @@ export interface UnitDef {
   value: number;
   canHitAir: boolean;
   radius?: number;
+  /** Drawn this many times larger. */
+  scale?: number;
   flying?: boolean;
   dodge?: number;
   crit?: number;
@@ -195,6 +197,9 @@ export interface Rules {
   start: Cost;
   keepIncome: number;
   unitCap: number;
+  /** When the Shard Colossus wakes, and how many seconds it lasts unharmed. */
+  /** shockwave: damage to enemies on its half as it wakes. stall: seconds enemy buildings stop training. */
+  colossus: { keepBelow: number; lifetime: number; shockwave: number; stall: number };
   /** Seconds until a keep replaces a lost repairman. */
   repairmanRespawn: number;
   /** Each building of a type already owned multiplies the price of the next by this. */
@@ -274,6 +279,8 @@ export interface StrategistParams {
   rebuild: number;
   /** Whether towers pick their targets to suit the attackers. */
   aim: number;
+  /** Seconds after which it saves for the Shard Colossus; 0 means never. */
+  colossus: number;
 }
 
 export interface AIConfig {

@@ -448,6 +448,37 @@ describe('threatened crystals', () => {
   });
 });
 
+describe('shard colossus', () => {
+  const buy = () => {
+    const game = createGame(data, { seed: 1 });
+    game.sides[0].gold = 4000;
+    applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' });
+    return game;
+  };
+  const giant = (game: Game) => game.units.find((u) => u.type === 'colossus');
+
+  it('sleeps until the base is broken into', () => {
+    const game = buy();
+    run(game, 5);
+    expect(giant(game)).toBeUndefined();
+    game.sides[0].breached = true;
+    run(game, 1);
+    expect(giant(game)).toBeDefined();
+  });
+
+  it('wakes once, stays on its half and crumbles', () => {
+    const game = buy();
+    game.sides[0].keep.hp = game.sides[0].keep.maxHp * 0.5;
+    run(game, 40);
+    expect(giant(game)!.x).toBeLessThanOrEqual(data.rules.field.width / 2);
+    run(game, 10);
+    expect(giant(game)).toBeUndefined();
+    run(game, 10);
+    expect(giant(game)).toBeUndefined();
+    expect(applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' })).toBe(false);
+  });
+});
+
 describe('duplicate buildings', () => {
   it('cost half as much again each, and less once one is gone', () => {
     const game = createGame(data, { seed: 1 });

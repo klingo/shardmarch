@@ -94,6 +94,12 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Gatherers avoid danger** (2026-12-18): they wait at the lodge while an enemy fighter is within 60 of their crystal or anywhere between it and their side, and the crystal is labelled "unsafe". Constant deaths had left a pinned player with no crystals.
 
+- **Shard Colossus** (2026-12-19), a one-time catch-up against the snowball the owner reported:
+  - 4000 gold at the keep, once per match. Wakes when its side first loses an army building or its keep falls below 75%, or at once if that has happened. Trigger chosen by the owner over 50% keep health, which comes too late.
+  - Sends a shockwave through enemies on its half, never crosses the middle, crumbles within 45 s, cannot be frozen, earns no claim points.
+  - **Measured: it delays but does not turn computer matches around.** The side using it won none of its matches, even with far stronger stats or with enemy training paused for 45 s (`rules.colossus.stall`, left at 0). The leader's research and upgrades remain. The computer opponents do not regroup to use the pause, so a person may do better.
+  - Normal and Hard stop spending after 8 minutes, once they have 8 army buildings, until they can buy it.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.

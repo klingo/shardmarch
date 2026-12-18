@@ -18,6 +18,7 @@
       "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+40% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.4 },
       "ward":        { "look": "bands", "name": "Arrow Shutters", "text": "Ranged attacks do 18% less damage to the keep", "levels": 3, "gold": [180, 290, 430], "crystals": [0, 20, 45], "value": 0.18 },
       "repair":      { "look": "crates", "name": "Repairman", "text": "Sends a repairman to mend damaged buildings, the keep first: 8 HP per second per level. He flees from attacks and can be killed", "levels": 3, "gold": [450, 700, 1000], "crystals": [20, 45, 80], "value": 8 },
+      "colossus":    { "look": "bands", "name": "Shard Colossus", "text": "Once per match. A giant that wakes when you first lose an army building, or your keep falls below 75%, and at once if that has already happened. It sweeps your half and crumbles within 45 seconds", "levels": 1, "gold": [4000], "crystals": [0], "value": 1 },
       "crystal":     { "look": "well", "name": "Keep Crystal", "text": "A safe crystal behind your keep and one extra gatherer to work it (needs a Lodge)", "levels": 1, "gold": [800], "crystals": [0], "value": 1 },
       "thorns":      { "look": "spikes", "name": "Thorned Gate", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [140, 230, 350], "crystals": [0, 20, 45], "value": 0.25 }
     }

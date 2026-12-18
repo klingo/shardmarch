@@ -236,6 +236,7 @@ const SCREENS: Record<string, () => void> = {
         <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
+        <li>The <b>Shard Colossus</b>, bought at the keep, wakes once when your base is broken into and sweeps your half of the field.</li>
         <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
         <li>After ${data.invasion.start / 60} minutes monsters nest in the middle and shut down the far crystals. Kill them with your units to fill your claim bar: the first to fill it commands them. The first claim lasts ${data.invasion.durations[0]}s, the second ${data.invasion.durations[1]}s, the third for good. Each claim needs more kills than the last.</li>
       </ul>
@@ -530,6 +531,7 @@ function advance(dt: number) {
         alarm(e.side === 0 ? 'THE MONSTERS ARE YOURS!' : 'THE ENEMY CLAIMED THE MONSTERS!', e.side === 0 ? `They march with you ${time}.` : `They march on you ${time}.`);
       }
       if (e.type === 'release') toast('The monsters are wild again');
+      if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It drives them back to the middle.' : 'Fall back and let it crumble.');
       // Only what is on screen can be heard.
       if (e.x < renderer.camera - 40 || e.x > renderer.camera + renderer.width + 40) continue;
       if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup') play(e.type);

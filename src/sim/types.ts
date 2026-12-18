@@ -135,6 +135,7 @@ export type GameEvent =
   | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
   | { type: 'claim'; side: Side; x: number; y: number; stage: number }
   | { type: 'release'; side: Side; x: number; y: number }
+  | { type: 'colossus'; side: Side; x: number; y: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
 
 export interface SideStats {
@@ -165,6 +166,11 @@ export interface SideState {
   mines: (Structure | null)[];
   towers: (Structure | null)[];
   keep: Structure;
+  /** An army building has been destroyed; together with the keep's health this wakes the Colossus. */
+  breached?: boolean;
+  colossusWoken?: boolean;
+  /** Training is halted until this time. */
+  stalledUntil?: number;
   stats: SideStats;
 }
 

@@ -52,7 +52,7 @@ export function unitCounters(data: GameData, factionId: string): Record<string, 
   if (known) return known;
 
   const faction = data.factions[factionId];
-  const fighters = Object.keys(faction.units).filter((id) => id !== faction.lodge.unit && !faction.units[id].abilities?.heal);
+  const fighters = Object.values(faction.spawners).map((s) => s.unit).filter((id) => !faction.units[id].abilities?.heal);
   const result: Record<string, Counters> = Object.fromEntries(fighters.map((id) => [id, { beats: [], losesTo: [] }]));
   fighters.forEach((a, i) => {
     for (const b of fighters.slice(i + 1)) {

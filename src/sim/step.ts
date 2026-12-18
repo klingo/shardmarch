@@ -59,6 +59,7 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   for (const u of game.units) {
     if (u.gather) runGatherer(frame, u);
     else if (u.mend) runRepairer(frame, u);
+    else if (u.type === 'colossus') runColossus(frame, u);
     else if (u.side === HORDE && !game.claim) runNest(frame, u);
     else runUnit(frame, u);
   }
@@ -132,9 +133,11 @@ function runBuildings(frame: Frame) {
   for (const s of game.sides) {
     const faction = data.factions[s.faction];
     callRepairman(frame, s);
+    wakeColossus(frame, s);
     for (const b of s.plots) {
       if (!b) continue;
       if (b.kind === 'spawner') {
+        if ((s.stalledUntil ?? 0) > game.time) continue;
         const def = faction.spawners[b.type];
         const up = (id: string) => (b.upgrades[id] ?? 0) * faction.spawnerUpgrades[id].value;
         b.timer += dt * (1 + up('spawnSpeed'));
@@ -187,6 +190,63 @@ function callRepairman(frame: Frame, s: SideState) {
     Object.assign(unit, refuge(data, keep.side), { mend: { working: false, fleeUntil: 0 } });
     addUnit(frame, unit);
   }
+}
+
+/** The Colossus wakes once: when its side is first broken into, or at once if bought after that. */
+function wakeColossus(frame: Frame, s: SideState) {
+  const { data, game } = frame;
+  const keep = s.keep;
+  if (s.colossusWoken || !keep.upgrades.colossus) return;
+  if (!s.breached && keep.hp >= keep.maxHp * data.rules.colossus.keepBelow) return;
+  s.colossusWoken = true;
+  const unit = newUnit(frame, keep, 'colossus', false);
+  unit.x = sideX(data, keep.side, data.rules.field.keepX + 40);
+  unit.y = data.rules.field.depth / 2;
+  addUnit(frame, unit);
+  // Waking, it shakes apart whatever enemy fighters stand on its half.
+  const { shockwave, stall } = data.rules.colossus;
+  for (const e of foes(frame, keep.side)) {
+    if (e.hp <= 0 || isCivilian(e) || (e.x - data.rules.field.width / 2) * direction(keep.side) > 0) continue;
+    frame.struckByPower.add(e.id);
+    frame.lastHitBy.set(e.id, keep.side);
+    e.claimBy = undefined;
+    e.hp -= shockwave;
+    e.struckAt = game.time;
+  }
+  if (stall) game.sides[other(keep.side)].stalledUntil = game.time + stall;
+  game.events.push({ type: 'colossus', side: keep.side, x: unit.x, y: unit.y });
+}
+
+/** It goes for the nearest enemy on its own half, never crosses the middle, and crumbles as it goes. */
+function runColossus(frame: Frame, u: Unit) {
+  const { data, game, dt } = frame;
+  if (u.hp <= 0) return;
+  const side = u.side as Side;
+  const stats = statsOfUnit(data, game, u);
+  u.hp -= (u.maxHp / data.rules.colossus.lifetime) * dt;
+  u.moving = false;
+  // Too big to be frozen or slowed.
+  u.cooldown = Math.max(0, u.cooldown - dt);
+  const dir = direction(side);
+  const middle = data.rules.field.width / 2;
+  let target: Unit | undefined;
+  let best = Infinity;
+  for (const e of foes(frame, side)) {
+    if (e.hp <= 0 || (e.x - middle) * dir > stats.range) continue;
+    const d = gap(u, e, e.radius);
+    if (d < best) {
+      best = d;
+      target = e;
+    }
+  }
+  if (target && best <= stats.range) {
+    u.facing = target.x >= u.x ? 1 : -1;
+    if (u.cooldown <= 0) attack(frame, u, stats, { id: target.id, x: target.x, y: target.y, radius: target.radius });
+    return;
+  }
+  const x = target ? (dir > 0 ? Math.min(middle, target.x) : Math.max(middle, target.x)) : middle;
+  const y = target ? target.y : data.rules.field.depth / 2;
+  if (Math.hypot(x - u.x, y - u.y) > 1) moveTo(frame, u, x, y, stats.speed);
 }
 
 function runRepairer(frame: Frame, u: Unit) {
@@ -484,7 +544,7 @@ function runNest(frame: Frame, u: Unit) {
 
 function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilities']['heal']>) {
   const hurt = frame.units[u.side]
-    .filter((a) => a.hp > 0 && a.hp < a.maxHp - 1 && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
+    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
     .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
     .slice(0, heal.targets);
   if (!hurt.length) return;
@@ -790,6 +850,7 @@ function removeDead(frame: Frame) {
       const b = list[index];
       if (!b || b.hp > 0) continue;
       list[index] = null;
+      if (b.kind === 'spawner') game.sides[b.side].breached = true;
       reward(other(b.side), b.spent.gold * 0.25);
       rally(b.side, data.rules.meter.perBuilding);
       game.events.push({ type: 'destroyed', side: b.side, x: b.x, y: b.y, kind: b.kind });
