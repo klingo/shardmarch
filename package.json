@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=60000",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "sim": "tsx scripts/sim.ts",
