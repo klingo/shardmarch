@@ -1,3 +1,4 @@
+import { direction, sideX } from './layout';
 import type { Cost, GameData, LodgeDef, UpgradeDef } from '../data/types';
 import { createStructure } from './create';
 import { structureMaxHp, unitStats } from './stats';
@@ -108,7 +109,14 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
     case 'power': {
       const power = f.powers[c.power];
       if (!power) return no('Unknown power');
-      return s.meter >= power.cost ? { ok: true, cost: FREE } : no('Commander meter too low');
+      if (s.meter < power.cost) return no('Commander meter too low');
+      if (game.time < (s.powerReadyAt[c.power] ?? 0)) return no('Still cooling down');
+      if (power.squad) {
+        const size = Object.values(power.squad).reduce((a, b) => a + b, 0);
+        const army = game.units.filter((u) => u.side === side && !u.gather).length;
+        if (army + size > data.rules.unitCap) return no('Army is too large for reinforcements');
+      }
+      return { ok: true, cost: FREE };
     }
   }
 }
@@ -188,6 +196,11 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
     case 'power': {
       const power = f.powers[c.power];
       s.meter -= power.cost;
+      s.powerReadyAt[c.power] = game.time + power.cooldown;
+      if (power.squad) {
+        reinforce(data, game, side, power.squad);
+        break;
+      }
       const field = data.rules.field;
       const x = Math.max(field.keepX, Math.min(field.width - field.keepX, c.x));
       const y = Math.max(0, Math.min(field.depth, c.y));
@@ -201,6 +214,27 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
     }
   }
   return true;
+}
+
+/** A squad that appears in front of the keep. */
+function reinforce(data: GameData, game: Game, side: Side, squad: Record<string, number>) {
+  const s = game.sides[side];
+  const dir = direction(side);
+  const x = sideX(data, side, data.rules.field.keepX + 40);
+  const types = Object.entries(squad).flatMap(([type, n]) => Array<string>(n).fill(type));
+  types.forEach((type, i) => {
+    const def = data.factions[s.faction].units[type];
+    const { hp } = unitStats(data, s, { type, level: 1, perks: [], promoted: false });
+    game.units.push({
+      id: game.nextId++, side, type, hp, maxHp: hp, radius: def.radius ?? 4,
+      x: x - dir * Math.floor(i / 5) * 9, y: 20 + (i % 5) * 15,
+      home: 0, level: 1, perks: [], promoted: false,
+      cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
+      slowUntil: 0, slowFactor: 0, burnUntil: 0, burnDps: 0, burnHome: 0,
+      attackedAt: -99, struckAt: -99, moving: false, facing: dir,
+    });
+  });
+  game.events.push({ type: 'power', side, x, y: data.rules.field.depth / 2, kind: 'reinforce', radius: 45 });
 }
 
 /** Gives living units the level and perks of the building that trained them. */

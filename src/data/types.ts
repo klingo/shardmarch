@@ -137,8 +137,12 @@ export interface TrackDef extends Effect {
 export interface PowerDef {
   name: string;
   text: string;
-  kind: 'meteor' | 'healRain' | 'frostNova';
+  kind: 'meteor' | 'healRain' | 'frostNova' | 'reinforce';
   cost: number;
+  /** Seconds before this power can be used again. */
+  cooldown: number;
+  /** Units a reinforcement brings. */
+  squad?: Record<string, number>;
   radius: number;
   amount: number;
   delay?: number;
@@ -182,6 +186,8 @@ export interface Rules {
   };
   start: Cost;
   keepIncome: number;
+  /** A trickle, so that a side shut out of the deposits is never stuck for good. */
+  keepCrystals: number;
   unitCap: number;
   demolishRefund: number;
   bountyScale: number;
@@ -189,7 +195,8 @@ export interface Rules {
   aggroRadius: number;
   promoted: { hp: number; attack: number; scale: number };
   veterancy: { levels: number[]; xpPerDamage: number; xpPerHeal: number; xpPerKill: number; hpPerLevel: number; attackPerLevel: number };
-  meter: { max: number; gainPerXp: number };
+  /** Filled by losing units and buildings, so that it helps whoever is behind. */
+  meter: { max: number; gainPerXp: number; perBuilding: number };
   gatherer: { loadTime: number; respawn: number };
   /** Safety limit: whoever has more keep health then wins. */
   pacing: { hardEnd: number };

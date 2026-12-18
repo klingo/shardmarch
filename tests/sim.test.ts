@@ -168,6 +168,45 @@ describe('unit counters', () => {
   });
 });
 
+describe('commander powers', () => {
+  it('fills the meter for the side that loses a unit, but not to a power', () => {
+    const game = createGame(data, { seed: 5 });
+    addUnit(game, 0, 'footman', 700);
+    addUnit(game, 0, 'footman', 900);
+    game.units[0].hp = 0;
+    step(data, game);
+    expect(game.sides[0].meter).toBeGreaterThan(0);
+    expect(game.sides[1].meter).toBe(0);
+
+    game.sides[1].meter = 100;
+    const before = game.sides[0].meter;
+    game.units[0].hp = 1;
+    applyCommand(data, game, 1, { type: 'power', power: 'meteor', x: game.units[0].x, y: game.units[0].y });
+    run(game, 2);
+    expect(game.units.length).toBe(0);
+    expect(game.sides[0].meter).toBe(before);
+  });
+
+  it('makes a power wait before it can be used again', () => {
+    const game = createGame(data, { seed: 5 });
+    game.sides[0].meter = 500;
+    const cast = { type: 'power', power: 'meteor', x: 700, y: 50 } as const;
+    expect(applyCommand(data, game, 0, cast)).toBe(true);
+    expect(quote(data, game, 0, cast).reason).toBe('Still cooling down');
+  });
+
+  it('refuses reinforcements that would pass the unit cap', () => {
+    const game = createGame(data, { seed: 5 });
+    game.sides[0].meter = 500;
+    const call = { type: 'power', power: 'reinforce', x: 0, y: 0 } as const;
+    for (let i = 0; i < data.rules.unitCap - 9; i++) addUnit(game, 0, 'footman', 300);
+    expect(quote(data, game, 0, call).ok).toBe(false);
+    game.units.pop();
+    expect(applyCommand(data, game, 0, call)).toBe(true);
+    expect(game.units.length).toBe(data.rules.unitCap);
+  });
+});
+
 describe('combat', () => {
   it('applies the attack and armor table', () => {
     const damage = (attacker: string, victim: string) => {

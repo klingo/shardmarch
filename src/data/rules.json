@@ -13,6 +13,7 @@
   },
   "start": { "gold": 350, "crystals": 0 },
   "keepIncome": 4,
+  "keepCrystals": 0.5,
   "unitCap": 50,
   "demolishRefund": 0.5,
   "bountyScale": 0.3,
@@ -20,7 +21,7 @@
   "aggroRadius": 90,
   "promoted": { "hp": 1.6, "attack": 1.5, "scale": 1.25 },
   "veterancy": { "levels": [120, 420], "xpPerDamage": 0.06, "xpPerHeal": 0.12, "xpPerKill": 1.0, "hpPerLevel": 0.08, "attackPerLevel": 0.08 },
-  "meter": { "max": 100, "gainPerXp": 0.2 },
+  "meter": { "max": 500, "gainPerXp": 0.3, "perBuilding": 60 },
   "gatherer": { "loadTime": 2.5, "respawn": 14 },
   "pacing": { "hardEnd": 1800 }
 }

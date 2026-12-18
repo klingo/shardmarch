@@ -26,10 +26,17 @@ Newest changes go into the section they belong to; note the date when a decision
 - Factions may be added later with their own units, buildings and stats. Only one ships.
 - All stats in JSON; a game simulator for tuning and for checking factions.
 
-- **Shard Invasion** (2026-12-18, replaces the Shardstorm, which ended in draws): from minute 11, monster waves come out of a rift in the middle, identical towards both sides and stronger each wave, until one keep falls. Announced 60 seconds ahead and with a large centre-screen alert. Monsters pay no gold bounty.
+- **Shard Invasion** (2026-12-18, replaces the Shardstorm, which ended in draws): from minute 10, monster waves come out of a rift in the middle, identical towards both sides and stronger each wave, until one keep falls. Announced 60 seconds ahead and with a large centre-screen alert. Monsters pay no gold bounty.
 - Tower slots are staggered so they can be clicked (2026-12-18).
 - **Icons over text** (2026-12-18): attack and armor types, stats and upgrades are pixel icons; names move to tooltips. Perk choices keep their names.
 - **Counter guide** (2026-12-18): the "?" button or V, and each unit's card, show what beats what.
+
+- **Commander meter is a catch-up mechanic** (2026-12-18, replaces filling by kills): it fills when you lose units or buildings to units, towers or monsters, never to powers. It holds 500; each power has a cost and its own cooldown. **Reinforcements** (R, 250) brings 6 Footmen and 4 Archers to the keep and is refused if that would pass the unit cap.
+- The Wolf Den costs crystals, and Dire Wolves were weakened until Footmen beat them (2026-12-18). Keep at least one gold-only counter to every gold-only unit.
+- Towers are dearer and stronger, and their upgrades cost gold only (2026-12-18).
+- The keep yields a small crystal trickle, so a side shut out of the deposits is never stuck (2026-12-18, from a playtest).
+- The invasion starts at minute 10 and grows more slowly than first built; a badge shows its level, strength and time to the next. The front-line bar has a purple stretch where the monsters are (2026-12-18).
+- Level-up perk choices appear beside the upgrade buttons, which have a fixed width.
 
 ## Technical
 
@@ -54,15 +61,15 @@ Simulated, so only an indication of how it plays for a person.
 
 | Matchup | First side wins |
 |---|---|
-| Hard vs Normal (80 matches) | 98% |
-| Normal vs Easy (80 matches) | 95% |
+| Hard vs Normal (80 matches) | 93% |
+| Normal vs Easy (80 matches) | 100% |
 | Hard vs rush, greed, turtle | 100% |
-| One building type only vs Hard | 0-17% |
+| One building type only vs Hard | 0% (barracks, bulwark, den) |
 
-Matches take about 8-15 minutes.
+Matches take about 7-16 minutes; Hard against Normal is typically 15.
 
 ## Open items
 
-- From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the invasion feels fair and exciting, whether the icons are understandable.
+- From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the invasion feels fair and exciting, whether the icons are understandable, whether being pushed back to the towers is now recoverable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.
 - Ideas not built: faction picker, second faction.

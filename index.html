@@ -15,7 +15,7 @@
       </div>
       <div class="front">
         <span class="keep left" data-tip="Health of your keep">Your keep <b id="keep0">100%</b></span>
-        <div class="bar" data-tip="Front line: where the armies meet and which way it is moving."><div id="frontFill"></div><div id="frontMark">◆</div></div>
+        <div class="bar" data-tip="Front line: where the armies meet and which way it is moving."><div id="frontFill"></div><div id="frontHorde" hidden></div><div id="frontMark">◆</div></div>
         <span class="keep right" data-tip="Health of the enemy keep">Enemy keep <b id="keep1">100%</b></span>
       </div>
       <div class="controls">
@@ -29,6 +29,7 @@
     </header>
     <main id="stage">
       <canvas id="field"></canvas>
+      <div id="invasion" hidden><b id="invasionLevel"></b><span id="invasionPower"></span><div class="progress"><div id="invasionFill"></div></div></div>
       <div id="alert" hidden></div>
       <div id="hint"></div>
       <div id="toast"></div>

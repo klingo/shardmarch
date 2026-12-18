@@ -150,7 +150,7 @@ export class Renderer {
       else if (e.type === 'levelup') this.burst(e.x, y - 24, [P.G, P.Y, P.H], 24, 55);
       else if (e.type === 'leap') this.burst(e.x, y - 4, [P.E, P.n], 6, 30);
       else if (e.type === 'power') {
-        const color = e.kind === 'meteor' ? '#ff8a3a' : e.kind === 'healRain' ? '#7dff8a' : '#9fe8ff';
+        const color = e.kind === 'meteor' ? '#ff8a3a' : e.kind === 'healRain' ? '#7dff8a' : e.kind === 'reinforce' ? '#ffe27a' : '#9fe8ff';
         this.rings.push({ x: e.x, y, radius: e.radius, life: 1, max: 1, color });
       } else if (e.type === 'impact') {
         if (e.kind === 'meteor') {

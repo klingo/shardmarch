@@ -227,8 +227,14 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
   const foes = game.units.filter((u) => u.side !== side && !u.gather);
   const own = game.units.filter((u) => u.side === side && !u.gather);
   const valueOf = (u: Unit) => statsOfUnit(data, game, u).def.value;
+  // Reinforcements are kept for when the enemy is at the door.
+  const threats = foes.filter((u) => (u.x - sideX(data, side, data.rules.field.holdX + 80)) * direction(side) < 0).length;
   for (const [id, power] of Object.entries(faction.powers)) {
     if (s.meter < power.cost) continue;
+    if (power.kind === 'reinforce') {
+      if (threats >= 5) issue({ type: 'power', power: id, x: 0, y: 0 });
+      continue;
+    }
     if (power.kind === 'meteor') {
       const c = bestCluster(foes, power.radius, valueOf);
       if (c.count < params.meteorMin) continue;
@@ -237,11 +243,11 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
       issue({ type: 'power', power: id, x: c.x + lead, y: c.y });
     } else if (power.kind === 'healRain') {
       const c = bestCluster(own, power.radius, (u) => (1 - u.hp / u.maxHp) * valueOf(u));
-      if (c.total > 45 && s.meter > 75) issue({ type: 'power', power: id, x: c.x, y: c.y });
+      if (c.total > 45) issue({ type: 'power', power: id, x: c.x, y: c.y });
     } else {
       const c = bestCluster(foes, power.radius, valueOf);
       const near = (c.x - data.rules.field.width / 2) * direction(side) < 0;
-      if (c.count >= 6 && near && s.meter < 90) issue({ type: 'power', power: id, x: c.x, y: c.y });
+      if (c.count >= 6 && near) issue({ type: 'power', power: id, x: c.x, y: c.y });
     }
   }
 }

@@ -84,9 +84,9 @@ export function fillActions(data: GameData, factionId: string) {
     `<div class="row">${stances
       .map(([stance, name, key, tip]) => `<button class="stance cmd" data-stance="${stance}" data-cmd="${esc(JSON.stringify({ type: 'stance', stance }))}" data-tip="${esc(tip)}">${name}<b>${key}</b></button>`)
       .join('')}</div>` +
-    `<div class="meter" data-tip="Commander meter: fills as your army defeats enemies."><div id="meterFill"></div><span id="meterText"></span></div>` +
+    `<div class="meter" data-tip="Commander meter: fills as you lose units and buildings to enemy units and towers."><div id="meterFill"></div><span id="meterText"></span></div>` +
     `<div class="row">${powers
-      .map(([id, p], i) => `<button class="power" data-power="${id}" data-tip="${esc(`${p.name} (${p.cost}): ${p.text}`)}">${p.name}<b>${'QWE'[i] ?? ''}</b></button>`)
+      .map(([id, p], i) => `<button class="power" data-power="${id}" data-tip="${esc(`${p.name}: ${p.text}\nCosts ${p.cost}, ready again after ${p.cooldown}s.`)}">${p.name}<b>${'QWER'[i] ?? ''}</b><small></small></button>`)
       .join('')}</div>`;
 }
 
@@ -146,14 +146,17 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
     const perks = pendingPerks(data, game, target);
     const chosen = target.perks.map((p) => f.perks[p].name).join(', ');
     return (
+      `<div class="split"><div>` +
       head(`${def.name} ${'I'.repeat(target.level)}`, chosen) +
+      `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
+      `<h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="grid">${researchButtons(data, game, def.unit)}</div>` +
+      `</div>` +
       (perks
-        ? `<h4>Level up! Choose one</h4><div class="grid perks">${perks
-            .map((perk) => commandButton({ type: 'perk', plot: slot.index, perk }, f.perks[perk].name, f.perks[perk].text, undefined, 'perk'))
+        ? `<div class="levelup"><b>★ LEVEL UP! ★</b>${perks
+            .map((perk) => commandButton({ type: 'perk', plot: slot.index, perk }, `${f.perks[perk].name}<i>${f.perks[perk].text}</i>`, f.perks[perk].text, undefined, 'perk'))
             .join('')}</div>`
         : '') +
-      `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
-      `<h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="grid">${researchButtons(data, game, def.unit)}</div>`
+      `</div>`
     );
   }
   if (target.kind === 'lodge') {
@@ -227,19 +230,28 @@ export class Hud {
     $('army').textContent = `${armySize(game, 0)}/${this.data.rules.unitCap}`;
     const soon = this.data.invasion.start - game.time;
     $('time').textContent = clock(game.time);
-    $('storm').textContent = game.wave ? `Invasion wave ${game.wave}` : soon < this.data.invasion.warning ? `Invasion in ${Math.ceil(soon)}s` : '';
+    $('storm').textContent = !game.wave && soon < this.data.invasion.warning ? `Invasion in ${Math.ceil(soon)}s` : '';
+    this.invasion(game);
     this.frontLine(game);
     this.panel(game, selected);
 
-    const stats = $('meterText');
-    const full = s.meter >= this.data.rules.meter.max;
-    stats.textContent = full ? '★ POWER READY ★' : `${Math.floor(s.meter)} / ${this.data.rules.meter.max}`;
-    $('meterFill').parentElement!.classList.toggle('full', full);
-    $('meterFill').style.width = `${(s.meter / this.data.rules.meter.max) * 100}%`;
-    for (const button of document.querySelectorAll<HTMLElement>('#actions .power')) {
-      button.classList.toggle('off', s.meter < f.powers[button.dataset.power!].cost);
-      button.classList.toggle('ready', full);
+    const { max } = this.data.rules.meter;
+    const powers = [...document.querySelectorAll<HTMLElement>('#actions .power')];
+    let any = false;
+    for (const button of powers) {
+      const id = button.dataset.power!;
+      const wait = Math.ceil((s.powerReadyAt[id] ?? 0) - game.time);
+      const ready = quote(this.data, game, 0, { type: 'power', power: id, x: 0, y: 0 }).ok;
+      any ||= ready;
+      button.classList.toggle('off', !ready);
+      button.classList.toggle('ready', ready);
+      const label = wait > 0 ? `${wait}s` : `${f.powers[id].cost}`;
+      const small = button.querySelector('small')!;
+      if (small.textContent !== label) small.textContent = label;
     }
+    $('meterText').textContent = `${Math.floor(s.meter)} / ${max}`;
+    $('meterFill').parentElement!.classList.toggle('full', any);
+    $('meterFill').style.width = `${(s.meter / max) * 100}%`;
     for (const button of document.querySelectorAll<HTMLElement>('#actions .stance')) {
       const active = button.dataset.stance === s.stance;
       button.classList.toggle('active', active);
@@ -289,11 +301,37 @@ export class Hud {
     this.trend = this.trend * 0.97 + (this.lastFront - before) * 0.03;
     $('frontFill').style.width = `${this.lastFront * 100}%`;
     $('frontMark').style.left = `${this.lastFront * 100}%`;
+    const monsters = game.units.filter((u) => u.side === 2).map((u) => u.x);
+    const share = (at: number) => Math.max(0, Math.min(1, (at - field.keepX) / (field.width - 2 * field.keepX)));
+    const invaded = game.wave > 0 && monsters.length > 0;
+    const horde = $('frontHorde');
+    horde.hidden = !invaded;
+    $('frontMark').hidden = invaded;
+    if (invaded) {
+      const from = share(Math.min(...monsters) - 15);
+      const to = share(Math.max(...monsters) + 15);
+      horde.style.left = `${from * 100}%`;
+      horde.style.width = `${(to - from) * 100}%`;
+      $('frontFill').style.width = `${from * 100}%`;
+    }
     $('frontMark').textContent = this.trend > 0.00004 ? '▶' : this.trend < -0.00004 ? '◀' : '◆';
     for (const side of [0, 1] as const) {
       const keep = game.sides[side].keep;
       $(`keep${side}`).textContent = `${Math.max(0, Math.ceil((keep.hp / keep.maxHp) * 100))}%`;
     }
+  }
+
+  /** How strong the monsters are now, and when they grow next. */
+  private invasion(game: Game) {
+    const inv = this.data.invasion;
+    const box = $('invasion');
+    box.hidden = !game.wave;
+    if (!game.wave) return;
+    const next = inv.start + game.wave * inv.interval - game.time;
+    const times = (growth: number) => (growth ** (game.wave - 1)).toFixed(1);
+    $('invasionLevel').textContent = `INVASION LEVEL ${game.wave}`;
+    $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)} · next in ${Math.max(0, Math.ceil(next))}s`;
+    $('invasionFill').style.width = `${Math.max(0, Math.min(1, 1 - next / inv.interval)) * 100}%`;
   }
 
   /** A short suggestion for new players during the early game. */
@@ -304,7 +342,7 @@ export class Hud {
     const spawners = s.plots.filter((b) => b?.kind === 'spawner').length;
     if (!s.mines.some(Boolean)) return 'M: build a Gold Mine';
     if (spawners < 3) return '1-8: build your army · ?: what beats what';
-    if (s.meter >= 100) return 'Power ready: press Q';
+    if (s.meter >= 250) return 'Press R to call reinforcements';
     if (game.time > 120 && !s.plots.some((b) => b?.kind === 'lodge')) return 'G: gather crystals';
     if (game.time > 240 && !s.towers.some(Boolean)) return 'T / Y: build towers';
     return '';

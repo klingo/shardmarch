@@ -37,6 +37,7 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
       gold: data.rules.start.gold,
       crystals: data.rules.start.crystals,
       meter: 0,
+      powerReadyAt: {},
       stance: 'advance',
       stanceReadyAt: 0,
       plots: data.rules.field.plots.map(() => null),

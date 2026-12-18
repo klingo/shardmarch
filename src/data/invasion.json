@@ -1,9 +1,9 @@
 {
-  "start": 660,
+  "start": 600,
   "warning": 60,
-  "interval": 20,
+  "interval": 25,
   "count": { "base": 3, "perWave": 0.7, "max": 10 },
-  "growth": { "hp": 1.25, "attack": 1.2 },
+  "growth": { "hp": 1.14, "attack": 1.1 },
   "color": ["#9b4fd8", "#4d2377"],
   "waves": [["shardling", "spitter"], ["shardling", "brute", "spitter"], ["brute", "spitter", "shardling", "brute"]],
   "units": {

@@ -55,7 +55,7 @@ export function validate(data: GameData): string[] {
   };
   const { matchups, rules } = data;
   for (const a of matchups.attackTypes) num(matchups.multipliers[a], matchups.armorTypes, `matchups.${a}`);
-  num(rules, ['tickRate', 'keepIncome', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
+  num(rules, ['tickRate', 'keepIncome', 'keepCrystals', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
   num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'homeCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
 
@@ -112,7 +112,10 @@ export function validate(data: GameData): string[] {
       if (!f.units[unit]) errors.push(`${at}.research: unknown unit "${unit}"`);
       for (const t of tracks) if (!f.research.tracks[t]) errors.push(`${at}.research.${unit}: unknown track "${t}"`);
     }
-    for (const [id, p] of Object.entries(f.powers)) num(p, ['cost', 'radius', 'amount'], `${at}.powers.${id}`);
+    for (const [id, p] of Object.entries(f.powers)) num(p, ['cost', 'cooldown', 'radius', 'amount'], `${at}.powers.${id}`);
+    for (const [id, p] of Object.entries(f.powers)) {
+      for (const unit of Object.keys(p.squad ?? {})) if (!f.units[unit]) errors.push(`${at}.powers.${id}: unknown unit "${unit}"`);
+    }
   }
   return errors;
 }

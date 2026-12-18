@@ -91,7 +91,7 @@ export interface Projectile {
 
 export interface Zone {
   id: number;
-  kind: 'meteor' | 'healRain' | 'frostNova';
+  kind: 'meteor' | 'healRain' | 'frostNova' | 'reinforce';
   side: Side;
   x: number;
   y: number;
@@ -130,6 +130,8 @@ export interface SideState {
   gold: number;
   crystals: number;
   meter: number;
+  /** Time from which each power can be used again. */
+  powerReadyAt: Record<string, number>;
   stance: Stance;
   stanceReadyAt: number;
   plots: (Structure | null)[];

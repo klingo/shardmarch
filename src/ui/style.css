@@ -200,3 +200,39 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 .matrix td.good { background: rgba(80, 200, 100, 0.35); }
 .matrix td.bad { background: rgba(220, 80, 80, 0.3); }
 .window:has(.matrix) { width: min(760px, 94vw); max-width: none; max-height: 92vh; overflow: auto; }
+
+#panel .cmd.icons { width: 68px; min-width: 68px; flex: none; }
+#panel .cmd.icons small { white-space: nowrap; font-size: 10px; }
+.split { display: flex; gap: 10px; align-items: stretch; }
+.split > div:first-child { min-width: 0; }
+.levelup {
+  flex: 0 0 210px; display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: center;
+  border: 3px solid var(--gold); background: rgba(255, 210, 63, 0.12);
+  animation: glow 0.8s ease-in-out infinite alternate;
+}
+.levelup > b { color: var(--gold); font-size: 17px; }
+#panel .levelup button { flex: 1; display: flex; flex-direction: column; justify-content: center; font-size: 14px; }
+.levelup button i { font-style: normal; font-size: 11px; opacity: 0.8; }
+
+#actions .power { font-size: 10px; }
+#actions .power small { display: block; color: var(--gold); }
+
+#frontHorde { position: absolute; top: 0; bottom: 0; background: #9b4fd8; }
+#frontHorde[hidden], #frontMark[hidden] { display: none; }
+
+#invasion {
+  position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 4;
+  text-align: center; white-space: nowrap; pointer-events: none;
+  padding: 4px 18px 6px; background: rgba(40, 10, 60, 0.85); border: 3px solid #c77bff;
+}
+#invasion[hidden] { display: none; }
+#invasion b { display: block; font-size: 18px; color: #ffd9ff; }
+#invasion span { font-size: 12px; }
+#invasion .progress { height: 4px; margin-top: 3px; background: #2a1440; }
+#invasionFill { height: 100%; background: #c77bff; }
+
+/* Four powers in two rows of two, so their names fit. */
+#actions .meter + .row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#actions .power { min-width: 0; padding: 2px; line-height: 1.15; }
+#actions .power b, #actions .power small { display: inline; margin: 0 3px; }
+.levelup button i { display: block; margin-top: 2px; }

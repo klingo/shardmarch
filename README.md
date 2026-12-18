@@ -10,12 +10,12 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Gold from your keep, Gold Mines and kills. Crystals from Gatherer Lodges, which use up building plots; gatherers fill the home deposit first, then the centre, then the enemy side.
 - Attack types (blade, pierce, crush, magic) against armor types (cloth, leather, plate, stone, fortified).
 - Unit research, building upgrades, towers and keep defences.
-- Buildings gain veterancy and offer perks; kills charge commander powers.
+- Buildings gain veterancy and offer perks; losses charge commander powers.
 - Three opponents. All follow the same rules and income as you.
 
-From minute 11, ever stronger monsters attack both sides from the middle until one keep falls.
+From minute 10, ever stronger monsters attack both sides from the middle until one keep falls.
 
-Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` stance, `Q`/`W`/`E` powers, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
+Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` stance, `Q`/`W`/`E`/`R` powers, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
 
 ## Development
 

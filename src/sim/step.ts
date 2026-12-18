@@ -24,6 +24,8 @@ interface Frame {
   /** Spawner that dealt the latest damage to each unit this tick, for kill experience. */
   lastHit: Map<number, number>;
   lastHitBy: Map<number, Owner>;
+  /** Units a power has struck this tick; their loss does not fill the meter. */
+  struckByPower: Set<number>;
 }
 
 /** Everything a unit or tower of this owner may attack. */
@@ -72,7 +74,7 @@ function createFrame(data: GameData, game: Game, dt: number): Frame {
     for (const x of list) structureById.set(x.id, x);
     return list;
   }) as [Structure[], Structure[]];
-  return { data, game, dt, units, structures, unitById, structureById, hits: [], lastHit: new Map(), lastHitBy: new Map() };
+  return { data, game, dt, units, structures, unitById, structureById, hits: [], lastHit: new Map(), lastHitBy: new Map(), struckByPower: new Set() };
 }
 
 function runEconomy({ data, game, dt }: Frame) {
@@ -82,6 +84,8 @@ function runEconomy({ data, game, dt }: Frame) {
     for (const m of s.mines) if (m) income += mine.income + (m.upgrades.income ?? 0) * mine.upgrades.income.value;
     s.gold += income * dt;
     s.stats.goldEarned += income * dt;
+    s.crystals += data.rules.keepCrystals * dt;
+    s.stats.crystalsEarned += data.rules.keepCrystals * dt;
   }
 }
 
@@ -560,6 +564,7 @@ function runZones(frame: Frame) {
       for (const u of foes(frame, z.side)) {
         if (u.hp <= 0 || !inside(z, u)) continue;
         frame.lastHitBy.set(u.id, z.side);
+        frame.struckByPower.add(u.id);
         u.hp -= z.amount;
         u.struckAt = game.time;
         if (u.hp <= 0) killed++;
@@ -633,11 +638,15 @@ function runInvasion(frame: Frame) {
 
 function removeDead(frame: Frame) {
   const { data, game } = frame;
-  const reward = (side: Side, gold: number, value: number) => {
+  const reward = (side: Side, gold: number) => {
     const s = game.sides[side];
     s.gold += gold;
     s.stats.goldEarned += gold;
-    s.meter = Math.min(data.rules.meter.max, s.meter + value * data.rules.meter.gainPerXp);
+  };
+  /** Losses fill the commander meter, which helps whoever is behind. */
+  const rally = (side: Side, amount: number) => {
+    const s = game.sides[side];
+    s.meter = Math.min(data.rules.meter.max, s.meter + amount);
   };
 
   for (const s of game.sides) {
@@ -647,7 +656,8 @@ function removeDead(frame: Frame) {
       const b = list[index];
       if (!b || b.hp > 0) continue;
       list[index] = null;
-      reward(other(b.side), b.spent.gold * 0.25, 30);
+      reward(other(b.side), b.spent.gold * 0.25);
+      rally(b.side, data.rules.meter.perBuilding);
       game.events.push({ type: 'destroyed', side: b.side, x: b.x, y: b.y, kind: b.kind });
       if (b.kind === 'lodge') for (const u of game.units) if (u.home === b.id) u.hp = 0;
     }
@@ -658,11 +668,14 @@ function removeDead(frame: Frame) {
     const value = statsOfUnit(data, game, u).def.value;
     const killer = frame.lastHitBy.get(u.id) ?? (u.side === HORDE ? HORDE : other(u.side));
     if (killer !== HORDE) {
-      // Monsters pay no bounty, only meter and experience.
-      reward(killer, u.side === HORDE ? 0 : value * data.rules.bountyScale * (u.promoted ? 1.5 : 1), value);
+      // Monsters pay no bounty, only experience.
+      reward(killer, u.side === HORDE ? 0 : value * data.rules.bountyScale * (u.promoted ? 1.5 : 1));
       game.sides[killer].stats.kills++;
     }
-    if (u.side !== HORDE) game.sides[u.side].stats.losses++;
+    if (u.side !== HORDE) {
+      game.sides[u.side].stats.losses++;
+      if (!frame.struckByPower.has(u.id)) rally(u.side, value * data.rules.meter.gainPerXp);
+    }
     const home = frame.structureById.get(frame.lastHit.get(u.id) ?? 0);
     if (home) home.xp += value * data.rules.veterancy.xpPerKill;
     game.events.push({ type: 'death', side: u.side, x: u.x, y: u.y, unit: u.type, promoted: u.promoted });

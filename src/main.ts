@@ -95,7 +95,7 @@ function showPower(from: number) {
   for (const e of game.events.slice(from)) {
     if (e.type !== 'power') continue;
     renderer.addEvents([e]);
-    play(e.kind as Effect);
+    play(e.kind === 'reinforce' ? 'horn' : (e.kind as Effect));
   }
 }
 
@@ -140,11 +140,17 @@ function chooseCard(id: string, keepPlacing = false) {
 
 function choosePower(id: string) {
   if (!running) return;
-  if (game.sides[0].meter < faction.powers[id].cost) {
-    toast('Commander meter too low');
+  const check = quote(data, game, 0, { type: 'power', power: id, x: 0, y: 0 });
+  if (!check.ok) {
+    toast(check.reason!);
     return play('deny');
   }
   placing = null;
+  // Reinforcements arrive at the keep, so there is nothing to aim.
+  if (faction.powers[id].squad) {
+    issue({ type: 'power', power: id, x: 0, y: 0 });
+    return;
+  }
   aiming = aiming === id ? null : id;
   play('click');
 }
@@ -208,11 +214,11 @@ const SCREENS: Record<string, () => void> = {
         <li><b>Gold</b> comes from your keep, Gold Mines and defeated enemies. <b>Crystals</b> come from Gatherer Lodges, which take up a building plot.</li>
         <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
-        <li>Defeating enemies fills the commander meter for Meteor, Healing Rain and Frost Nova.</li>
+        <li>Losing units and buildings fills the commander meter: Meteor, Healing Rain, Frost Nova and Reinforcements.</li>
         <li>Switch your army between Advance, Hold and Charge.</li>
         <li>After ${data.invasion.start / 60} minutes monsters pour from the middle of the field and attack both sides, stronger with every wave. Outlast your opponent.</li>
       </ul>
-      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E powers · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
+      <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
   achievements: () =>
     screen(`<h2>Achievements</h2><ul class="list">${ACHIEVEMENTS.map(
@@ -400,7 +406,7 @@ window.addEventListener('keydown', (event) => {
   const card = buildCards(data, factionId).find((c) => c.key.toLowerCase() === key);
   if (card) chooseCard(card.id, event.shiftKey);
   else if (key in stances) issue({ type: 'stance', stance: stances[key as keyof typeof stances] });
-  else if ('qwe'.includes(key) && powers['qwe'.indexOf(key)]) choosePower(powers['qwe'.indexOf(key)]);
+  else if ('qwer'.includes(key) && powers['qwer'.indexOf(key)]) choosePower(powers['qwer'.indexOf(key)]);
   else if (key === 'f') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
   else if (key === 'h') renderer.camera = 0;
   else if (key === 'v') showGuide();
@@ -445,6 +451,7 @@ function advance(dt: number) {
       alarm('Something stirs...', `Monsters break through in ${data.invasion.warning} seconds`);
     }
     for (const e of game.events) {
+      if (e.type === 'wave' && e.wave > 1) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
       if (e.type === 'wave' && e.wave === 1) alarm('SHARD INVASION!', 'Monsters attack both sides, stronger with every wave. Outlast your enemy!');
       // Only what is on screen can be heard.
       if (e.x < renderer.camera - 40 || e.x > renderer.camera + renderer.width + 40) continue;

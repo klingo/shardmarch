@@ -1,5 +1,6 @@
 {
-  "meteor": { "name": "Meteor Strike", "text": "Heavy damage to enemy units in an area.", "kind": "meteor", "cost": 100, "radius": 45, "amount": 180, "delay": 0.8 },
-  "rain":   { "name": "Healing Rain", "text": "Heals your units in an area over time.", "kind": "healRain", "cost": 60, "radius": 55, "amount": 20, "duration": 6 },
-  "frost":  { "name": "Frost Nova", "text": "Freezes enemies to a crawl.", "kind": "frostNova", "cost": 50, "radius": 55, "amount": 0.65, "duration": 6 }
+  "meteor":    { "name": "Meteor Strike", "text": "Heavy damage to enemy units in an area.", "kind": "meteor", "cost": 100, "cooldown": 45, "radius": 45, "amount": 180, "delay": 0.8 },
+  "rain":      { "name": "Healing Rain", "text": "Heals your units in an area over time.", "kind": "healRain", "cost": 60, "cooldown": 30, "radius": 55, "amount": 20, "duration": 6 },
+  "frost":     { "name": "Frost Nova", "text": "Freezes enemies to a crawl.", "kind": "frostNova", "cost": 50, "cooldown": 30, "radius": 55, "amount": 0.65, "duration": 6 },
+  "reinforce": { "name": "Reinforcements", "text": "6 Footmen and 4 Archers rush out of your keep.", "kind": "reinforce", "cost": 250, "cooldown": 90, "radius": 0, "amount": 0, "squad": { "footman": 6, "archer": 4 } }
 }
