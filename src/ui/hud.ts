@@ -1,7 +1,7 @@
 import type { Cost, GameData, UpgradeDef } from '../data/types';
 import { buildingSprite } from '../render/buildings';
 import type { Slot } from '../render/renderer';
-import { type Command, maxLodges, pendingPerks, quote, structureAt, upgradesFor } from '../sim/commands';
+import { type Command, maxLodges, pendingPerks, quote, buildCost, structureAt, upgradesFor } from '../sim/commands';
 import { defenseStats, unitStats } from '../sim/stats';
 import { armySize } from '../sim/step';
 import { claimGoal } from '../sim/invasion';
@@ -129,7 +129,7 @@ const FOCUSES: [Focus, string, string][] = [
   ['closest', 'Closest', 'Shoot the nearest enemy.'],
   ['furthest', 'Furthest', 'Shoot the farthest enemy in range, such as archers behind their front line.'],
   ['mostHp', 'Most HP', 'Shoot the enemy with the most health left.'],
-  ['leastHp', 'Least HP', 'Shoot the enemy with the least health left.'],
+  ['rangedFirst', 'Ranged first', 'Shoot archers, mages and other ranged attackers before anyone else.'],
 ];
 
 const focusButtons = (slot: Slot, s: Structure) =>
@@ -299,7 +299,7 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
     stat('hp', Math.round(worker.hp * (1 + bonus('hp'))), 'Gatherer health'),
     stat('carry', `+${Math.round(bonus('carry') / f.lodge.carry * 100)}%`, 'Crystals per load, above the base'),
     stat('speed', Math.round(worker.speed * (1 + bonus('speed'))), 'Walking speed'),
-    t.timer > 0 ? stat('spawnSpeed', `${Math.max(0, data.rules.gatherer.respawn - t.timer).toFixed(0)}s`, 'Next gatherer in') : '',
+    t.timer > 0 ? stat('spawnSpeed', `${(Math.max(0, data.rules.gatherer.respawn - t.timer) / (1 + bonus('respawn'))).toFixed(0)}s`, 'Next gatherer in') : '',
   ];
   return [`${chips.join(' ')}<br>${where}`, ''];
 }
@@ -377,8 +377,15 @@ export class Hud {
     const only = selected && selected.group !== 'keep' && !structureAt(game, 0, selected.group, selected.index) ? selected.group : null;
     for (const card of document.querySelectorAll<HTMLElement>('#build .card')) {
       const def = buildCards(this.data, s.faction).find((c) => c.id === card.dataset.card)!;
+      const cost = buildCost(this.data, s, def.group, def.id);
+      const label = price(cost);
+      const shown = card.querySelector('small')!;
+      if (card.dataset.price !== label) {
+        card.dataset.price = label;
+        shown.innerHTML = label;
+      }
       const room = (def.group === 'plot' ? s.plots : def.group === 'mine' ? s.mines : s.towers).includes(null);
-      card.classList.toggle('off', !room || s.gold < def.cost.gold || s.crystals < def.cost.crystals);
+      card.classList.toggle('off', !room || s.gold < cost.gold || s.crystals < cost.crystals);
       card.classList.toggle('active', placing?.id === def.id);
       card.hidden = only !== null && def.group !== only;
     }
@@ -505,7 +512,7 @@ export class Hud {
     box.hidden = !game.wave;
     if (!game.wave) return;
     const times = (growth: number) => (growth ** (game.wave - 1)).toFixed(1);
-    $('invasionLevel').textContent = `INVASION LEVEL ${game.wave}`;
+    $('invasionLevel').textContent = `INVASION LEVEL ${game.level}`;
     $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)}`;
     for (const side of [0, 1] as const) {
       const points = game.claimPoints[side];

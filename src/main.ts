@@ -48,11 +48,11 @@ const INVASION_CHOICES = [5, 10, 15, 20];
 const afterInvasion = data.rules.pacing.hardEnd - data.invasion.start;
 
 function setInvasion(minutes: number) {
-  saved.invasionMinutes = INVASION_CHOICES.includes(minutes) ? minutes : 10;
-  data.invasion.start = saved.invasionMinutes * 60;
+  saved.invasionAfter = INVASION_CHOICES.includes(minutes) ? minutes : 15;
+  data.invasion.start = saved.invasionAfter * 60;
   data.rules.pacing.hardEnd = data.invasion.start + afterInvasion;
 }
-setInvasion(saved.invasionMinutes);
+setInvasion(saved.invasionAfter);
 
 function start(chosen: Difficulty) {
   difficulty = chosen;
@@ -198,7 +198,7 @@ function mainMenu() {
       <button data-start="hard">Hard <small>counters your army, same rules and income as you</small></button>
     </div>
     <div class="row choice"><span>Invasion after</span>${INVASION_CHOICES.map(
-      (n) => `<button data-invasion="${n}" class="${n === saved.invasionMinutes ? 'active' : ''}">${n} min</button>`,
+      (n) => `<button data-invasion="${n}" class="${n === saved.invasionAfter ? 'active' : ''}">${n} min</button>`,
     ).join('')}</div>
     <div class="row">
       <button data-screen="help">How to play</button>

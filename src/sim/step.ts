@@ -2,6 +2,7 @@ import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
 import { addClaimPoints, farCrystalsLocked, isFoe, killClaim, nestCentre, runInvasion } from './invasion';
 import { depositPosition, direction, sideX } from './layout';
+import { runRepair } from './repair';
 import { random } from './rng';
 import { defenseStats, statsOfUnit, structureMaxHp, unitStats, type UnitStats } from './stats';
 import { type Focus, type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone } from './types';
@@ -53,6 +54,7 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   // Monsters that have just arrived take part at once.
   for (const u of game.units) if (!frame.unitById.has(u.id)) addUnit(frame, u, false);
   runBuildings(frame);
+  runRepair(data, game, dt);
   runZones(frame);
   for (const u of game.units) {
     if (u.gather) runGatherer(frame, u);
@@ -156,7 +158,7 @@ function runBuildings(frame: Frame) {
         const wanted = lodge.gatherers + (b.upgrades.count ?? 0) * lodge.upgrades.count.value + extra;
         const have = frame.units[b.side].filter((u) => u.home === b.id).length;
         if (have >= wanted) continue;
-        b.timer += dt;
+        b.timer += dt * (1 + (b.upgrades.respawn ?? 0) * lodge.upgrades.respawn.value);
         // The first crew of a new lodge arrives together.
         if (b.timer < data.rules.gatherer.respawn) continue;
         b.timer = 0;
@@ -380,7 +382,10 @@ function runUnit(frame: Frame, u: Unit) {
   u.targetId = target?.id ?? 0;
   const speed = stats.speed * slow * (s?.stance === 'charge' ? data.rules.stance.chargeSpeed : 1);
 
-  if (stats.abilities.leap && u.leapCooldown <= 0 && s?.stance !== 'hold') leap(frame, u, stats.abilities.leap);
+  if (stats.abilities.leap && u.leapCooldown <= 0 && s?.stance !== 'hold') {
+    // Landed beside its prey, a wolf stays on it instead of walking back to the front line.
+    if (leap(frame, u, stats.abilities.leap)) return;
+  }
 
   if (target && gap(u, target, target.radius) <= stats.range) {
     u.facing = target.x >= u.x ? 1 : -1;
@@ -465,22 +470,25 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
 function leap(frame: Frame, u: Unit, ability: { range: number; cooldown: number }) {
   const { data, game } = frame;
   let prey: Unit | null = null;
-  let best = ability.range;
+  let best = Infinity;
   for (const e of foes(frame, u.side)) {
     const def = statsOfUnit(data, game, e).def;
     if (e.hp <= 0 || def.flying || sheltered(data, e) || (!e.gather && def.range < 40)) continue;
     const d = gap(u, e, e.radius);
-    if (d > 20 && d < best) {
-      best = d;
+    // Fighters who shoot or heal come before gatherers.
+    const score = d + (e.gather ? ability.range : 0);
+    if (d > 20 && d <= ability.range && score < best) {
+      best = score;
       prey = e;
     }
   }
-  if (!prey) return;
+  if (!prey) return false;
   game.events.push({ type: 'leap', side: u.side, x: u.x, y: u.y });
   u.x = prey.x - (prey.x >= u.x ? 1 : -1) * (prey.radius + u.radius);
   u.y = prey.y;
   u.targetId = prey.id;
   u.leapCooldown = ability.cooldown;
+  return true;
 }
 
 function attack(frame: Frame, u: Unit, stats: UnitStats, target: Target) {
@@ -518,12 +526,12 @@ function shoot(frame: Frame, kind: string, x: number, y: number, target: { x: nu
   game.events.push({ type: 'shot', side: hit.side, x, y, kind });
 }
 
-type Prey = { e: Unit; dist: number };
+type Prey = { e: Unit; dist: number; ranged: boolean };
 const FOCUS_ORDER: Record<Focus, (a: Prey, b: Prey) => number> = {
   closest: (a, b) => a.dist - b.dist,
   furthest: (a, b) => b.dist - a.dist,
   mostHp: (a, b) => b.e.hp - a.e.hp,
-  leastHp: (a, b) => a.e.hp - b.e.hp,
+  rangedFirst: (a, b) => Number(b.ranged) - Number(a.ranged),
 };
 
 function runDefenses(frame: Frame) {
@@ -536,7 +544,7 @@ function runDefenses(frame: Frame) {
       const stats = defenseStats(data, game, d);
       const reach = stats.range + STRUCTURE_RADIUS[d.kind];
       const prey = foes(frame, d.side)
-        .map((e) => ({ e, dist: Math.hypot(e.x - d.x, e.y - d.y) }))
+        .map((e) => ({ e, dist: Math.hypot(e.x - d.x, e.y - d.y), ranged: statsOfUnit(data, game, e).def.range >= 40 }))
         .filter((p) => p.e.hp > 0 && p.dist <= reach && !sheltered(data, p.e))
         .sort((a, b) => FOCUS_ORDER[d.focus ?? 'closest'](a, b) || a.dist - b.dist)
         .slice(0, stats.targets);
@@ -644,7 +652,8 @@ function resolveHit(frame: Frame, hit: Hit) {
 
   if (unit) damageUnit(frame, unit, hit, 1);
   else if (structure && structure.hp > 0) {
-    const damage = hit.damage * hit.siege * multiplier(data, hit.attackType, 'fortified');
+    const shutters = structure.kind === 'keep' && !hit.melee ? 1 - (structure.upgrades.ward ?? 0) * data.factions[game.sides[structure.side].faction].keep.upgrades.ward.value : 1;
+    const damage = hit.damage * hit.siege * multiplier(data, hit.attackType, 'fortified') * shutters;
     credit(frame, hit, Math.min(damage, structure.hp));
     if (structure.kind === 'keep') game.sides[structure.side].stats.keepDamage += damage;
     structure.hp -= damage;

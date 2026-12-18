@@ -35,9 +35,10 @@ export function addClaimPoints(data: GameData, game: Game, monster: Unit) {
   game.claimPoints[side] = Math.min(claimGoal(data, game), game.claimPoints[side] + value);
 }
 
-function spawnWave(data: GameData, game: Game, level: number) {
+function spawnWave(data: GameData, game: Game, extra: number, stronger = false) {
   const inv = data.invasion;
   game.wave++;
+  if (stronger) game.level++;
   game.waveAt = game.time;
   const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
   const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));
@@ -48,7 +49,7 @@ function spawnWave(data: GameData, game: Game, level: number) {
     const x = centre.x + (random(game) - 0.5) * 80;
     const y = 8 + random(game) * (data.rules.field.depth - 16);
     const unit: Unit = {
-      id: game.nextId++, side: HORDE, type, wave: game.wave + level, post: { x, y },
+      id: game.nextId++, side: HORDE, type, wave: game.level + extra, post: { x, y },
       x, y, hp: 0, maxHp: 0, radius: inv.units[type].radius ?? 4,
       home: 0, level: 1, perks: [], promoted: false,
       cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
@@ -87,7 +88,7 @@ function claim(data: GameData, game: Game, side: Side) {
 export function runInvasion(data: GameData, game: Game) {
   const inv = data.invasion;
   if (game.time < inv.start) return;
-  if (game.wave === 0) return spawnWave(data, game, 0);
+  if (game.wave === 0) return spawnWave(data, game, 0, true);
 
   if (game.claim?.until != null && game.time >= game.claim.until) {
     // The survivors turn wild again.
@@ -100,10 +101,11 @@ export function runInvasion(data: GameData, game: Game) {
     if (Math.max(a, b) >= claimGoal(data, game) && a !== b) return claim(data, game, a > b ? 0 : 1);
   }
 
-  if (game.time - game.waveAt < inv.interval) return;
   const alive = game.units.reduce((n, u) => n + (u.side === HORDE ? 1 : 0), 0);
+  // A cleared field is refilled at once; otherwise waves keep their distance.
+  if (alive > 0 && game.time - game.waveAt < inv.interval) return;
   // A claimed horde is reinforced until the claim ends; a wild one only once it has been thinned out.
   if (game.claim) {
     if (alive < inv.count.max * 2) spawnWave(data, game, boost(data, game.claim.stage));
-  } else if (alive <= game.waveSize * inv.respawnBelow) spawnWave(data, game, 0);
+  } else if (alive <= game.waveSize * inv.respawnBelow) spawnWave(data, game, 0, true);
 }

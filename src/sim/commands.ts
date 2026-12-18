@@ -2,7 +2,7 @@ import { direction, sideX } from './layout';
 import type { Cost, GameData, LodgeDef, UpgradeDef } from '../data/types';
 import { createStructure } from './create';
 import { structureMaxHp, unitStats } from './stats';
-import type { Focus, Game, Side, Stance, Structure } from './types';
+import type { Focus, Game, Side, SideState, Stance, Structure } from './types';
 
 export type Group = 'plot' | 'mine' | 'tower' | 'keep';
 
@@ -32,6 +32,17 @@ export function maxLodges(lodge: LodgeDef): number {
   const places = lodge.deposits.reduce((n, d) => n + (d.needs ? 0 : d.limit), 0);
   const crew = lodge.gatherers + lodge.upgrades.count.levels * lodge.upgrades.count.value;
   return Math.max(1, Math.floor(places / crew));
+}
+
+/** The price of one more building. It rises with each of the same type already standing, except for Gold Mines. */
+export function buildCost(data: GameData, s: SideState, group: Exclude<Group, 'keep'>, id: string): Cost {
+  const f = data.factions[s.faction];
+  const def = group === 'mine' ? f.goldMine : group === 'tower' ? f.towers[id] : id === 'lodge' ? f.lodge : f.spawners[id];
+  if (group === 'mine') return { gold: def.gold, crystals: def.crystals };
+  const list = group === 'tower' ? s.towers : s.plots;
+  const owned = list.filter((b) => b?.type === id).length;
+  const factor = data.rules.duplicateCostFactor ** owned;
+  return { gold: Math.round(def.gold * factor), crystals: Math.round(def.crystals * factor) };
 }
 
 export function structureAt(game: Game, side: Side, group: Group, index: number): Structure | null {
@@ -76,13 +87,13 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
         return no('Gatherer limit reached');
       }
       const def = c.building === 'lodge' ? f.lodge : f.spawners[c.building];
-      return def ? pay(def) : no('Unknown building');
+      return def ? pay(buildCost(data, s, 'plot', c.building)) : no('Unknown building');
     }
     case 'mine':
-      return s.mines[c.slot] === null ? pay(f.goldMine) : no('Slot is not free');
+      return s.mines[c.slot] === null ? pay(buildCost(data, s, 'mine', 'mine')) : no('Slot is not free');
     case 'tower': {
       if (s.towers[c.slot] !== null) return no('Slot is not free');
-      return f.towers[c.tower] ? pay(f.towers[c.tower]) : no('Unknown tower');
+      return f.towers[c.tower] ? pay(buildCost(data, s, 'tower', c.tower)) : no('Unknown tower');
     }
     case 'upgrade': {
       const target = structureAt(game, side, c.group, c.index);

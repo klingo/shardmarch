@@ -8,7 +8,7 @@ export type Stance = 'advance' | 'hold' | 'charge';
 export type StructureKind = 'spawner' | 'lodge' | 'mine' | 'tower' | 'keep';
 
 /** Which enemy in range a tower or keep shoots at. */
-export type Focus = 'closest' | 'furthest' | 'mostHp' | 'leastHp';
+export type Focus = 'closest' | 'furthest' | 'mostHp' | 'rangedFirst';
 
 export interface Structure {
   id: number;
@@ -158,6 +158,8 @@ export interface SideState {
   mines: (Structure | null)[];
   towers: (Structure | null)[];
   keep: Structure;
+  /** The keep's repairman, once bought. */
+  repairman?: { x: number; y: number; facing: 1 | -1; moving: boolean; working: boolean };
   stats: SideStats;
 }
 
@@ -170,6 +172,8 @@ export interface Game {
   units: Unit[];
   /** Invasion waves that have arrived, when the last one did and how large it was. */
   wave: number;
+  /** How strong the monsters are; rises with each wild wave, not with claim reinforcements. */
+  level: number;
   waveAt: number;
   waveSize: number;
   /** The side commanding the monsters; until is null for a permanent claim. */

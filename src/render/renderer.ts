@@ -206,6 +206,10 @@ export class Renderer {
       scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, deposit.rich) });
     }
     for (const u of game.units) if (visible(u.x)) scene.push({ y: u.y, draw: () => this.drawUnit(game, u) });
+    game.sides.forEach((side, i) => {
+      const r = side.repairman;
+      if (r && visible(r.x)) scene.push({ y: r.y, draw: () => this.drawRepairman(game, i as Side, r) });
+    });
     scene.sort((a, b) => a.y - b.y);
     for (const item of scene) item.draw();
     // Drawn after everything on the ground, so no building hides them.
@@ -465,6 +469,24 @@ export class Renderer {
       c.fillStyle = P.C;
       c.fillRect(x + 2, y - 3, 4, 4);
     }
+  }
+
+  private drawRepairman(game: Game, side: Side, r: NonNullable<Game['sides'][number]['repairman']>) {
+    const c = this.ctx;
+    const sprite = unitSprite('gatherer', this.team(game, side), r.facing === -1);
+    const ground = this.depthY(r.y);
+    c.drawImage(sprite.frames[r.moving ? Math.floor(this.clock * 6) % 2 : 0], Math.round(r.x - sprite.width / 2), Math.round(ground - sprite.height + 2));
+    // The hammer swings while he works.
+    const up = r.working && Math.floor(this.clock * 4) % 2 ? 4 : 0;
+    const hx = Math.round(r.x + r.facing * 5);
+    const hy = Math.round(ground - 8 - up);
+    c.fillStyle = P.K;
+    c.fillRect(hx - 3, hy - 3, 7, 5);
+    c.fillRect(hx - 1, hy + 1, 3, 6);
+    c.fillStyle = '#aab2c8';
+    c.fillRect(hx - 2, hy - 2, 5, 3);
+    c.fillStyle = '#b07a4a';
+    c.fillRect(hx, hy + 1, 1, 5);
   }
 
   /** Every crystal on the field, labelled with the player's gatherers and the room there. */

@@ -426,6 +426,37 @@ describe('holding and research', () => {
   });
 });
 
+describe('duplicate buildings', () => {
+  it('cost half as much again each, and less once one is gone', () => {
+    const game = createGame(data, { seed: 1 });
+    game.sides[0].gold = 10000;
+    const price = () => quote(data, game, 0, { type: 'build', plot: 5, building: 'barracks' }).cost.gold;
+    expect(price()).toBe(110);
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'barracks' });
+    applyCommand(data, game, 0, { type: 'build', plot: 1, building: 'barracks' });
+    expect(price()).toBe(248);
+    applyCommand(data, game, 0, { type: 'demolish', group: 'plot', index: 1 });
+    expect(price()).toBe(165);
+  });
+});
+
+describe('repairman', () => {
+  it('mends the keep before the other buildings', () => {
+    const game = createGame(data, { seed: 1 });
+    Object.assign(game.sides[0], { gold: 10000 });
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'barracks' });
+    applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'repair' });
+    const { keep, plots } = game.sides[0];
+    keep.hp -= 100;
+    plots[0]!.hp -= 100;
+    run(game, 2);
+    expect(keep.hp).toBeGreaterThan(keep.maxHp - 60);
+    expect(plots[0]!.hp).toBe(plots[0]!.maxHp - 100);
+    run(game, 20);
+    expect(plots[0]!.hp).toBe(plots[0]!.maxHp);
+  });
+});
+
 describe('frost nova', () => {
   it('stops enemies from moving and attacking', () => {
     const game = createGame(data, { seed: 2 });
@@ -474,7 +505,7 @@ describe('tower experience, reports and overrides', () => {
 
 describe('tower targeting and reinforcements', () => {
   it('shoots whichever enemy the tower is told to', () => {
-    const shot = (focus: 'closest' | 'furthest' | 'mostHp' | 'leastHp') => {
+    const shot = (focus: 'closest' | 'furthest' | 'mostHp' | 'rangedFirst') => {
       const game = createGame(data, { seed: 2 });
       game.sides[0].gold = 2000;
       applyCommand(data, game, 0, { type: 'tower', slot: 0, tower: 'arrow' });
@@ -486,7 +517,7 @@ describe('tower targeting and reinforcements', () => {
       const target = game.projectiles.find((p) => p.hit.attackerId === tower.id)!.hit.targetId;
       return target === near.id ? 'near' : target === far.id ? 'far' : 'other';
     };
-    expect([shot('closest'), shot('furthest'), shot('mostHp'), shot('leastHp')]).toEqual(['near', 'far', 'far', 'near']);
+    expect([shot('closest'), shot('furthest'), shot('mostHp'), shot('rangedFirst')]).toEqual(['near', 'far', 'far', 'near']);
   });
 
   it('calls a promoted, fully researched squad', () => {

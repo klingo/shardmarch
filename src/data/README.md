@@ -52,3 +52,5 @@ In `rules.json`, `field.plots` and `field.mines` are `[x, depth]` pairs for the 
 4. Compare it with the others: `npm run sim -- --fa <name> --fb kingdom -n 40 --a hard --b hard`.
 
 The folder is picked up automatically. The menu does not yet offer a faction choice: `src/main.ts` uses the first faction for both sides. A new kind of ability needs code in `src/sim`.
+
+Newer fields: `rules.duplicateCostFactor` (price factor per building of a type already owned; Gold Mines are exempt), `invasion.goalGrowth` (factor on the claim goal after each claim), the keep upgrades `ward` (share of ranged damage removed per level) and `repair` (health per second per level), and the lodge upgrade `respawn` (faster gatherer replacement per level).

@@ -1,15 +1,15 @@
 {
-  "start": 600,
+  "start": 900,
   "warning": 60,
   "interval": 25,
   "count": { "base": 8, "perWave": 1.5, "max": 24 },
   "respawnBelow": 0.34,
   "goal": 400,
   "goalGrowth": 2,
-  "durations": [90, 180, 0],
+  "durations": [45, 75, 0],
   "boost": 2,
   "leash": 240,
-  "growth": { "hp": 1.14, "attack": 1.1 },
+  "growth": { "hp": 1.08, "attack": 1.05 },
   "color": ["#9b4fd8", "#4d2377"],
   "waves": [["shardling", "spitter"], ["shardling", "brute", "spitter"], ["brute", "spitter", "shardling", "brute"]],
   "units": {

@@ -70,6 +70,16 @@ Newest changes go into the section they belong to; note the date when a decision
   - Normal may build a third Gold Mine.
   - Invasion: the first claim needs 400 points and each later claim twice the one before. A claimed horde keeps getting waves until the claim ends.
 
+- **Second playtest round on the Rift** (2026-12-18):
+  - Invasion starts at minute 15 by default (the simulator too). Claims last 45 s, then 75 s, then for good.
+  - A cleared field gets its next wave at once. Monster strength rises only with wild waves, not with claim reinforcements (level 15 made the second wave unbeatable), and by less per level.
+  - Hard no longer waits at its towers during the invasion.
+  - Each tower or building of a type already owned makes the next one cost 1.5 times more. Gold Mines are exempt (owner's choice).
+  - Targeting "Least HP" became "Ranged first". Attack multipliers stay as they are.
+  - Keep: Thick Walls gives +50% per level, Arrow Shutters cuts ranged damage, and a Repairman (who cannot be harmed) mends buildings not under attack, keep first and towers last. Chosen over passive regeneration because it can be seen and has an order.
+  - Lodge upgrade Recruiting replaces lost gatherers faster.
+  - Wolf Den costs no crystals; wolves pounce up to 130 range over the front line, onto ranged units first (the owner's idea).
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -93,16 +103,16 @@ Simulated, so only an indication of how it plays for a person.
 
 | Matchup | First side wins |
 |---|---|
-| Hard vs Normal (60 matches) | 90% |
+| Hard vs Normal (60 matches) | 100% |
 | Normal vs Easy (60 matches) | 100% |
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
 
-Hard against Normal typically takes 13-14 minutes. Against Easy or the scripted opponents it is often over in 7-10, below the target.
+Hard against Normal typically takes about 13 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
 
-- **Asked by the owner, proposals given, waiting for a decision** (2026-12-18): tower and keep target choice (suggested: replace "Least HP" with "Ranged first"), stronger damage multipliers (suggested: not across the board), and rising prices for duplicate buildings (suggested: a smaller factor than 1.5).
+- **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
 - **Fight for the Rift** is new and untested by a person: how soon claims come, whether claim lengths feel right, whether the nest feels like a wall.
 

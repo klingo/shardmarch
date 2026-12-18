@@ -19,11 +19,11 @@ export interface Saved {
   sound: boolean;
   music: boolean;
   /** Minutes until the monsters arrive. */
-  invasionMinutes: number;
+  invasionAfter: number;
 }
 
 const KEY = 'shardmarch';
-const empty = (): Saved => ({ unlocked: [], fastest: {}, history: [], sound: true, music: true, invasionMinutes: 10 });
+const empty = (): Saved => ({ unlocked: [], fastest: {}, history: [], sound: true, music: true, invasionAfter: 15 });
 
 export function load(): Saved {
   try {

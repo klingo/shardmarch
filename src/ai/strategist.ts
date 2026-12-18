@@ -1,7 +1,7 @@
 import { defenseStats, statsOfUnit } from '../sim/stats';
 import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
-import { type Command, pendingPerks, quote, upgradesFor } from '../sim/commands';
+import { type Command, buildCost, pendingPerks, quote, upgradesFor } from '../sim/commands';
 import { isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
@@ -51,7 +51,7 @@ function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
     const reach = defenseStats(data, game, t).range + STRUCTURE_RADIUS[t.kind];
     const near = game.units.filter((u) => isFoe(game, side, u.side) && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) <= reach);
     const ranged = near.filter((u) => statsOfUnit(data, game, u).def.range >= 40).length;
-    const focus = ranged > 0 && ranged < near.length ? 'furthest' : 'closest';
+    const focus = ranged > 0 && ranged < near.length ? 'rangedFirst' : 'closest';
     if ((t.focus ?? 'closest') !== focus) issue({ type: 'target', group, index, focus });
   }
 }
@@ -139,7 +139,7 @@ function spend(
     value = (value * taste(id)) / (1 + params.diversity * same);
     values[id] = value;
     const needsCrystals = def.crystals > 0 && lodges === 0;
-    if (open > reserved && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(def) ** (threatened ? 0.8 : 0.35));
+    if (open > reserved && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(buildCost(data, s, 'plot', id)) ** (threatened ? 0.8 : 0.35));
   }
 
   // Research and upgrades, worth more the more buildings they affect.
@@ -194,7 +194,8 @@ function spend(
       }
     });
   }
-  if (threatened && s.keep.hp < s.keep.maxHp * 0.9) {
+  // Spare gold also goes into the keep.
+  if ((threatened && s.keep.hp < s.keep.maxHp * 0.9) || s.gold > 900) {
     for (const [upgrade, def] of Object.entries(faction.keep.upgrades)) {
       const level = s.keep.upgrades[upgrade] ?? 0;
       if (level >= def.levels) continue;
@@ -279,10 +280,7 @@ function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
   let stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
-  // Go out for the monsters unless outmatched; holding back would hand them to the enemy.
-  if (game.wave > 0) {
-    if (game.claim) stance = 'advance';
-    else stance = own < foe ? 'hold' : 'advance';
-  }
+  // Waiting at the towers would leave the monsters to the enemy.
+  if (game.wave > 0) stance = 'advance';
   issue({ type: 'stance', stance });
 }

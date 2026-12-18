@@ -36,6 +36,7 @@ const ART: Record<string, string[]> = {
   carry: ['...BBB...', '....y....', '...BBB...', '..BBBBB..', '.BBCCCBB.', '.BCCWCCB.', '.BBCCCBB.', '.BBBBBBB.', '..BBBBB..'],
   thorns: ['....W....', '.W..M..W.', '..M.M.M..', '...MmM...', 'WMMmmmMMW', '...MmM...', '..M.M.M..', '.W..M..W.', '....W....'],
   demolish: ['.........', '.RR...RR.', '.RRR.RRR.', '..RRRRR..', '...RRR...', '..RRRRR..', '.RRR.RRR.', '.RR...RR.', '.........'],
+  repair: ['.MMMMM...', 'MWWWWWM..', '.MMMMMM..', '....By...', '.....By..', '......By.', '.......By', '........B', '.........'],
   well: ['....C....', '...CWC...', '...CWC...', '.C.CWC.C.', 'CWCCWCCWC', 'CWCCWCCWC', 'MMMMMMMMM', '.MmMMmMM.', '.MMMMMMM.'],
   crystal: ['....C....', '...CWC...', '...CWC...', '..CWWCC..', '..CWCCC..', '..CCCCC..', '...CCC...', '...CCC...', '....C....'],
   levelXp: ['.........', '....G....', '...GGG...', '..GGWGG..', '.GG.W.GG.', '....W....', '....G....', '....G....', '.........'],
@@ -43,7 +44,7 @@ const ART: Record<string, string[]> = {
 };
 
 /** Which picture stands for an upgrade or research track, when the id differs. */
-const ALIASES: Record<string, string> = { healPower: 'heal', healSpeed: 'attackSpeed', splashRadius: 'splash', gatherers: 'count' };
+const ALIASES: Record<string, string> = { healPower: 'heal', healSpeed: 'attackSpeed', respawn: 'spawnSpeed', ward: 'plate', splashRadius: 'splash', gatherers: 'count' };
 
 const cache = new Map<string, string>();
 

@@ -9,7 +9,7 @@
     "barracks":  { "name": "Barracks", "unit": "footman", "sprite": "barracks", "gold": 110, "crystals": 0, "hp": 1680, "spawnInterval": 16, "perks": [["veterans", "sharpened"], ["cleave", "secondWind"]] },
     "bulwark":   { "name": "Bulwark Hall", "unit": "shieldbearer", "sprite": "bulwark", "gold": 140, "crystals": 0, "hp": 2400, "spawnInterval": 22, "perks": [["spikedShields", "towerShields"], ["concuss", "stalwart"]] },
     "range":     { "name": "Archery Range", "unit": "archer", "sprite": "range", "gold": 130, "crystals": 0, "hp": 1440, "spawnInterval": 17, "perks": [["piercingShot", "fireArrows"], ["eagleEye", "volley"]] },
-    "den":       { "name": "Wolf Den", "unit": "wolf", "sprite": "den", "gold": 130, "crystals": 35, "hp": 1440, "spawnInterval": 13, "perks": [["packHunters", "feral"], ["shadow", "rend"]] },
+    "den":       { "name": "Wolf Den", "unit": "wolf", "sprite": "den", "gold": 130, "crystals": 0, "hp": 1440, "spawnInterval": 13, "perks": [["packHunters", "feral"], ["shadow", "rend"]] },
     "chapel":    { "name": "Chapel", "unit": "cleric", "sprite": "chapel", "gold": 170, "crystals": 0, "hp": 1520, "spawnInterval": 24, "perks": [["greaterHeal", "swiftPrayer"], ["circle", "farPrayer"]] },
     "magetower": { "name": "Mage Tower", "unit": "pyromancer", "sprite": "magetower", "gold": 210, "crystals": 0, "hp": 1360, "spawnInterval": 25, "perks": [["wildfire", "scorch"], ["frostfire", "focus"]] },
     "forge":     { "name": "Golem Forge", "unit": "golem", "sprite": "forge", "gold": 380, "crystals": 110, "hp": 2200, "spawnInterval": 48, "perks": [["granite", "quake"], ["demolisher", "livingStone"]] },
@@ -31,6 +31,7 @@
       "count": { "look": "banner", "name": "More Gatherers", "text": "+1 gatherer", "levels": 3, "gold": [90, 150, 230], "crystals": [0, 0, 25], "value": 1 },
       "carry": { "look": "crates", "name": "Bigger Sacks", "text": "+50% crystals per load", "levels": 3, "gold": [100, 170, 260], "crystals": [0, 10, 40], "value": 3 },
       "speed": { "look": "smoke", "name": "Swift Boots", "text": "+22% walking speed", "levels": 3, "gold": [80, 130, 200], "crystals": [0, 10, 30], "value": 0.22 },
+      "respawn": { "look": "banner", "name": "Recruiting", "text": "Replaces lost gatherers 35% faster", "levels": 3, "gold": [80, 130, 200], "crystals": [0, 0, 25], "value": 0.35 },
       "hp":    { "look": "bands", "name": "Reinforce", "text": "+45% lodge and gatherer HP", "levels": 3, "gold": [80, 140, 220], "crystals": [0, 0, 25], "value": 0.45 }
     }
   }
