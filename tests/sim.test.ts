@@ -344,6 +344,33 @@ describe('holding and research', () => {
   });
 });
 
+describe('tower targeting and reinforcements', () => {
+  it('shoots whichever enemy the tower is told to', () => {
+    const shot = (focus: 'closest' | 'furthest' | 'mostHp' | 'leastHp') => {
+      const game = createGame(data, { seed: 2 });
+      game.sides[0].gold = 2000;
+      applyCommand(data, game, 0, { type: 'tower', slot: 0, tower: 'arrow' });
+      applyCommand(data, game, 0, { type: 'target', group: 'tower', index: 0, focus });
+      const tower = game.sides[0].towers[0]!;
+      const near = addUnit(game, 1, 'footman', tower.x + 40, tower.y);
+      const far = addUnit(game, 1, 'golem', tower.x + 120, tower.y);
+      step(data, game);
+      const target = game.projectiles.find((p) => p.hit.attackerId === tower.id)!.hit.targetId;
+      return target === near.id ? 'near' : target === far.id ? 'far' : 'other';
+    };
+    expect([shot('closest'), shot('furthest'), shot('mostHp'), shot('leastHp')]).toEqual(['near', 'far', 'far', 'near']);
+  });
+
+  it('calls a promoted, fully researched squad', () => {
+    const game = createGame(data, { seed: 2 });
+    game.sides[0].meter = 500;
+    expect(applyCommand(data, game, 0, { type: 'power', power: 'reinforce', x: 0, y: 0 })).toBe(true);
+    const count = (type: string) => game.units.filter((u) => u.type === type && u.promoted).length;
+    expect([count('footman'), count('shieldbearer'), count('archer')]).toEqual([4, 4, 8]);
+    expect(Object.values(game.units[0].research!).every((level) => level === data.factions.kingdom.research.cost.gold.length)).toBe(true);
+  });
+});
+
 describe('healers and the keep crystal', () => {
   it('never lets a Cleric deal damage', () => {
     const game = createGame(data, { seed: 2 });

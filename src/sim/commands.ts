@@ -2,7 +2,7 @@ import { direction, sideX } from './layout';
 import type { Cost, GameData, LodgeDef, UpgradeDef } from '../data/types';
 import { createStructure } from './create';
 import { structureMaxHp, unitStats } from './stats';
-import type { Game, Side, Stance, Structure } from './types';
+import type { Focus, Game, Side, Stance, Structure } from './types';
 
 export type Group = 'plot' | 'mine' | 'tower' | 'keep';
 
@@ -12,6 +12,7 @@ export type Command =
   | { type: 'tower'; slot: number; tower: string }
   | { type: 'upgrade'; group: Group; index: number; upgrade: string }
   | { type: 'research'; plot: number; track: string }
+  | { type: 'target'; group: 'tower' | 'keep'; index: number; focus: Focus }
   | { type: 'demolish'; group: Exclude<Group, 'keep'>; index: number }
   | { type: 'perk'; plot: number; perk: string }
   | { type: 'stance'; stance: Stance }
@@ -99,6 +100,10 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
       if (level >= cost.gold.length) return no('Fully researched');
       return pay({ gold: cost.gold[level], crystals: cost.crystals[level] });
     }
+    case 'target': {
+      const target = structureAt(game, side, c.group, c.index);
+      return target && (target.kind === 'tower' || target.kind === 'keep') ? { ok: true, cost: FREE } : no('Nothing to aim');
+    }
     case 'demolish':
       return structureAt(game, side, c.group, c.index) ? { ok: true, cost: FREE } : no('Nothing to demolish');
     case 'perk': {
@@ -172,6 +177,9 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
       refreshTrained(data, game, b);
       break;
     }
+    case 'target':
+      structureAt(game, side, c.group, c.index)!.focus = c.focus;
+      break;
     case 'demolish': {
       const target = structureAt(game, side, c.group, c.index)!;
       const back = data.rules.demolishRefund * (target.hp / target.maxHp);
@@ -196,7 +204,7 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
       s.meter -= power.cost;
       s.powerReadyAt[c.power] = game.time + power.cooldown;
       if (power.squad) {
-        reinforce(data, game, side, power.squad);
+        reinforce(data, game, side, power.squad, power.elite ?? false);
         break;
       }
       const field = data.rules.field;
@@ -215,18 +223,21 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
 }
 
 /** A squad that appears in front of the keep. */
-function reinforce(data: GameData, game: Game, side: Side, squad: Record<string, number>) {
+function reinforce(data: GameData, game: Game, side: Side, squad: Record<string, number>, elite: boolean) {
   const s = game.sides[side];
   const dir = direction(side);
   const x = sideX(data, side, data.rules.field.keepX + 40);
   const types = Object.entries(squad).flatMap(([type, n]) => Array<string>(n).fill(type));
   types.forEach((type, i) => {
-    const def = data.factions[s.faction].units[type];
-    const { hp } = unitStats(data, s, { type, level: 1, perks: [], promoted: false });
+    const f = data.factions[s.faction];
+    const def = f.units[type];
+    // An elite squad arrives promoted, with every research track at its highest level.
+    const research = Object.fromEntries((elite ? (f.research.units[type] ?? []) : []).map((track) => [track, f.research.cost.gold.length]));
+    const { hp } = unitStats(data, s, { type, level: 1, perks: [], promoted: elite, research });
     game.units.push({
       id: game.nextId++, side, type, hp, maxHp: hp, radius: def.radius ?? 4,
       x: x - dir * Math.floor(i / 5) * 9, y: 20 + (i % 5) * 15,
-      home: 0, level: 1, perks: [], promoted: false,
+      home: 0, level: 1, perks: [], promoted: elite, research,
       cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
       slowUntil: 0, slowFactor: 0, burnUntil: 0, burnDps: 0, burnHome: 0,
       attackedAt: -99, struckAt: -99, moving: false, facing: dir,

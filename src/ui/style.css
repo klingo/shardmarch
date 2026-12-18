@@ -245,3 +245,20 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 
 /* Readable over both the filled and the empty part of the bar. */
 .meter.full #meterText { color: #fff; text-shadow: 1px 1px 0 #1a1423, -1px -1px 0 #1a1423, 1px -1px 0 #1a1423, -1px 1px 0 #1a1423; }
+
+#labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#labels span {
+  position: absolute; transform: translate(-50%, -100%); white-space: nowrap;
+  padding: 0 4px; font-size: 10px; color: var(--crystal); background: rgba(26, 20, 35, 0.75);
+}
+#labels b { color: #ffe27a; }
+
+#panel .grid .break { flex-basis: 100%; height: 0; }
+#panel .cmd.icons > i { font-style: normal; white-space: nowrap; }
+.focus { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.focus span { color: var(--dim); }
+.focus button { font-size: 11px; padding: 2px 8px; }
+.unitline { display: flex; align-items: baseline; gap: 8px; margin: 5px 0 3px; }
+#panel .unitline h4 { margin: 0; white-space: nowrap; }
+#panel .live .dps b { color: var(--gold); font-size: 14px; }
+#panel .live .rate { color: var(--text); }

@@ -143,6 +143,8 @@ export interface PowerDef {
   cooldown: number;
   /** Units a reinforcement brings. */
   squad?: Record<string, number>;
+  /** The squad arrives promoted and fully researched. */
+  elite?: boolean;
   radius: number;
   amount: number;
   delay?: number;

@@ -7,6 +7,9 @@ export type Owner = Side | typeof HORDE;
 export type Stance = 'advance' | 'hold' | 'charge';
 export type StructureKind = 'spawner' | 'lodge' | 'mine' | 'tower' | 'keep';
 
+/** Which enemy in range a tower or keep shoots at. */
+export type Focus = 'closest' | 'furthest' | 'mostHp' | 'leastHp';
+
 export interface Structure {
   id: number;
   kind: StructureKind;
@@ -28,6 +31,10 @@ export interface Structure {
   perks: string[];
   /** Unit research bought at this building, by track. */
   research: Record<string, number>;
+  /** Towers and keeps only; the closest enemy unless chosen otherwise. */
+  focus?: Focus;
+  /** Damage and healing done so far by this structure or the units it trained. */
+  output: number;
 }
 
 export interface Unit {

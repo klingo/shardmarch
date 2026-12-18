@@ -31,7 +31,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Icons over text** (2026-12-18): attack and armor types, stats and upgrades are pixel icons; names move to tooltips. Perk choices keep their names.
 - **Counter guide** (2026-12-18): the "?" button or V, and each unit's card, show what beats what.
 
-- **Commander meter is a catch-up mechanic** (2026-12-18, replaces filling by kills): it fills when you lose units or buildings to units, towers or monsters, never to powers. It holds 500; each power has a cost and its own cooldown. **Reinforcements** (R, 250) brings 6 Footmen and 4 Archers to the keep and is refused if that would pass the unit cap.
+- **Commander meter is a catch-up mechanic** (2026-12-18, replaces filling by kills): it fills when you lose units or buildings to units, towers or monsters, never to powers. It holds 500; each power has a cost and its own cooldown. **Reinforcements** (R, 250) brings a squad to the keep (see below) and is refused if that would pass the unit cap.
 - The Wolf Den costs crystals, and Dire Wolves were weakened until Footmen beat them (2026-12-18). Keep at least one gold-only counter to every gold-only unit.
 - Towers are dearer and stronger, and their upgrades cost gold only (2026-12-18).
 - A free crystal trickle from the keep was tried and removed as too strong (2026-12-18). The Crystal Well upgrade that followed was replaced by the **Keep Crystal** (500 gold): a deposit between the Gold Mines, safe from everything, which brings one extra gatherer to the first lodge.
@@ -45,6 +45,11 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Faster, more fragile units with stronger upgrades** (2026-12-18): shorter training times, lower unit health and damage, unit cap 65, larger upgrade steps.
 - **Hold means come home first**: units beyond the defence line walk back without fighting.
 - Crystals show the player's gatherers and the room there; unit buildings show a training bar; a selected tower or keep lists all its stats.
+
+- **Towers and the keep can be told whom to shoot** (2026-12-18): closest (default), furthest, most health or least health, so ranged attackers behind a front line can be reached. The AI leaves its towers on closest.
+- **Reinforcements** (2026-12-18): 4 Footmen, 4 Shieldbearers and 8 Archers, promoted and fully researched.
+- **Panels show all stats** of every building and its unit, with DPS (HPS for Clerics) per unit and the damage or healing actually done over the last 10 seconds.
+- The training bar is a thin line that is never hidden behind buildings, crystal labels are small page text, and the Keep Crystal upgrade has its own row with icons.
 
 ## Technical
 
@@ -69,7 +74,7 @@ Simulated, so only an indication of how it plays for a person.
 
 | Matchup | First side wins |
 |---|---|
-| Hard vs Normal (60 matches) | 93% |
+| Hard vs Normal (200 matches) | 92% |
 | Normal vs Easy (60 matches) | 100% |
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |

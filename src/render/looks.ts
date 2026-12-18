@@ -116,21 +116,6 @@ export function drawUnitDecor(c: Ctx, look: Look, b: Box) {
   }
 }
 
-const DIGITS: Record<string, string> = {
-  '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001011001111', '4': '101101111001001',
-  '5': '111100111001111', '6': '111100111101111', '7': '111001001010010', '8': '111101111101111', '9': '111101111001111',
-  '/': '001001010100100', '+': '000010111010000',
-};
-
-/** A small count such as "2/3", centred above a point. */
-export function drawNumbers(c: Ctx, text: string, x: number, y: number, color: string) {
-  const left = x - Math.floor((text.length * 4 - 1) / 2);
-  rect(c, P.K, left - 2, y - 2, text.length * 4 + 3, 9);
-  [...text].forEach((ch, i) => {
-    for (let n = 0; n < 15; n++) if (DIGITS[ch]?.[n] === '1') rect(c, color, left + i * 4 + (n % 3), y + Math.floor(n / 3), 1, 1);
-  });
-}
-
 /** Marks a promoted unit. */
 export function drawStar(c: Ctx, x: number, y: number) {
   const rows = ['...K...', '..KYK..', 'KKKYKKK', 'KYYYYYK', '.KYYYK.', '.KYKYK.', '.KK.KK.'];

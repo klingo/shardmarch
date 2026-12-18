@@ -4,7 +4,7 @@ import { depositPosition, slotPosition } from '../sim/layout';
 import { statsOfUnit } from '../sim/stats';
 import { type Game, type GameEvent, HORDE, type Owner, type Side, type Structure, type StructureKind, type Unit } from '../sim/types';
 import { buildingSprite } from './buildings';
-import { drawBehindUnit, drawNumbers, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
+import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
 import { PALETTE as P, unitSprite } from './sprites';
 
 export type SlotGroup = 'plot' | 'mine' | 'tower' | 'keep';
@@ -61,6 +61,7 @@ export class Renderer {
   private rings: Ring[] = [];
   private shake = 0;
   private clock = 0;
+  private labels?: HTMLElement;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -201,11 +202,14 @@ export class Renderer {
       }
     }
     for (const deposit of this.deposits(game)) {
-      scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, deposit.rich, deposit.label) });
+      scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, deposit.rich) });
     }
     for (const u of game.units) if (visible(u.x)) scene.push({ y: u.y, draw: () => this.drawUnit(game, u) });
     scene.sort((a, b) => a.y - b.y);
     for (const item of scene) item.draw();
+    // Drawn after everything on the ground, so no building hides them.
+    this.drawTraining(game, visible);
+    this.placeLabels(game, cam);
 
     this.drawZones(game);
     this.drawProjectiles(game);
@@ -394,14 +398,6 @@ export class Renderer {
       c.fillRect(s.x - 1, y - 12 + up, 3, 5);
       c.fillRect(s.x - 1, y - 6 + up, 3, 2);
     }
-    // How far the next unit is along.
-    if (s.kind === 'spawner') {
-      const done = Math.min(1, s.timer / faction.spawners[s.type].spawnInterval);
-      c.fillStyle = P.K;
-      c.fillRect(x + 3, y + image.height + 4, image.width - 6, 4);
-      c.fillStyle = '#ffd23f';
-      c.fillRect(x + 4, y + image.height + 5, Math.round((image.width - 8) * done), 2);
-    }
     if (s.kind !== 'mine' && s.hp < s.maxHp) this.bar(s.x, y - 3, s.kind === 'keep' ? 50 : 24, s.hp / s.maxHp, s.side);
   }
 
@@ -478,10 +474,45 @@ export class Renderer {
     return list;
   }
 
-  private drawCrystals(x: number, y: number, rich: boolean, label: string[]) {
-    // Gatherers at work against the room there, and below it the crystals each load brings.
-    const top = Math.round(this.depthY(y)) - (rich ? 42 : 34);
-    label.forEach((line, i) => drawNumbers(this.ctx, line, Math.round(x), top + i * 9, i ? '#ffe27a' : P.C));
+  /** A thin line under each unit building: how far the next unit is along. */
+  private drawTraining(game: Game, visible: (x: number) => boolean) {
+    const c = this.ctx;
+    for (const side of game.sides) {
+      const faction = this.data.factions[side.faction];
+      for (const s of side.plots) {
+        if (s?.kind !== 'spawner' || !visible(s.x)) continue;
+        const x = Math.round(s.x) - 8;
+        const y = Math.round(this.depthY(s.y)) + 7;
+        c.fillStyle = 'rgba(26,20,35,0.55)';
+        c.fillRect(x, y, 16, 1);
+        c.fillStyle = '#e8d27a';
+        c.fillRect(x, y, Math.round(16 * Math.min(1, s.timer / faction.spawners[s.type].spawnInterval)), 1);
+      }
+    }
+  }
+
+  /** Crystal counts are page text, which can be much smaller than the game's pixels. */
+  private placeLabels(game: Game, cam: number) {
+    if (!this.labels) {
+      this.labels = document.createElement('div');
+      this.labels.id = 'labels';
+      this.canvas.after(this.labels);
+    }
+    const list = this.deposits(game).filter((d) => d.label.length);
+    while (this.labels.children.length < list.length) this.labels.append(document.createElement('span'));
+    [...this.labels.children].forEach((el, i) => {
+      const span = el as HTMLElement;
+      const d = list[i];
+      span.hidden = !d;
+      if (!d) return;
+      const html = `${d.label[0]} <b>${d.label[1]}</b>`;
+      if (span.innerHTML !== html) span.innerHTML = html;
+      span.style.left = `${(d.x - cam) * this.scale}px`;
+      span.style.top = `${(this.depthY(d.y) - (d.rich ? 24 : 18)) * this.scale}px`;
+    });
+  }
+
+  private drawCrystals(x: number, y: number, rich: boolean) {
     const c = this.ctx;
     const base = Math.round(this.depthY(y));
     const shards = rich ? [[-12, 14], [-5, 22], [3, 17], [10, 12], [-1, 9]] : [[-8, 9], [-2, 14], [5, 8]];

@@ -3,7 +3,7 @@ import { refreshTrained } from './commands';
 import { depositPosition, direction, sideX } from './layout';
 import { random } from './rng';
 import { defenseStats, statsOfUnit, unitStats, type UnitStats } from './stats';
-import { type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone } from './types';
+import { type Focus, type Game, type Hit, HORDE, type Owner, type Side, type Structure, type Unit, type Zone } from './types';
 
 export const STRUCTURE_RADIUS = { keep: 24, tower: 8, spawner: 17, lodge: 17, mine: 14 } as const;
 const UNIT_RADIUS = 4;
@@ -244,6 +244,8 @@ function applyStatus(frame: Frame, u: Unit, stats: UnitStats) {
   if (stats.regen) u.hp = Math.min(u.maxHp, u.hp + stats.regen * frame.dt);
   if (u.burnUntil > frame.game.time) {
     u.hp -= u.burnDps * frame.dt;
+    const source = frame.structureById.get(u.burnHome);
+    if (source) source.output += u.burnDps * frame.dt;
     frame.lastHit.set(u.id, u.burnHome);
   }
 }
@@ -369,7 +371,10 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
   for (const a of hurt) {
     const amount = Math.min(heal.amount, a.maxHp - a.hp);
     a.hp += amount;
-    if (home) home.xp += amount * frame.data.rules.veterancy.xpPerHeal;
+    if (home) {
+      home.xp += amount * frame.data.rules.veterancy.xpPerHeal;
+      home.output += amount;
+    }
     frame.game.events.push({ type: 'heal', side: u.side, x: a.x, y: a.y });
   }
 }
@@ -430,6 +435,14 @@ function shoot(frame: Frame, kind: string, x: number, y: number, target: { x: nu
   game.events.push({ type: 'shot', side: hit.side, x, y, kind });
 }
 
+type Prey = { e: Unit; dist: number };
+const FOCUS_ORDER: Record<Focus, (a: Prey, b: Prey) => number> = {
+  closest: (a, b) => a.dist - b.dist,
+  furthest: (a, b) => b.dist - a.dist,
+  mostHp: (a, b) => b.e.hp - a.e.hp,
+  leastHp: (a, b) => a.e.hp - b.e.hp,
+};
+
 function runDefenses(frame: Frame) {
   const { data, game, dt } = frame;
   for (const list of frame.structures) {
@@ -442,7 +455,7 @@ function runDefenses(frame: Frame) {
       const prey = foes(frame, d.side)
         .map((e) => ({ e, dist: Math.hypot(e.x - d.x, e.y - d.y) }))
         .filter((p) => p.e.hp > 0 && p.dist <= reach && !sheltered(data, p.e))
-        .sort((a, b) => a.dist - b.dist)
+        .sort((a, b) => FOCUS_ORDER[d.focus ?? 'closest'](a, b) || a.dist - b.dist)
         .slice(0, stats.targets);
       if (!prey.length) continue;
       d.cooldown = stats.attackInterval;
@@ -516,6 +529,9 @@ function credit(frame: Frame, hit: Hit, damage: number) {
   stats.unitDamage[hit.unitType] = (stats.unitDamage[hit.unitType] ?? 0) + damage;
   const home = frame.structureById.get(hit.home);
   if (home) home.xp += damage * frame.data.rules.veterancy.xpPerDamage;
+  // Towers and keeps have no home; their shots carry their own id.
+  const source = home ?? frame.structureById.get(hit.attackerId);
+  if (source) source.output += damage;
 }
 
 function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number) {

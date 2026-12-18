@@ -37,6 +37,8 @@ const ART: Record<string, string[]> = {
   thorns: ['....W....', '.W..M..W.', '..M.M.M..', '...MmM...', 'WMMmmmMMW', '...MmM...', '..M.M.M..', '.W..M..W.', '....W....'],
   demolish: ['.........', '.RR...RR.', '.RRR.RRR.', '..RRRRR..', '...RRR...', '..RRRRR..', '.RRR.RRR.', '.RR...RR.', '.........'],
   well: ['....C....', '...CWC...', '...CWC...', '.C.CWC.C.', 'CWCCWCCWC', 'CWCCWCCWC', 'MMMMMMMMM', '.MmMMmMM.', '.MMMMMMM.'],
+  crystal: ['....C....', '...CWC...', '...CWC...', '..CWWCC..', '..CWCCC..', '..CCCCC..', '...CCC...', '...CCC...', '....C....'],
+  levelXp: ['.........', '....G....', '...GGG...', '..GGWGG..', '.GG.W.GG.', '....W....', '....G....', '....G....', '.........'],
   air: ['.........', 'WW.....WW', 'WWW...WWW', '.WWW.WWW.', '..WWWWW..', '...WMW...', '....M....', '.........', '.........'],
 };
 

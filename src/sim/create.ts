@@ -18,7 +18,7 @@ export function createStructure(
     upgrades: {},
     spent: { gold: 0, crystals: 0 },
     timer: 0, cooldown: 0, attackedAt: -99,
-    xp: 0, level: 1, perks: [], research: {},
+    xp: 0, level: 1, perks: [], research: {}, output: 0,
   };
 }
 
