@@ -467,6 +467,7 @@ export class Hud {
     const share = (at: number) => Math.max(0, Math.min(1, (at - field.keepX) / (field.width - 2 * field.keepX)));
     const invaded = game.wave > 0 && monsters.length > 0;
     const horde = $('frontHorde');
+    horde.dataset.claim = game.claim ? String(game.claim.side) : '';
     horde.hidden = !invaded;
     $('frontMark').hidden = invaded;
     if (invaded) {
@@ -488,17 +489,25 @@ export class Hud {
     }
   }
 
-  /** How strong the monsters are now, and when they grow next. */
+  /** How strong the monsters are, both claim bars, and who commands them. */
   private invasion(game: Game) {
     const inv = this.data.invasion;
     const box = $('invasion');
     box.hidden = !game.wave;
     if (!game.wave) return;
-    const next = inv.start + game.wave * inv.interval - game.time;
     const times = (growth: number) => (growth ** (game.wave - 1)).toFixed(1);
     $('invasionLevel').textContent = `INVASION LEVEL ${game.wave}`;
-    $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)} · next in ${Math.max(0, Math.ceil(next))}s`;
-    $('invasionFill').style.width = `${Math.max(0, Math.min(1, 1 - next / inv.interval)) * 100}%`;
+    $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)}`;
+    for (const side of [0, 1] as const) {
+      const points = game.claimPoints[side];
+      $(`claim${side}`).style.width = `${(points / inv.goal) * 100}%`;
+      $(`points${side}`).textContent = `${Math.floor(points)}/${inv.goal}`;
+    }
+    const claim = game.claim;
+    const left = claim?.until == null ? 'for good' : `for ${Math.max(0, Math.ceil(claim.until - game.time))}s`;
+    const text = !claim ? 'Kill monsters with your units to claim them' : `${claim.side === 0 ? 'YOUR' : "THE ENEMY'S"} MONSTERS ${left}`;
+    $('claimState').textContent = text;
+    box.dataset.claim = claim ? String(claim.side) : '';
   }
 
   /** A short suggestion for new players during the early game. */

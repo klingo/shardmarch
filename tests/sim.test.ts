@@ -141,25 +141,96 @@ describe('base layout', () => {
 });
 
 describe('invasion', () => {
-  it('sends equal waves both ways that grow stronger', () => {
+  const begin = () => {
     const game = createGame(data, { seed: 3 });
     game.time = data.invasion.start;
     step(data, game);
-    const wave = (march: number) => game.units.filter((u) => u.side === 2 && u.march === march);
-    expect(game.wave).toBe(1);
-    expect(wave(1).length).toBeGreaterThan(0);
-    expect(wave(1).map((u) => u.type)).toEqual(wave(-1).map((u) => u.type));
-    const first = wave(1)[0].maxHp;
-    game.time += data.invasion.interval;
-    step(data, game);
-    expect(game.units.filter((u) => u.side === 2 && u.wave === 2 && u.type === wave(1)[0].type)[0].maxHp).toBeGreaterThan(first);
+    return game;
+  };
+  const monsters = (game: Game) => game.units.filter((u) => u.side === 2);
+  const middle = data.rules.field.width / 2;
+
+  it('nests in the middle and stays there', () => {
+    const game = begin();
+    run(game, 20);
+    expect(monsters(game).length).toBeGreaterThan(0);
+    for (const u of monsters(game)) expect(Math.abs(u.x - middle)).toBeLessThan(60);
   });
 
-  it('brings down an undefended side long before the safety limit', () => {
-    const game = createGame(data, { seed: 3 });
-    game.time = data.invasion.start;
+  it('cannot be shot safely from out of its reach', () => {
+    const game = begin();
+    const archer = addUnit(game, 0, 'archer', middle - 210);
+    archer.perks = ['eagleEye'];
+    archer.research = { range: 3 };
+    archer.level = 3;
+    archer.hp = archer.maxHp = 5000;
+    run(game, 15);
+    expect(archer.hp).toBeLessThan(5000);
+  });
+
+  it('sends the next wave only once most of the last one is dead', () => {
+    const game = begin();
+    game.time += data.invasion.interval * 2;
+    step(data, game);
+    expect(game.wave).toBe(1);
+    for (const u of monsters(game).slice(0, Math.ceil(game.waveSize * 0.7))) u.hp = 0;
+    run(game, 1);
+    expect(game.wave).toBe(2);
+  });
+
+  it('gives claim points for kills by units, not by towers', () => {
+    const game = begin();
+    game.sides[0].gold = 2000;
+    applyCommand(data, game, 0, { type: 'tower', slot: 1, tower: 'arrow' });
+    const tower = game.sides[0].towers[1]!;
+    const stray = monsters(game)[0];
+    stray.x = tower.x + 30;
+    stray.y = tower.y;
+    stray.hp = 1;
+    run(game, 2);
+    expect(stray.hp).toBeLessThanOrEqual(0);
+    expect(game.claimPoints[0]).toBe(0);
+    const prey = monsters(game)[0];
+    prey.hp = 1;
+    addUnit(game, 0, 'footman', prey.x - 8, prey.y);
+    run(game, 2);
+    expect(game.claimPoints[0]).toBeGreaterThan(0);
+  });
+
+  it('hands the monsters to the side that fills its bar, for a limited time', () => {
+    const game = begin();
+    game.claimPoints = [data.invasion.goal, 40];
+    step(data, game);
+    expect(game.claim).toMatchObject({ side: 0, stage: 1 });
+    run(game, 20);
+    expect(monsters(game).some((u) => u.x > middle + 100)).toBe(true);
+    game.time = game.claim!.until!;
+    step(data, game);
+    expect(game.claim).toBeNull();
+    expect(game.claimPoints).toEqual([0, 40]);
+  });
+
+  it('keeps the claim for good on the third stage', () => {
+    const game = begin();
+    game.claims = 2;
+    game.claimPoints = [0, data.invasion.goal];
+    step(data, game);
+    expect(game.claim).toMatchObject({ side: 1, stage: 3, until: null });
     while (game.winner === null) step(data, game);
-    expect(game.time).toBeLessThan(data.invasion.start + 600);
+    expect(game.winner).toBe(1);
+  });
+
+  it('locks the far crystals to whoever does not command the monsters', () => {
+    const game = rich();
+    for (const plot of [0, 1, 2, 3]) applyCommand(data, game, 0, { type: 'build', plot, building: 'lodge' });
+    game.time = data.invasion.start;
+    run(game, 40);
+    const gatherers = game.units.filter((u) => u.gather);
+    expect(gatherers.some((u) => u.gather!.phase === 'wait')).toBe(true);
+    for (const u of gatherers) {
+      if (u.gather!.phase !== 'wait') expect(u.gather!.deposit).toBe('home');
+      expect(u.x).toBeLessThan(middle);
+    }
   });
 });
 

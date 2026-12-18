@@ -1,5 +1,6 @@
 import type { GameData } from '../data/types';
 import { pendingPerks } from '../sim/commands';
+import { isFoe } from '../sim/invasion';
 import { random } from '../sim/rng';
 import { type Brain, freeSlot } from './brain';
 
@@ -43,7 +44,7 @@ export function easyBrain(data: GameData, seed: number): Brain {
         }
       }
 
-      const enemies = game.units.filter((u) => u.side !== side);
+      const enemies = game.units.filter((u) => isFoe(game, side, u.side));
       if (enemies.length && random(rng) < cfg.powerChance) {
         const target = enemies[Math.floor(random(rng) * enemies.length)];
         const power = Object.keys(faction.powers).find((p) => s.meter >= faction.powers[p].cost && faction.powers[p].kind !== 'healRain');

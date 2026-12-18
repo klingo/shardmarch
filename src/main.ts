@@ -230,7 +230,7 @@ const SCREENS: Record<string, () => void> = {
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
         <li>Switch your army between Advance, Hold and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes monsters pour from the middle of the field and attack both sides, stronger with every wave. Outlast your opponent.</li>
+        <li>After ${data.invasion.start / 60} minutes monsters nest in the middle and shut down the far crystals. Kill them with your units to fill your claim bar: the first to fill it commands them. The first claim lasts ${data.invasion.durations[0]}s, the second ${data.invasion.durations[1]}s, the third for good.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
@@ -467,11 +467,17 @@ function advance(dt: number) {
     renderer.addEvents(game.events);
     if (!warned && game.time >= data.invasion.start - data.invasion.warning) {
       warned = true;
-      alarm('Something stirs...', `Monsters break through in ${data.invasion.warning} seconds`);
+      alarm('Something stirs...', `Monsters gather in the middle in ${data.invasion.warning} seconds`);
     }
     for (const e of game.events) {
       if (e.type === 'wave' && e.wave > 1) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
-      if (e.type === 'wave' && e.wave === 1) alarm('SHARD INVASION!', 'Monsters attack both sides, stronger with every wave. Outlast your enemy!');
+      if (e.type === 'wave' && e.wave === 1) alarm('SHARD INVASION!', 'Kill the monsters with your units to claim them for your side!');
+      if (e.type === 'claim') {
+        const lasts = data.invasion.durations[e.stage - 1];
+        const time = lasts ? `for ${lasts} seconds` : 'for good';
+        alarm(e.side === 0 ? 'THE MONSTERS ARE YOURS!' : 'THE ENEMY CLAIMED THE MONSTERS!', e.side === 0 ? `They march with you ${time}.` : `They march on you ${time}.`);
+      }
+      if (e.type === 'release') toast('The monsters are wild again');
       // Only what is on screen can be heard.
       if (e.x < renderer.camera - 40 || e.x > renderer.camera + renderer.width + 40) continue;
       if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup') play(e.type);

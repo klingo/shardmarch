@@ -67,7 +67,7 @@ export function validate(data: GameData): string[] {
   };
 
   const { invasion } = data;
-  num(invasion, ['start', 'warning', 'interval'], 'invasion');
+  num(invasion, ['start', 'warning', 'interval', 'respawnBelow', 'goal', 'boost', 'leash'], 'invasion');
   num(invasion.count, ['base', 'perWave', 'max'], 'invasion.count');
   num(invasion.growth, ['hp', 'attack'], 'invasion.growth');
   for (const [id, u] of Object.entries(invasion.units)) {

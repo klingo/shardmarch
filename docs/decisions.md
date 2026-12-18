@@ -26,7 +26,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - Factions may be added later with their own units, buildings and stats. Only one ships.
 - All stats in JSON; a game simulator for tuning and for checking factions.
 
-- **Shard Invasion** (2026-12-18, replaces the Shardstorm, which ended in draws): from minute 10, monster waves come out of a rift in the middle, identical towards both sides and stronger each wave, until one keep falls. Announced 60 seconds ahead and with a large centre-screen alert. Monsters pay no gold bounty.
+- **Shard Invasion** (2026-12-18, replaces the Shardstorm, which ended in draws): from minute 10 (adjustable), monsters come out of a rift in the middle, announced 60 seconds ahead and with a large centre-screen alert. Monsters pay no gold bounty. How they behave is described under Fight for the Rift.
 - Tower slots are staggered so they can be clicked (2026-12-18).
 - **Icons over text** (2026-12-18): attack and armor types, stats and upgrades are pixel icons; names move to tooltips. Perk choices keep their names.
 - **Counter guide** (2026-12-18): the "?" button or V, and each unit's card, show what beats what.
@@ -38,7 +38,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Crystals are worth more the farther out they are** (2026-12-18, the home crystals felt too weak next to the Keep Crystal). Crystals per load: keep 2, home 6, centre 18, enemy 24, so income per gatherer roughly doubles from keep to home to centre (about 0.15, 0.27 and 0.5 per second without upgrades). Each crystal shows its load, and crystal prices went up by about a quarter.
 - **Clerics only heal**; they deal no damage (2026-12-18). The Smite perk became Far Prayer (healing reach).
 - A maxed upgrade says "MAX" and keeps the button size.
-- The invasion starts at minute 10 and grows more slowly than first built; a badge shows its level, strength and time to the next. The front-line bar has a purple stretch where the monsters are (2026-12-18).
+- The invasion's badge shows its level, strength, both claim bars and who commands the monsters. The front-line bar has a stretch where the monsters are, in the commander's colour once claimed.
 - Level-up perk choices appear beside the upgrade buttons, which have a fixed width.
 
 - **Research belongs to the building it was bought at** (2026-12-18, replaces research applying to every unit of a type). It is correspondingly cheaper.
@@ -58,6 +58,9 @@ Newest changes go into the section they belong to; note the date when a decision
 - Hard switches its towers and keep to Furthest when ranged attackers stand behind a front line; Easy and Normal do not.
 - Golem Forge costs 380 gold and 110 crystals. The AI keeps one plot free for its Gatherer Lodge (Normal used to fill all ten and never gathered).
 
+- **Invasion: Fight for the Rift** (2026-12-18, replaces waves walking to both keeps, which rewarded staying home and decided every match). Monsters nest in the middle and only defend it; their ranged attackers outreach every unit so they cannot be kited. A new wave comes once two thirds of the last are dead. Each side has a claim bar, filled only by monsters its units kill (not towers, keep or powers). The first full bar commands the monsters: stage 1 for 90 s, stage 2 for 180 s with stronger monsters, stage 3 for good with further waves. After a claim the winner's bar empties and the loser keeps its progress.
+- **Far crystals are locked** during the invasion to whoever does not command the monsters: gatherers stay on their own half and wait at the lodge if there is no room.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -72,7 +75,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - Keeps fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes.
 - Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. Their numbers are in `src/data/invasion.json`. `hardEnd` (30 minutes) is only a safety limit.
 - Unit-wise counters are not hand-written: `src/sim/duel.ts` fights equally valuable groups and reads off the result, so they follow the stats.
-- Normal and Hard hold at their towers once the invasion starts, and count monsters in their counter-picking shortly before. Without this, an opponent with no army could win by waiting behind towers.
+- Hard goes out for wild monsters unless its army is the weaker one, and advances during any claim (holding back lost it matches). Normal always advances. They count monsters in their counter-picking shortly before.
 - Monsters deal mostly crush and magic damage; with blade damage, plate-armoured single-building armies (Footmen, Shieldbearers) won most matches.
 
 ## Current balance
@@ -90,7 +93,7 @@ Hard against Normal typically takes 15 minutes. Against Easy or the scripted opp
 
 ## Open items
 
-- **Invasion needs a redesign** (playtest 2026-12-18): it rewards holding the army at home and recent matches were all decided by it, not by regular play. Proposals were requested; none chosen yet.
+- **Fight for the Rift** is new and untested by a person: how soon claims come, whether claim lengths feel right, whether the nest feels like a wall.
 
 - From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the invasion feels fair and exciting, whether the icons are understandable, whether being pushed back to the towers is now recoverable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.

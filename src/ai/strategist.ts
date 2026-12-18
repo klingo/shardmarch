@@ -2,9 +2,10 @@ import { defenseStats, statsOfUnit } from '../sim/stats';
 import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
 import { type Command, pendingPerks, quote, upgradesFor } from '../sim/commands';
+import { isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
-import type { Game, Side, Stance, Unit } from '../sim/types';
+import { type Game, HORDE, type Side, type Stance, type Unit } from '../sim/types';
 import { type Brain, count, freeSlot, type Issue } from './brain';
 import { armyProfile, armyValue, baseStats, damagePerSecond, matchup, type Profile, spawnerStrength, toughness } from './evaluate';
 
@@ -48,7 +49,7 @@ function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
   for (const { t, group, index } of defenses) {
     if (!t) continue;
     const reach = defenseStats(data, game, t).range + STRUCTURE_RADIUS[t.kind];
-    const near = game.units.filter((u) => u.side !== side && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) <= reach);
+    const near = game.units.filter((u) => isFoe(game, side, u.side) && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) <= reach);
     const ranged = near.filter((u) => statsOfUnit(data, game, u).def.range >= 40).length;
     const focus = ranged > 0 && ranged < near.length ? 'furthest' : 'closest';
     if ((t.focus ?? 'closest') !== focus) issue({ type: 'target', group, index, focus });
@@ -108,7 +109,7 @@ function spend(
 
   const wantedMines = Math.min(params.maxMines, params.startMines + Math.floor(game.time / params.mineEvery));
   const dir = direction(side);
-  const threatened = game.units.some((u) => u.side !== side && (u.x - sideX(data, side, data.rules.field.homeCrystalX)) * dir < 0);
+  const threatened = game.units.some((u) => isFoe(game, side, u.side) && (u.x - sideX(data, side, data.rules.field.homeCrystalX)) * dir < 0);
   if (mines < wantedMines && (spawners >= 2 || mines === 0) && !threatened) add({ type: 'mine', slot: freeSlot(s.mines) }, 100);
   if (plot >= 0 && lodges < 1 && game.time >= params.lodgeAt && spawners >= 3) add({ type: 'build', plot, building: 'lodge' }, 90);
   if (plot >= 0 && lodges >= 1 && lodges < params.maxLodges && spawners >= 6 && s.crystals < 30 && game.time > params.lodgeAt * 3) {
@@ -245,7 +246,7 @@ export function bestCluster(units: Unit[], radius: number, weigh: (u: Unit) => n
 function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params: StrategistParams) {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
-  const foes = game.units.filter((u) => u.side !== side && !u.gather);
+  const foes = game.units.filter((u) => isFoe(game, side, u.side) && !u.gather);
   const own = game.units.filter((u) => u.side === side && !u.gather);
   const valueOf = (u: Unit) => statsOfUnit(data, game, u).def.value;
   // Reinforcements are kept for when the enemy is at the door.
@@ -257,7 +258,8 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
       continue;
     }
     if (power.kind === 'meteor') {
-      const c = bestCluster(foes, power.radius, valueOf);
+      // A meteor on the wild nest would only waste claim points.
+      const c = bestCluster(foes.filter((u) => u.side !== HORDE || game.claim), power.radius, valueOf);
       if (c.count < params.meteorMin) continue;
       // Aim ahead of the marching group.
       const lead = params.smartStance ? -direction(side) * (power.delay ?? 0) * 15 : 0;
@@ -276,7 +278,11 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
 function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
-  // Once monsters pour in, whoever stays with their towers lasts longer.
-  const stance: Stance = game.wave > 0 || own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
+  let stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
+  // Go out for the monsters unless outmatched; holding back would hand them to the enemy.
+  if (game.wave > 0) {
+    if (game.claim) stance = game.claim.side === side ? 'advance' : 'advance';
+    else stance = own < foe ? 'hold' : 'advance';
+  }
   issue({ type: 'stance', stance });
 }

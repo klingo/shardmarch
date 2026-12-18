@@ -1,5 +1,6 @@
 import type { GameData } from '../data/types';
 import type { DepositId } from '../data/types';
+import { farCrystalsLocked } from '../sim/invasion';
 import { depositPosition, slotPosition } from '../sim/layout';
 import { statsOfUnit } from '../sim/stats';
 import { type Game, type GameEvent, HORDE, type Owner, type Side, type Structure, type StructureKind, type Unit } from '../sim/types';
@@ -345,9 +346,11 @@ export class Renderer {
   }
 
   private team(game: Game, side: Owner): [string, string] {
-    if (side === HORDE) return this.data.invasion.color;
-    const colors = this.data.factions[game.sides[side].faction].teamColors;
-    return side === 0 ? colors.left : colors.right;
+    // Claimed monsters wear their commander's colours.
+    const owner = side === HORDE ? game.claim?.side : side;
+    if (owner === undefined) return this.data.invasion.color;
+    const colors = this.data.factions[game.sides[owner].faction].teamColors;
+    return owner === 0 ? colors.left : colors.right;
   }
 
   private drawStructure(game: Game, s: Structure) {
@@ -428,6 +431,12 @@ export class Renderer {
     const y = Math.round(ground - h + 2 - float);
     c.fillStyle = 'rgba(20,20,30,0.3)';
     c.fillRect(Math.round(u.x - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
+    // Claimed monsters stand on their commander's colour.
+    const commander = u.side === HORDE ? game.claim?.side : undefined;
+    if (commander !== undefined) {
+      c.fillStyle = this.team(game, commander)[0];
+      c.fillRect(Math.round(u.x - w / 2), Math.round(ground), w, 2);
+    }
     const box = { x, y, w, h, ground: Math.round(ground), facing: u.facing, id: u.id, moving: u.moving, clock: this.clock };
     drawBehindUnit(c, look, box);
     c.drawImage(sprite.frames[step], x, y, w, h);
@@ -444,7 +453,7 @@ export class Renderer {
       c.fillStyle = 'rgba(255,255,255,0.6)';
       c.fillRect(Math.round(u.x) - 2, y + Math.round(h / 2) - 2, 4, 4);
     }
-    if (u.hp < u.maxHp) this.bar(u.x, y - 3, Math.max(8, w - 4), u.hp / u.maxHp, u.side);
+    if (u.hp < u.maxHp) this.bar(u.x, y - 3, Math.max(8, w - 4), u.hp / u.maxHp, commander ?? u.side);
     if (u.promoted) drawStar(c, Math.round(u.x), y - 8);
     if (u.gather?.carry) {
       c.fillStyle = P.C;
@@ -460,6 +469,7 @@ export class Renderer {
     const sacks = Math.max(0, ...s.plots.map((b) => (b?.kind === 'lodge' ? (b.upgrades.carry ?? 0) : 0)));
     const load = lodge.carry + sacks * lodge.upgrades.carry.value;
     const label = (id: DepositId) => {
+      if ((id === 'rich' || id === 'enemy') && farCrystalsLocked(game, 0)) return ['locked', ''];
       const d = lodge.deposits.find((x) => x.id === id)!;
       const used = game.units.filter((u) => u.side === 0 && u.gather?.deposit === id).length;
       return [`${used}/${d.limit}`, `+${Math.round(load * d.carryMultiplier)}`];
@@ -643,6 +653,7 @@ export class Renderer {
       for (const u of game.units) if (u.side === side) c.fillRect(mx(u.x) - 1, my(u.y), u.gather ? 1 : 2, 2);
     }
     c.fillStyle = '#c77bff';
+    if (game.claim) c.fillStyle = this.team(game, game.claim.side)[0];
     for (const u of game.units) if (u.side === HORDE) c.fillRect(mx(u.x) - 1, my(u.y), 2, 2);
     c.strokeStyle = '#fff';
     c.strokeRect(mx(this.camera) + 0.5, 0.5, mx(this.width) - 1, h - 1);

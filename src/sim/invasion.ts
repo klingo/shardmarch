@@ -1,0 +1,105 @@
+import type { GameData } from '../data/types';
+import { random } from './rng';
+import { statsOfUnit } from './stats';
+import { type Game, HORDE, type Owner, type Side, type Unit } from './types';
+
+/**
+ * The shard invasion. Monsters gather in the middle of the field and defend their nest.
+ * Each side fills a claim bar by killing them with its units; the side that fills it first
+ * takes command of them for a while, and on the last stage for good.
+ */
+
+/** Whether one owner may attack another. Monsters are everyone's foe until a side claims them. */
+export function isFoe(game: Game, a: Owner, b: Owner): boolean {
+  if (a === b) return false;
+  const claimer = game.claim?.side;
+  return !((a === HORDE && b === claimer) || (b === HORDE && a === claimer));
+}
+
+/** While the invasion lasts, only the side commanding the monsters may work the far crystals. */
+export const farCrystalsLocked = (game: Game, side: Side) => game.wave > 0 && game.claim?.side !== side;
+
+export const nestCentre = (data: GameData) => ({ x: data.rules.field.width / 2, y: data.rules.field.depth / 2 });
+
+/** Claim points come only from monsters killed by units, never by towers, the keep or powers. */
+export const killClaim = (data: GameData, game: Game, side: Owner, type: string): Side | undefined =>
+  side !== HORDE && data.factions[game.sides[side].faction].units[type] ? side : undefined;
+
+export function addClaimPoints(data: GameData, game: Game, monster: Unit) {
+  const side = monster.claimBy;
+  if (side === undefined || game.claim?.side === side) return;
+  const value = statsOfUnit(data, game, monster).def.value;
+  game.claimPoints[side] = Math.min(data.invasion.goal, game.claimPoints[side] + value);
+}
+
+function spawnWave(data: GameData, game: Game, level: number) {
+  const inv = data.invasion;
+  game.wave++;
+  game.waveAt = game.time;
+  const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
+  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));
+  game.waveSize = count;
+  const centre = nestCentre(data);
+  for (let i = 0; i < count; i++) {
+    const type = pattern[i % pattern.length];
+    const x = centre.x + (random(game) - 0.5) * 80;
+    const y = 8 + random(game) * (data.rules.field.depth - 16);
+    const unit: Unit = {
+      id: game.nextId++, side: HORDE, type, wave: game.wave + level, post: { x, y },
+      x, y, hp: 0, maxHp: 0, radius: inv.units[type].radius ?? 4,
+      home: 0, level: 1, perks: [], promoted: false,
+      cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
+      slowUntil: 0, slowFactor: 0, burnUntil: 0, burnDps: 0, burnHome: 0,
+      attackedAt: -99, struckAt: -99, moving: false, facing: i % 2 ? 1 : -1,
+    };
+    unit.hp = unit.maxHp = statsOfUnit(data, game, unit).hp;
+    game.units.push(unit);
+  }
+  game.events.push({ type: 'wave', side: HORDE, ...centre, wave: game.wave });
+}
+
+/** Extra strength, in waves, of monsters fighting for a side on this stage. */
+const boost = (data: GameData, stage: number) => data.invasion.boost * (stage - 1);
+
+function claim(data: GameData, game: Game, side: Side) {
+  const inv = data.invasion;
+  game.claims++;
+  const stage = Math.min(inv.durations.length, game.claims);
+  const seconds = inv.durations[stage - 1];
+  game.claim = { side, stage, until: seconds ? game.time + seconds : null };
+  // The survivors grow as strong as the stage, and a fresh wave joins them.
+  for (const u of game.units) {
+    if (u.side !== HORDE || !boost(data, stage)) continue;
+    const share = u.hp / u.maxHp;
+    u.wave! += boost(data, stage);
+    u.maxHp = statsOfUnit(data, game, u).hp;
+    u.hp = u.maxHp * share;
+  }
+  spawnWave(data, game, boost(data, stage));
+  game.events.push({ type: 'claim', side, stage, ...nestCentre(data) });
+}
+
+export function runInvasion(data: GameData, game: Game) {
+  const inv = data.invasion;
+  if (game.time < inv.start) return;
+  if (game.wave === 0) return spawnWave(data, game, 0);
+
+  if (game.claim?.until != null && game.time >= game.claim.until) {
+    // The survivors turn wild again. The winner starts over; the other side keeps its progress.
+    game.claimPoints[game.claim.side] = 0;
+    game.events.push({ type: 'release', side: game.claim.side, ...nestCentre(data) });
+    game.claim = null;
+  }
+  if (!game.claim) {
+    const [a, b] = game.claimPoints;
+    // Equal full bars wait for the next kill to decide.
+    if (Math.max(a, b) >= inv.goal && a !== b) return claim(data, game, a > b ? 0 : 1);
+  }
+
+  if (game.time - game.waveAt < inv.interval) return;
+  const alive = game.units.reduce((n, u) => n + (u.side === HORDE ? 1 : 0), 0);
+  if (game.claim) {
+    // Only a permanent claim is reinforced.
+    if (game.claim.until === null && alive < inv.count.max * 2) spawnWave(data, game, boost(data, game.claim.stage));
+  } else if (alive <= game.waveSize * inv.respawnBelow) spawnWave(data, game, 0);
+}

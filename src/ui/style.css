@@ -284,3 +284,15 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #report td i { position: absolute; left: 0; bottom: 1px; height: 3px; }
 #report td i.you { background: var(--blue); }
 #report td i.foe { background: var(--red); }
+
+.claim { display: grid; grid-template-columns: 46px 150px 52px; align-items: center; gap: 6px; font-size: 11px; margin-top: 3px; }
+.claim .progress { height: 7px; margin: 0; }
+.claim i { font-style: normal; text-align: right; }
+.claim div div { height: 100%; }
+.claim.you div div { background: var(--blue); }
+.claim.foe div div { background: var(--red); }
+#claimState { display: block; margin-top: 3px; }
+#invasion[data-claim="0"] { border-color: var(--blue); }
+#invasion[data-claim="1"] { border-color: var(--red); }
+#frontHorde[data-claim="0"] { background: #9cc4ff; }
+#frontHorde[data-claim="1"] { background: #ffb0a8; }

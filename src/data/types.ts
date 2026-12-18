@@ -34,6 +34,8 @@ export interface UnitDef {
   critMult?: number;
   regen?: number;
   projectile?: string;
+  /** Monsters only: the longer range they have while guarding their nest. */
+  nestRange?: number;
   abilities?: Abilities;
 }
 
@@ -212,13 +214,24 @@ export interface Matchups {
   multipliers: Record<AttackType, Record<ArmorType, number>>;
 }
 
-/** Waves of monsters from the middle of the field that end long matches. */
+/** Monsters that nest in the middle of the field and can be claimed by either side. */
 export interface Invasion {
   start: number;
   /** Seconds of notice before the first wave. */
   warning: number;
+  /** Shortest time between waves. */
   interval: number;
   count: { base: number; perWave: number; max: number };
+  /** The next wave arrives once no more than this share of the last one survives. */
+  respawnBelow: number;
+  /** Claim points needed to command the monsters. */
+  goal: number;
+  /** Seconds each claim stage lasts; 0 means for good. */
+  durations: number[];
+  /** Waves of extra strength per claim stage after the first. */
+  boost: number;
+  /** How far from the nest wild monsters will go. Must exceed every unit's range. */
+  leash: number;
   /** Factor per wave on monster health and attack. */
   growth: { hp: number; attack: number };
   color: [string, string];

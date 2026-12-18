@@ -57,7 +57,7 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
     nextId: 3,
     sides: [side(0), side(1)],
     units: [],
-    wave: 0,
+    wave: 0, waveAt: 0, waveSize: 0, claim: null, claims: 0, claimPoints: [0, 0], provoker: 0,
     projectiles: [],
     zones: [],
     events: [],

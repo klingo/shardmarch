@@ -40,9 +40,11 @@ export interface Structure {
 export interface Unit {
   id: number;
   side: Owner;
-  /** Monsters only: the wave they came with and the direction they head in. */
+  /** Monsters only: the wave whose strength they have, and their place in the nest. */
   wave?: number;
-  march?: 1 | -1;
+  post?: { x: number; y: number };
+  /** Monsters only: the side whose unit hurt them last, which earns the claim points. */
+  claimBy?: Side;
   type: string;
   x: number;
   y: number;
@@ -71,7 +73,7 @@ export interface Unit {
   struckAt: number;
   moving: boolean;
   facing: 1 | -1;
-  gather?: { phase: 'out' | 'load' | 'back'; timer: number; carry: number; deposit: DepositId };
+  gather?: { phase: 'out' | 'load' | 'back' | 'wait'; timer: number; carry: number; deposit: DepositId };
 }
 
 export interface Hit {
@@ -122,6 +124,8 @@ export type GameEvent =
   | { type: 'levelup'; side: Side; x: number; y: number }
   | { type: 'power'; side: Side; x: number; y: number; kind: string; radius: number }
   | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
+  | { type: 'claim'; side: Side; x: number; y: number; stage: number }
+  | { type: 'release'; side: Side; x: number; y: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
 
 export interface SideStats {
@@ -162,8 +166,16 @@ export interface Game {
   nextId: number;
   sides: [SideState, SideState];
   units: Unit[];
-  /** Invasion waves that have arrived. */
+  /** Invasion waves that have arrived, when the last one did and how large it was. */
   wave: number;
+  waveAt: number;
+  waveSize: number;
+  /** The side commanding the monsters; until is null for a permanent claim. */
+  claim: { side: Side; stage: number; until: number | null } | null;
+  claims: number;
+  claimPoints: [number, number];
+  /** The unit that last hurt a wild monster, which the nest turns on. */
+  provoker: number;
   projectiles: Projectile[];
   zones: Zone[];
   events: GameEvent[];

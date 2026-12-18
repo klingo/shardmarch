@@ -1,5 +1,6 @@
 import type { DepositId, GameData } from '../data/types';
 import { refreshTrained } from './commands';
+import { addClaimPoints, farCrystalsLocked, isFoe, killClaim, nestCentre, runInvasion } from './invasion';
 import { depositPosition, direction, sideX } from './layout';
 import { random } from './rng';
 import { defenseStats, statsOfUnit, structureMaxHp, unitStats, type UnitStats } from './stats';
@@ -30,10 +31,13 @@ interface Frame {
 
 /** Everything a unit or tower of this owner may attack. */
 const foes = (frame: Frame, owner: Owner): Unit[] =>
-  owner === HORDE ? [...frame.units[0], ...frame.units[1]] : [...frame.units[other(owner)], ...frame.units[HORDE]];
+  ([0, 1, HORDE] as const).flatMap((other) => (isFoe(frame.game, owner, other) ? frame.units[other] : []));
 
-const foeStructures = (frame: Frame, owner: Owner): Structure[] =>
-  owner === HORDE ? [...frame.structures[0], ...frame.structures[1]] : frame.structures[other(owner)];
+const foeStructures = (frame: Frame, owner: Owner): Structure[] => {
+  if (owner !== HORDE) return frame.structures[other(owner)];
+  const claimer = frame.game.claim?.side;
+  return claimer === undefined ? [...frame.structures[0], ...frame.structures[1]] : frame.structures[other(claimer)];
+};
 
 export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): void {
   if (game.winner !== null) return;
@@ -45,11 +49,14 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   const keepBefore = game.sides.map((s) => s.keep.hp / s.keep.maxHp);
 
   runEconomy(frame);
-  runInvasion(frame);
+  runInvasion(data, game);
+  // Monsters that have just arrived take part at once.
+  for (const u of game.units) if (!frame.unitById.has(u.id)) addUnit(frame, u, false);
   runBuildings(frame);
   runZones(frame);
   for (const u of game.units) {
     if (u.gather) runGatherer(frame, u);
+    else if (u.side === HORDE && !game.claim) runNest(frame, u);
     else runUnit(frame, u);
   }
   runDefenses(frame);
@@ -87,8 +94,8 @@ function runEconomy({ data, game, dt }: Frame) {
   }
 }
 
-function addUnit(frame: Frame, unit: Unit) {
-  frame.game.units.push(unit);
+function addUnit(frame: Frame, unit: Unit, isNew = true) {
+  if (isNew) frame.game.units.push(unit);
   frame.units[unit.side].push(unit);
   frame.unitById.set(unit.id, unit);
 }
@@ -156,7 +163,8 @@ function runBuildings(frame: Frame) {
         const n = have === 0 ? wanted : 1;
         for (let i = 0; i < n; i++) {
           const unit = newUnit(frame, b, lodge.unit, false);
-          unit.gather = { phase: 'out', timer: i * 0.8, carry: 0, deposit: freeDeposit(frame, unit) };
+          unit.gather = { phase: 'out', timer: i * 0.8, carry: 0, deposit: 'home' };
+          assign(frame, unit);
           addUnit(frame, unit);
         }
       }
@@ -164,12 +172,25 @@ function runBuildings(frame: Frame) {
   }
 }
 
+/** Whether a side's gatherers may go to this crystal now. */
+const reachable = (game: Game, side: Side, id: DepositId) => !(farCrystalsLocked(game, side) && (id === 'rich' || id === 'enemy'));
+
 /** The first open deposit, in order of preference, with room for one more gatherer. */
-function freeDeposit(frame: Frame, u: Unit): DepositId {
-  const s = frame.game.sides[u.side as Side];
-  const open = frame.data.factions[s.faction].lodge.deposits.filter((d) => !d.needs || s.keep.upgrades[d.needs]);
-  const used = (id: DepositId) => frame.units[u.side].filter((o) => o !== u && o.hp > 0 && o.gather?.deposit === id).length;
-  return (open.find((d) => used(d.id) < d.limit) ?? open[0]).id;
+function freeDeposit(frame: Frame, u: Unit): DepositId | null {
+  const side = u.side as Side;
+  const s = frame.game.sides[side];
+  const open = frame.data.factions[s.faction].lodge.deposits.filter((d) => (!d.needs || s.keep.upgrades[d.needs]) && reachable(frame.game, side, d.id));
+  const used = (id: DepositId) =>
+    frame.units[side].filter((o) => o !== u && o.hp > 0 && o.gather && o.gather.phase !== 'wait' && o.gather.deposit === id).length;
+  return open.find((d) => used(d.id) < d.limit)?.id ?? null;
+}
+
+/** Sends a gatherer to a deposit with room, or has it wait at its lodge. */
+function assign(frame: Frame, u: Unit) {
+  const g = u.gather!;
+  const deposit = freeDeposit(frame, u);
+  g.phase = deposit ? 'out' : 'wait';
+  if (deposit) g.deposit = deposit;
 }
 
 /** Gatherers behind their own keep are out of reach of everything. */
@@ -212,7 +233,11 @@ function runGatherer(frame: Frame, u: Unit) {
   const g = u.gather!;
   const speed = stats.speed * (1 + bonus('speed')) * slowMultiplier(game, u);
   u.moving = false;
-  if (g.phase === 'out') {
+  if ((g.phase === 'out' || g.phase === 'load') && !reachable(game, side, g.deposit)) assign(frame, u);
+  if (g.phase === 'wait') {
+    moveTo(frame, u, lodge.x, lodge.y, speed);
+    assign(frame, u);
+  } else if (g.phase === 'out') {
     if (g.timer > 0) {
       g.timer -= dt;
       return;
@@ -232,8 +257,7 @@ function runGatherer(frame: Frame, u: Unit) {
     s.crystals += g.carry;
     s.stats.crystalsEarned += g.carry;
     g.carry = 0;
-    g.phase = 'out';
-    g.deposit = freeDeposit(frame, u);
+    assign(frame, u);
   }
 }
 
@@ -245,6 +269,7 @@ function applyStatus(frame: Frame, u: Unit, stats: UnitStats) {
   if (u.burnUntil > frame.game.time) {
     if (u.burnBy) tally(frame, 'unitDamage', u.burnBy.side, u.burnBy.type, Math.min(u.burnDps * frame.dt, u.hp));
     u.hp -= u.burnDps * frame.dt;
+    if (u.side === HORDE && u.burnBy) u.claimBy = killClaim(frame.data, frame.game, u.burnBy.side, u.burnBy.type);
     const source = frame.structureById.get(u.burnHome);
     if (source) source.output += u.burnDps * frame.dt;
     frame.lastHit.set(u.id, u.burnHome);
@@ -367,11 +392,49 @@ function runUnit(frame: Frame, u: Unit) {
   }
   // Healers stay back instead of walking into the enemy.
   if (heal && foes(frame, u.side).some((e) => !e.gather && gap(u, e, e.radius) < stats.range + 25)) return;
-  const dir = u.march ?? direction(u.side as Side);
+  // Claimed monsters head for the other side.
+  const dir = direction(u.side === HORDE ? game.claim!.side : u.side);
   if (target) moveTo(frame, u, target.x, target.y, speed);
   // Monsters drift towards the middle lane, where the keep stands.
   else moveTo(frame, u, u.x + dir * 50, u.side === HORDE ? u.y + (data.rules.field.depth / 2 - u.y) * 0.3 : u.y, speed);
   u.x = Math.max(data.rules.field.keepX, Math.min(data.rules.field.width - data.rules.field.keepX, u.x));
+}
+
+/** A wild monster guards the nest: it fights whoever comes near or attacks, but never strays far. */
+function runNest(frame: Frame, u: Unit) {
+  const { data, game, dt } = frame;
+  if (u.hp <= 0) return;
+  const stats = statsOfUnit(data, game, u);
+  applyStatus(frame, u, stats);
+  const slow = slowMultiplier(game, u);
+  u.cooldown = Math.max(0, u.cooldown - dt * slow);
+  u.moving = false;
+
+  const nest = nestCentre(data);
+  const { leash } = data.invasion;
+  // Gatherers are left alone.
+  const near = (e: Unit) => e.hp > 0 && !e.gather && isFoe(game, HORDE, e.side) && Math.hypot(e.x - nest.x, e.y - nest.y) <= leash;
+  const canReach = (e: Unit) => stats.def.canHitAir || !statsOfUnit(data, game, e).def.flying;
+
+  let target: Unit | undefined;
+  let best = Math.max(data.rules.aggroRadius, stats.range + 10);
+  for (const e of foes(frame, HORDE)) {
+    const d = gap(u, e, e.radius);
+    if (d <= best && near(e) && canReach(e)) {
+      best = d;
+      target = e;
+    }
+  }
+  const provoker = frame.unitById.get(game.provoker);
+  if (!target && provoker && near(provoker) && canReach(provoker)) target = provoker;
+
+  if (target && gap(u, target, target.radius) <= stats.range) {
+    u.facing = target.x >= u.x ? 1 : -1;
+    if (u.cooldown <= 0) attack(frame, u, stats, { id: target.id, x: target.x, y: target.y, radius: target.radius });
+    return;
+  }
+  const goal = target && Math.hypot(u.x - nest.x, u.y - nest.y) < leash ? target : u.post!;
+  if (Math.hypot(goal.x - u.x, goal.y - u.y) > 2) moveTo(frame, u, goal.x, goal.y, stats.speed * slow);
 }
 
 function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilities']['heal']>) {
@@ -525,6 +588,10 @@ function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
   e.struckAt = game.time;
   frame.lastHit.set(e.id, hit.home);
   frame.lastHitBy.set(e.id, hit.side);
+  if (e.side === HORDE) {
+    e.claimBy = killClaim(data, game, hit.side, hit.unitType);
+    if (e.claimBy !== undefined) game.provoker = hit.attackerId;
+  }
   if (hit.slow) {
     e.slowUntil = game.time + hit.slow.duration;
     e.slowFactor = hit.slow.factor;
@@ -557,6 +624,7 @@ function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number, defe
   if (thorns > 0) {
     tally(frame, 'unitDamage', defender, defenderType, Math.min(damage * thorns, attacker.hp));
     attacker.hp -= damage * thorns;
+    if (attacker.side === HORDE) attacker.claimBy = killClaim(frame.data, frame.game, defender, defenderType);
     attacker.struckAt = frame.game.time;
   }
 }
@@ -613,6 +681,7 @@ function runZones(frame: Frame) {
         if (u.hp <= 0 || !inside(z, u) || sheltered(frame.data, u)) continue;
         frame.lastHitBy.set(u.id, z.side);
         frame.struckByPower.add(u.id);
+        u.claimBy = undefined;
         u.hp -= z.amount;
         u.struckAt = game.time;
         if (u.hp <= 0) killed++;
@@ -655,35 +724,6 @@ function separate(frame: Frame) {
   }
 }
 
-/** Waves march both ways from the middle, identical on each side and ever stronger. */
-function runInvasion(frame: Frame) {
-  const { data, game } = frame;
-  const inv = data.invasion;
-  if (game.time < inv.start + game.wave * inv.interval) return;
-  game.wave++;
-  const x = data.rules.field.width / 2;
-  const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
-  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));
-  for (let i = 0; i < count; i++) {
-    const type = pattern[i % pattern.length];
-    const y = 8 + random(game) * (data.rules.field.depth - 16);
-    for (const march of [-1, 1] as const) {
-      const unit: Unit = {
-        id: game.nextId++, side: HORDE, type, wave: game.wave, march,
-        x: x + march * (8 + (i % 4) * 7), y, hp: 0, maxHp: 0,
-        radius: inv.units[type].radius ?? UNIT_RADIUS,
-        home: 0, level: 1, perks: [], promoted: false,
-        cooldown: 0, healCooldown: 0, leapCooldown: 0, targetId: 0,
-        slowUntil: 0, slowFactor: 0, burnUntil: 0, burnDps: 0, burnHome: 0,
-        attackedAt: -99, struckAt: -99, moving: false, facing: march,
-      };
-      unit.hp = unit.maxHp = statsOfUnit(data, game, unit).hp;
-      addUnit(frame, unit);
-    }
-  }
-  game.events.push({ type: 'wave', side: HORDE, x, y: data.rules.field.depth / 2, wave: game.wave });
-}
-
 function removeDead(frame: Frame) {
   const { data, game } = frame;
   const reward = (side: Side, gold: number) => {
@@ -713,6 +753,7 @@ function removeDead(frame: Frame) {
 
   game.units = game.units.filter((u) => {
     if (u.hp > 0) return true;
+    if (u.side === HORDE) addClaimPoints(data, game, u);
     const value = statsOfUnit(data, game, u).def.value;
     const killer = frame.lastHitBy.get(u.id) ?? (u.side === HORDE ? HORDE : other(u.side));
     if (killer !== HORDE) {
