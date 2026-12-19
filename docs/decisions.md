@@ -153,6 +153,6 @@ Hard against Normal typically takes about 11 minutes, so computer matches often 
 
 - **Fight for the Rift** feels better to the owner (2026-12-19) but needs more testing.
 
-- From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable, and the rest of the answer on match length ("mostly good, but for some reason…" was cut off). Hard feels mostly right; icons are understandable.
+- From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable, and the rest of the answer on Hard ("feels good, mostly, but for some reason…" was cut off). Match length is "kind of" right, spoiled by the Clerics; icons are understandable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.
 - Ideas not built: faction picker, second faction.
