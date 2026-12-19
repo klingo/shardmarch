@@ -74,6 +74,8 @@ export interface Unit {
   healedUntil?: number;
   /** A monster left where its claim ended: it guards that spot instead of the nest. */
   stray?: boolean;
+  /** A wild monster marching on this side's keep. */
+  march?: Side;
   burnUntil: number;
   burnDps: number;
   burnHome: number;

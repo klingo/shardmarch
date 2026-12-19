@@ -10,7 +10,7 @@
   "durations": [45, 75, 0],
   "boost": 2,
   "leash": 240,
-  "growth": { "hp": 1.08, "attack": 1.05 },
+  "growth": { "hp": 1.06, "attack": 1.04 },
   "color": ["#9b4fd8", "#4d2377"],
   "waves": [["shardling", "spitter"], ["shardling", "brute", "spitter"], ["brute", "spitter", "shardling", "brute"]],
   "units": {

@@ -545,6 +545,21 @@ describe('playtest fixes', () => {
   });
 });
 
+describe('final contest', () => {
+  it('sends wild monsters to both keeps once two claims are over', () => {
+    const game = createGame(data, { seed: 1 });
+    game.time = data.invasion.start;
+    run(game, 0.1);
+    game.claims = data.invasion.durations.length - 1;
+    game.claim = { side: 0, stage: game.claims, until: game.time };
+    run(game, 12);
+    const monsters = game.units.filter((u) => u.side === HORDE);
+    const middle = data.rules.field.width / 2;
+    expect(monsters.some((u) => u.x < middle - 150)).toBe(true);
+    expect(monsters.some((u) => u.x > middle + 150)).toBe(true);
+  });
+});
+
 describe('duplicate buildings', () => {
   it('cost half as much again each, and less once one is gone', () => {
     const game = createGame(data, { seed: 1 });

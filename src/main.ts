@@ -9,6 +9,7 @@ import { type Command, quote } from './sim/commands';
 import { type MatchLog, record } from './replay';
 import { createGame } from './sim/create';
 import { step } from './sim/step';
+import { finalContest } from './sim/invasion';
 import type { Game } from './sim/types';
 import { guide, unitCard } from './ui/guide';
 import { buildCards, fillActions, fillBuildBar, Hud, type Placing, powerOrder } from './ui/hud';
@@ -553,7 +554,7 @@ function advance(dt: number) {
         const time = lasts ? `for ${lasts} seconds` : 'for good';
         alarm(e.side === 0 ? 'THE MONSTERS ARE YOURS!' : 'THE ENEMY CLAIMED THE MONSTERS!', e.side === 0 ? `They march with you ${time}.` : `They march on you ${time}.`);
       }
-      if (e.type === 'release') toast('The monsters are wild again');
+      if (e.type === 'release') toast(finalContest(data, game) ? 'The monsters are wild again, and march on both keeps!' : 'The monsters are wild again');
       if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It drives them back to the middle.' : 'Fall back and let it crumble.');
       // The Colossus is heard wherever it rises.
       if (e.type === 'colossus') play('colossus');

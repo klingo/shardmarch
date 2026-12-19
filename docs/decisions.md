@@ -121,7 +121,11 @@ Newest changes go into the section they belong to; note the date when a decision
   - When a claim ends, monsters with a unit in sight stay there and attack both sides' units, with normal range; running back to the nest gave the winner free kills. The others walk back to the nest and fight whoever reaches them on the way (owner, later on 2026-12-19).
   - Clerics heal each other in full again (owner's choice; a quarter share was tried for a few minutes).
   - Magic does x2 against stone (was 1.5), which makes Golem against Pyromancer about even. To be decided again after the next playtest.
-  - Proposed, not agreed: a Wolf Den research that cuts the healing its targets receive, as the answer to massed Clerics.
+  - A Wolf Den research that cuts healing was proposed; the owner declined for now, Clerics felt balanced in the next playtest.
+- **After the fourth match log** (2026-12-19, won on Hard at 25:34): Clerics died normally and x2 magic felt right. The third claim took four and a half minutes, with monsters up to level 40 sitting in the middle like a wall.
+  - Once two claims are over, wild monsters march on both keeps in waves that keep coming (`finalContest`), until someone claims them for good. The points needed are unchanged: the last claim should feel like a reward.
+  - Monsters grow by 6% health and 4% attack per level (was 8% and 5%).
+  - "MAX" sits below the level squares again.
   - Invasion: the first claim needs 2200 points (was 1500). The owner found it less fair and exciting than wanted.
   - Colossus costs 3000 gold (was 4000): the owner could not afford it in the match. Keep upgrades are listed cheapest first.
 - Wall building, the boons and the shard altar are on hold (2026-12-19).
@@ -162,7 +166,9 @@ Hard against Normal typically takes about 12 minutes, so computer matches often 
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
-- **Fight for the Rift** is not yet as fair and exciting as the owner wants (2026-12-19).
+- **Fight for the Rift** works better (2026-12-19); the march in the final contest is untested by a person.
+
+- The owner found Hard "too easy" in the latest match (2026-12-19), so the Colossus was never needed and is still untested.
 
 - Shard Golem (2026-12-19): in the duel table only the Gryphon Rider beats it. Magic x2 makes Pyromancers even with it; x2.5 would let them win.
 

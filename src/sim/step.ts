@@ -60,7 +60,7 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
     if (u.gather) runGatherer(frame, u);
     else if (u.mend) runRepairer(frame, u);
     else if (u.type === 'colossus') runColossus(frame, u);
-    else if (u.side === HORDE && !game.claim) runNest(frame, u);
+    else if (u.side === HORDE && !game.claim && u.march === undefined) runNest(frame, u);
     else runUnit(frame, u);
   }
   runDefenses(frame);
@@ -521,8 +521,8 @@ function runUnit(frame: Frame, u: Unit) {
   }
   // Healers stay back instead of walking into the enemy.
   if (heal && foes(frame, u.side).some((e) => !isCivilian(e) && gap(u, e, e.radius) < stats.range + 25)) return;
-  // Claimed monsters head for the other side.
-  const dir = direction(u.side === HORDE ? game.claim!.side : u.side);
+  // Claimed monsters head for the other side; marching ones for the keep they were sent to.
+  const dir = direction(u.side !== HORDE ? u.side : (game.claim?.side ?? other(u.march!)));
   if (target) moveTo(frame, u, target.x, target.y, speed);
   // Monsters drift towards the middle lane, where the keep stands.
   else moveTo(frame, u, u.x + dir * 50, u.side === HORDE ? u.y + (data.rules.field.depth / 2 - u.y) * 0.3 : u.y, speed);

@@ -235,7 +235,7 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 
 /* The same size whether there is a price, two prices or "MAX". */
 #panel .cmd.icons { height: 44px; justify-content: center; }
-.cmd .max { color: var(--gold); font-weight: bold; }
+.cmd .max { display: block; color: var(--gold); font-weight: bold; }
 #panel .cmd.off:has(.max) { opacity: 0.9; filter: none; border-color: var(--gold); cursor: default; }
 #panel .live .chip { display: inline-block; margin: 0 10px 2px 0; font-size: 12px; }
 
