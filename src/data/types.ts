@@ -295,8 +295,8 @@ export interface StrategistParams {
   aim: number;
   /** Seconds after which spare gold goes to the Shard Colossus; 0 means never. */
   colossus: number;
-  /** Gold per second put aside for it from then on, so that it is bought at all. */
-  reserve: number;
+  /** Share of its earnings put aside for it from then on, so that it is bought at all. */
+  saveShare: number;
   /** Falls back to Defend while its army is worth less than this share of the enemy's. */
   holdBelow: number;
   /** Golem Forges it works towards once crystals allow. */

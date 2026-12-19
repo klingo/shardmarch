@@ -19,6 +19,9 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
   const rng = { rng: seed };
   const luck = new Map<string, number>();
 
+  /** What had been earned when saving for the Colossus began. */
+  let savingFrom: number | undefined;
+
   /** A random taste per building type, so sloppy players stay consistently sloppy for a while. */
   const taste = (key: string) => {
     if (!luck.has(key)) luck.set(key, 1 + (random(rng) - 0.5) * 2 * params.noise);
@@ -37,7 +40,10 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       if (params.colossus && game.time >= params.colossus && !own.keep.upgrades.colossus) {
         const buy: Command = { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' };
         if (quote(data, game, side, buy).ok) issue(buy);
-        else fund = Math.min(data.factions[own.faction].keep.upgrades.colossus.gold[0], (game.time - params.colossus) * params.reserve);
+        else {
+          savingFrom ??= own.stats.goldEarned;
+          fund = Math.min(data.factions[own.faction].keep.upgrades.colossus.gold[0], (own.stats.goldEarned - savingFrom) * params.saveShare);
+        }
       }
       // Gold that has nowhere else to go hires mercenaries.
       if (!own.plots.includes(null) && own.gold - fund >= mercenaryPrice(data, own)) issue({ type: 'mercenaries' });

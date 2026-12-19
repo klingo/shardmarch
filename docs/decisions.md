@@ -141,7 +141,8 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Sixth playtest round** (2026-12-19, won on Hard at 19:31; Hard never bought the Colossus and Defended for long stretches):
   - Mercenaries (owner's pick of the gold sinks): 4 Footmen, 4 Archers and 2 Pyromancers, promoted and fully researched, for 1000 gold, half again more each time, 45 s apart. Key N. The computer hires them with spare gold once its plots are full.
-  - Hard Defends only below 40% of the enemy's army (was 60%) and puts 12 gold per second aside from minute 8 for the Colossus. About even with the previous Hard (29 of 64).
+  - Hard Defends only below 40% of the enemy's army (was 60%) and from minute 8 puts 20% of what it earns aside until it can buy the Colossus (owner's idea, replaces a fixed 12 gold per second tried for one version). It buys it in nearly every long match and is about even with the previous Hard (31.5 of 64 against the fixed rate).
+  - Making Hard clearly stronger is still open: tower timing, economy, unit mix, Lodge timing and Meteor use changed nothing beyond luck.
   - Tried and rejected: Defending until regrouped (won 30-37%), and replaying the owner's build orders as a benchmark (orders that cannot react always lose).
   - A countdown in the invasion badge shows when a claim ends.
   - Menu portraits have "You" and "Opponent" above smaller pictures; the mute icon is 80% of its size; the Gryphon's perk plume, which floated as a white square, is gone.
