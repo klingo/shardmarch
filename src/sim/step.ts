@@ -540,8 +540,10 @@ function runNest(frame: Frame, u: Unit) {
   const slow = slowMultiplier(game, u);
   u.cooldown = Math.max(0, u.cooldown - dt * slow);
 
-  const guard = u.stray ? u.post! : nestCentre(data);
+  const nest = nestCentre(data);
   const { leash } = data.invasion;
+  // One still far from the nest, on its way home, fights back where it stands.
+  const guard = u.stray ? u.post! : Math.hypot(u.x - nest.x, u.y - nest.y) > leash ? u : nest;
   // Gatherers are left alone.
   const near = (e: Unit) => e.hp > 0 && !isCivilian(e) && isFoe(game, HORDE, e.side) && Math.hypot(e.x - guard.x, e.y - guard.y) <= leash;
   const canReach = (e: Unit) => stats.def.canHitAir || !statsOfUnit(data, game, e).def.flying;
@@ -569,7 +571,7 @@ function runNest(frame: Frame, u: Unit) {
 
 function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilities']['heal']>) {
   const hurt = frame.units[u.side]
-    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && (a.healedUntil ?? 0) <= frame.game.time && !statsOfUnit(frame.data, frame.game, a).def.abilities?.heal && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
+    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && (a.healedUntil ?? 0) <= frame.game.time && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
     .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
     .slice(0, heal.targets);
   if (!hurt.length) return;
@@ -578,7 +580,9 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
   const home = frame.structureById.get(u.home);
   for (const a of hurt) {
     a.healedUntil = frame.game.time + frame.data.rules.healGap;
-    const amount = restore(frame, a, heal.amount, u.side, u.type);
+    // Healers gain little from each other, or a group of them could never be killed.
+    const share = statsOfUnit(frame.data, frame.game, a).def.abilities?.heal ? frame.data.rules.healerShare : 1;
+    const amount = restore(frame, a, heal.amount * share, u.side, u.type);
     if (home) {
       home.xp += amount * frame.data.rules.veterancy.xpPerHeal;
       home.output += amount;

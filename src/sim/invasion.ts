@@ -1,7 +1,7 @@
 import type { GameData } from '../data/types';
 import { random } from './rng';
 import { statsOfUnit } from './stats';
-import { type Game, HORDE, type Owner, type Side, type Unit } from './types';
+import { type Game, HORDE, isCivilian, type Owner, type Side, type Unit } from './types';
 
 /**
  * The shard invasion. Monsters gather in the middle of the field and defend their nest.
@@ -35,6 +35,26 @@ export function addClaimPoints(data: GameData, game: Game, monster: Unit) {
   game.claimPoints[side] = Math.min(claimGoal(data, game), game.claimPoints[side] + value);
 }
 
+/** A spot in the nest for a monster to guard. */
+const nestSpot = (data: GameData, game: Game) => ({
+  x: nestCentre(data).x + (random(game) - 0.5) * 80,
+  y: 8 + random(game) * (data.rules.field.depth - 16),
+});
+
+/** When a claim ends, monsters with someone to fight stay; the others walk back to the nest. */
+function release(data: GameData, game: Game) {
+  for (const u of game.units) {
+    if (u.side !== HORDE) continue;
+    const stats = statsOfUnit(data, game, u);
+    const sight = Math.max(data.rules.aggroRadius, stats.range + 10);
+    u.stray = game.units.some(
+      (e) => e.side !== HORDE && e.hp > 0 && !isCivilian(e) && Math.hypot(e.x - u.x, e.y - u.y) <= sight && (stats.def.canHitAir || !statsOfUnit(data, game, e).def.flying),
+    );
+    u.post = u.stray ? { x: u.x, y: u.y } : nestSpot(data, game);
+    u.targetId = 0;
+  }
+}
+
 function spawnWave(data: GameData, game: Game, extra: number, stronger = false) {
   const inv = data.invasion;
   game.wave++;
@@ -46,8 +66,7 @@ function spawnWave(data: GameData, game: Game, extra: number, stronger = false) 
   const centre = nestCentre(data);
   for (let i = 0; i < count; i++) {
     const type = pattern[i % pattern.length];
-    const x = centre.x + (random(game) - 0.5) * 80;
-    const y = 8 + random(game) * (data.rules.field.depth - 16);
+    const { x, y } = nestSpot(data, game);
     const unit: Unit = {
       id: game.nextId++, side: HORDE, type, wave: game.level + extra, post: { x, y },
       x, y, hp: 0, maxHp: 0, radius: inv.units[type].radius ?? 4,
@@ -94,15 +113,10 @@ export function runInvasion(data: GameData, game: Game) {
   if (game.wave === 0) return spawnWave(data, game, 0, true);
 
   if (game.claim?.until != null && game.time >= game.claim.until) {
-    // The survivors turn wild again, and stay where they are.
-    for (const u of game.units) {
-      if (u.side !== HORDE) continue;
-      u.post = { x: u.x, y: u.y };
-      u.stray = true;
-      u.targetId = 0;
-    }
+    // The survivors turn wild again.
     game.events.push({ type: 'release', side: game.claim.side, ...nestCentre(data) });
     game.claim = null;
+    release(data, game);
   }
   if (!game.claim) {
     const [a, b] = game.claimPoints;

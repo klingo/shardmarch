@@ -515,13 +515,20 @@ describe('clerics', () => {
 describe('playtest fixes', () => {
   const faction = data.factions.kingdom;
 
-  it('lets no Cleric heal another, and Meteor kill the toughest one', () => {
+  it('keeps Clerics killable by a Wolf and by Meteor', () => {
     const game = createGame(data, { seed: 1 });
     const hurt = addUnit(game, 0, 'cleric', 600);
     addUnit(game, 0, 'cleric', 590);
     hurt.hp -= 20;
-    run(game, 1);
-    expect(hurt.hp).toBe(hurt.maxHp - 20);
+    run(game, 0.5);
+    const { heal } = faction.units.cleric.abilities!;
+    expect(hurt.hp).toBeCloseTo(hurt.maxHp - 20 + heal!.amount * data.rules.healerShare);
+    // The most one Cleric can receive, against what an unimproved Wolf deals.
+    const tracks = faction.research.tracks;
+    const best = heal!.amount * (1 + 3 * tracks.heal.value + faction.perks.greaterHeal.effects![0].value) * data.rules.promoted.attack;
+    const wolf = faction.units.wolf;
+    const bite = (wolf.attack * data.matchups.multipliers.blade.cloth) / wolf.attackInterval;
+    expect((best * data.rules.healerShare) / data.rules.healGap).toBeLessThan(bite);
     const { veterancy, promoted } = data.rules;
     const toughest = faction.units.cleric.hp * (1 + 3 * faction.research.tracks.hp.value) * (1 + 2 * veterancy.hpPerLevel) * promoted.hp;
     expect(faction.powers.meteor.amount).toBeGreaterThanOrEqual(toughest);
@@ -535,16 +542,19 @@ describe('playtest fixes', () => {
     expect(archer.x).toBeLessThan(Math.min(...data.rules.field.towers.map(([x]) => x)));
   });
 
-  it('leaves monsters where their claim ended', () => {
+  it('keeps monsters where their claim ended only if there is someone to fight', () => {
     const game = createGame(data, { seed: 1 });
     game.time = data.invasion.start;
     run(game, 0.1);
-    const monster = game.units.find((u) => u.side === HORDE)!;
+    const [fighting, idle] = game.units.filter((u) => u.side === HORDE);
     game.claim = { side: 0, stage: 1, until: game.time };
-    monster.x = 1100;
-    run(game, 5);
+    fighting.x = 1100;
+    idle.x = 400;
+    addUnit(game, 1, 'golem', 1120).y = fighting.y;
+    run(game, 3);
     expect(game.claim).toBeNull();
-    expect(Math.abs(monster.x - 1100)).toBeLessThan(10);
+    expect(Math.abs(fighting.x - 1100)).toBeLessThan(30);
+    expect(idle.x).toBeGreaterThan(430);
   });
 });
 

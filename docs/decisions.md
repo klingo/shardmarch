@@ -114,11 +114,12 @@ Newest changes go into the section they belong to; note the date when a decision
   - Stat icons are 15 px instead of 18.
   - Playtest: Gryphon and Golem feel better, keep them for now; Clerics still unkillable.
 - **After the third match log** (2026-12-19, lost on Hard at 20:17):
-  - Clerics cannot heal Clerics, base HP 55 (was 62), Meteor 200 (was 120). Meteor must kill a fully upgraded Cleric (owner's rule; a test checks it).
+  - Clerics could not heal Clerics (reversed the same day, below), base HP 55 (was 62), Meteor 200 (was 120). Meteor must kill a fully upgraded Cleric (owner's rule; a test checks it).
   - Stances are ordered Defend, Advance, Charge, on keys Z, X, C.
   - On Defend, ranged units and healers go behind the towers (`rangedHoldX`) and leave that spot only for enemies behind them.
   - Towers can buy Arrow Shutters, priced like Thornwall in gold.
-  - When a claim ends the monsters stay where they are and attack both sides' units, with normal range. Running back to the nest gave the winner free kills.
+  - When a claim ends, monsters with a unit in sight stay there and attack both sides' units, with normal range; running back to the nest gave the winner free kills. The others walk back to the nest and fight whoever reaches them on the way (owner, later on 2026-12-19).
+  - Clerics heal each other again (the owner found it odd otherwise), but a healer gets only a quarter of a heal (`healerShare`), so that a Wolf can still kill one.
   - Invasion: the first claim needs 2200 points (was 1500). The owner found it less fair and exciting than wanted.
   - Colossus costs 3000 gold (was 4000): the owner could not afford it in the match. Keep upgrades are listed cheapest first.
 - Wall building, the boons and the shard altar are on hold (2026-12-19).
