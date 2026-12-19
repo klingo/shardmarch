@@ -11,13 +11,14 @@
     "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 9.5, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow", "perks": [["fireArrows", "piercingShot"], ["volley", "heavyArrows"]] },
     "arcane": { "name": "Arcane Tower", "sprite": "arcanetower", "gold": 270, "crystals": 0, "hp": 1450, "attack": 19, "attackType": "magic", "range": 148, "attackInterval": 1.8, "projectile": "arcane", "perks": [["scorch", "frostfire"], ["arcaneNova", "focus"]] }
   },
-  "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 26, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 5, "projectile": "arrow",
+  "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 26, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 1, "projectile": "arrow",
     "upgrades": {
       "hp":          { "look": "bands", "name": "Thick Walls", "text": "+50% keep HP", "levels": 3, "gold": [200, 320, 480], "crystals": [0, 30, 60], "value": 0.5 },
       "attack":      { "look": "brazier", "name": "Heavy Bolts", "text": "+50% attack", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.5 },
       "range":       { "look": "flags", "name": "Watchtower", "text": "+12 range", "levels": 3, "gold": [120, 200, 300], "crystals": [0, 15, 35], "value": 12 },
       "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+40% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.4 },
       "ward":        { "look": "bands", "name": "Arrow Shutters", "text": "Ranged attacks do 18% less damage to the keep", "levels": 3, "gold": [180, 290, 430], "crystals": [0, 20, 45], "value": 0.18 },
+      "targets":     { "look": "slits", "name": "More Archers", "text": "The keep shoots at 2 more enemies at once", "levels": 2, "gold": [300, 500], "crystals": [0, 40], "value": 2 },
       "repair":      { "look": "crates", "name": "Repairman", "text": "Sends a repairman to mend damaged buildings, the keep first: 8 HP per second per level. He flees from attacks and can be killed", "levels": 3, "gold": [450, 700, 1000], "crystals": [20, 45, 80], "value": 8 },
       "colossus":    { "look": "bands", "name": "Shard Colossus", "text": "Once per match. A giant that wakes when you first lose an army building, or your keep falls below 75%, and at once if that has already happened. Its arrival destroys every enemy on your half, and it crumbles within 45 seconds", "levels": 1, "gold": [3000], "crystals": [0], "value": 1 },
       "crystal":     { "look": "well", "name": "Keep Crystal", "text": "A safe crystal behind your keep and one extra gatherer to work it (needs a Lodge)", "levels": 1, "gold": [800], "crystals": [0], "value": 1 },

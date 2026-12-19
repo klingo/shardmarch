@@ -49,7 +49,7 @@ function describe(side: SideState) {
 function play(job: Job): Result {
   const data = loadGameData(job.override);
   const factions: [string, string] = job.swapped ? [job.fb, job.fa] : [job.fa, job.fb];
-  const game = createGame(data, { seed: job.seed, factions });
+  const game = createGame(data, { seed: job.seed, factions, difficulty: job.a === 'easy' || job.b === 'easy' ? 'easy' : undefined });
   const a = createBrain(data, job.a, job.seed * 7 + 1);
   const b = createBrain(data, job.b, job.seed * 13 + 5);
   let early: [string, string] | undefined;

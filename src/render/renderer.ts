@@ -518,7 +518,7 @@ export class Renderer {
       // Explains why the gatherers are standing at their lodge.
       if (s.plots.some((b) => b?.kind === 'lodge') && crystalUnsafe(this.data, game, 0, id)) return ['unsafe', ''];
       const d = lodge.deposits.find((x) => x.id === id)!;
-      const used = game.units.filter((u) => u.side === 0 && u.gather?.deposit === id).length;
+      const used = game.units.filter((u) => u.side === 0 && u.gather?.phase !== 'wait' && u.gather?.deposit === id).length;
       return [`${used}/${d.limit}`, `+${Math.round(load * d.carryMultiplier)}`];
     };
     const list = [

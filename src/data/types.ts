@@ -240,8 +240,10 @@ export interface Invasion {
   /** Shortest time between waves. */
   interval: number;
   count: { base: number; perWave: number; max: number };
-  /** The next wave arrives once no more than this share of the last one survives. */
-  respawnBelow: number;
+  /** Seconds without a first claim after which the monsters march on the keeps. */
+  marchAfter: number;
+  /** Factor on monster health and attack per difficulty; 1 where none is given. */
+  strength: Record<string, number>;
   /** Claim points needed to command the monsters the first time, and the factor for each claim after. */
   goal: number;
   goalGrowth: number;

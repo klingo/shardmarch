@@ -560,6 +560,47 @@ describe('final contest', () => {
   });
 });
 
+describe('monster waves', () => {
+  const start = () => {
+    const game = createGame(data, { seed: 1 });
+    game.time = data.invasion.start;
+    run(game, 0.1);
+    return game;
+  };
+  const monsters = (game: Game) => game.units.filter((u) => u.side === HORDE);
+
+  it('start small, and only grow once beaten', () => {
+    const game = start();
+    expect(monsters(game)).toHaveLength(data.invasion.count.base);
+    monsters(game).slice(1).forEach((u) => (u.hp = 0));
+    run(game, 40);
+    expect(game.level).toBe(data.invasion.startLevel);
+    monsters(game).forEach((u) => (u.hp = 0));
+    run(game, 0.2);
+    expect(game.level).toBe(data.invasion.startLevel + 1);
+    expect(monsters(game)).toHaveLength(data.invasion.count.base + data.invasion.count.perWave);
+  });
+
+  it('march on the keeps when nobody claims them', () => {
+    const game = start();
+    run(game, data.invasion.marchAfter - 5);
+    expect(game.marching).toBe(false);
+    run(game, 10);
+    expect(game.marching).toBe(true);
+    expect(monsters(game).every((u) => u.march !== undefined)).toBe(true);
+  });
+
+  it('are weaker on Easy', () => {
+    const hp = (difficulty: string) => {
+      const game = createGame(data, { seed: 1, difficulty });
+      game.time = data.invasion.start;
+      run(game, 0.1);
+      return monsters(game)[0].maxHp;
+    };
+    expect(hp('easy')).toBeCloseTo(hp('hard') * data.invasion.strength.easy);
+  });
+});
+
 describe('duplicate buildings', () => {
   it('cost half as much again each, and less once one is gone', () => {
     const game = createGame(data, { seed: 1 });

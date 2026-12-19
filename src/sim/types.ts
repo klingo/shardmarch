@@ -143,6 +143,7 @@ export type GameEvent =
   | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
   | { type: 'claim'; side: Side; x: number; y: number; stage: number }
   | { type: 'release'; side: Side; x: number; y: number }
+  | { type: 'march'; side: Owner; x: number; y: number }
   | { type: 'colossus'; side: Side; x: number; y: number }
   | { type: 'slam'; side: Owner; x: number; y: number; radius: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
@@ -199,6 +200,10 @@ export interface Game {
   /** The side commanding the monsters; until is null for a permanent claim. */
   claim: { side: Side; stage: number; until: number | null } | null;
   claims: number;
+  /** Whether the wild monsters have left the nest for the keeps. */
+  marching: boolean;
+  /** Factor on monster health and attack, lower on Easy. */
+  monsterStrength: number;
   claimPoints: [number, number];
   /** The unit that last hurt a wild monster, which the nest turns on. */
   provoker: number;

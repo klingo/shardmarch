@@ -17,10 +17,12 @@ export function isFoe(game: Game, a: Owner, b: Owner): boolean {
 }
 
 /**
- * The contest for the last, permanent claim: wild monsters no longer wait in their nest but march
- * on both keeps in ever stronger waves, so that the match comes to an end.
+ * Whether wild monsters leave the nest and march on both keeps: when nobody has managed a first
+ * claim for a while, and in the contest for the last, permanent one.
  */
-export const finalContest = (data: GameData, game: Game) => !game.claim && game.claims >= data.invasion.durations.length - 1;
+export const marching = (data: GameData, game: Game) =>
+  !game.claim &&
+  (game.claims >= data.invasion.durations.length - 1 || (game.claims === 0 && game.time >= data.invasion.start + data.invasion.marchAfter));
 
 /** While the invasion lasts, only the side commanding the monsters may work the far crystals. */
 export const farCrystalsLocked = (game: Game, side: Side) => game.wave > 0 && game.claim?.side !== side;
@@ -59,15 +61,6 @@ function release(data: GameData, game: Game) {
     u.post = u.stray ? { x: u.x, y: u.y } : nestSpot(data, game);
     u.targetId = 0;
   }
-  if (finalContest(data, game)) march(game.units.filter((u) => u.side === HORDE));
-}
-
-/** Splits monsters evenly between the two keeps. */
-function march(monsters: Unit[]) {
-  monsters.forEach((u, i) => {
-    u.march = (i % 2) as Side;
-    u.stray = false;
-  });
 }
 
 function spawnWave(data: GameData, game: Game, extra: number, stronger = false) {
@@ -76,9 +69,8 @@ function spawnWave(data: GameData, game: Game, extra: number, stronger = false) 
   if (stronger) game.level = game.level ? game.level + 1 : inv.startLevel;
   game.waveAt = game.time;
   const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
-  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));
+  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.level - inv.startLevel)));
   game.waveSize = count;
-  const first = game.units.length;
   const centre = nestCentre(data);
   for (let i = 0; i < count; i++) {
     const type = pattern[i % pattern.length];
@@ -94,7 +86,6 @@ function spawnWave(data: GameData, game: Game, extra: number, stronger = false) 
     unit.hp = unit.maxHp = statsOfUnit(data, game, unit).hp;
     game.units.push(unit);
   }
-  if (finalContest(data, game)) march(game.units.slice(first));
   // Reinforcements for a claim are not announced as a new level.
   if (stronger) game.events.push({ type: 'wave', side: HORDE, ...centre, wave: game.level });
 }
@@ -143,13 +134,25 @@ export function runInvasion(data: GameData, game: Game) {
   }
 
   const alive = game.units.reduce((n, u) => n + (u.side === HORDE ? 1 : 0), 0);
-  // A cleared field is refilled at once; otherwise waves keep their distance.
-  if (alive > 0 && game.time - game.waveAt < inv.interval) return;
-  // A claimed horde is reinforced until the claim ends; a wild one only once it has been thinned out,
-  // except in the final contest, when the waves keep coming.
   if (game.claim) {
-    if (alive < inv.count.max * 2) spawnWave(data, game, boost(data, game.claim.stage));
-  } else if (finalContest(data, game)) {
-    if (alive < inv.count.max * 2) spawnWave(data, game, 0, true);
-  } else if (alive <= game.waveSize * inv.respawnBelow) spawnWave(data, game, 0, true);
+    // A claimed horde is reinforced until the claim ends, at once if it has been wiped out.
+    if ((alive === 0 || game.time - game.waveAt >= inv.interval) && alive < inv.count.max * 2) spawnWave(data, game, boost(data, game.claim.stage));
+  } else if (alive === 0) {
+    // Wild monsters only grow once the last of them has been beaten.
+    spawnWave(data, game, 0, true);
+  }
+  sendOff(data, game);
+}
+
+/** Sends the wild monsters to both keeps, split evenly, while they are marching. */
+function sendOff(data: GameData, game: Game) {
+  const now = marching(data, game);
+  if (now && !game.marching) game.events.push({ type: 'march', side: HORDE, ...nestCentre(data) });
+  game.marching = now;
+  if (!now) return;
+  for (const u of game.units) {
+    if (u.side !== HORDE || u.march !== undefined) continue;
+    u.march = (u.id % 2) as Side;
+    u.stray = false;
+  }
 }

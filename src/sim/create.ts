@@ -23,6 +23,8 @@ export function createStructure(
 }
 
 export interface GameOptions {
+  /** The computer opponent's difficulty, which may weaken the monsters. */
+  difficulty?: string;
   factions?: [string, string];
   seed?: number;
 }
@@ -58,7 +60,7 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
     sides: [side(0), side(1)],
     units: [],
     wave: 0,
-    level: 0, waveAt: 0, waveSize: 0, claim: null, claims: 0, claimPoints: [0, 0], provoker: 0,
+    level: 0, waveAt: 0, waveSize: 0, claim: null, claims: 0, marching: false, monsterStrength: data.invasion.strength[options.difficulty ?? ''] ?? 1, claimPoints: [0, 0], provoker: 0,
     projectiles: [],
     zones: [],
     events: [],

@@ -775,12 +775,8 @@ function resolveHit(frame: Frame, hit: Hit) {
 
   if (unit) damageUnit(frame, unit, hit, 1);
   else if (structure && structure.hp > 0) {
-    let shutters = 1;
-    if (!hit.melee && (structure.kind === 'keep' || structure.kind === 'tower')) {
-      const faction = data.factions[game.sides[structure.side].faction];
-      const ward = (structure.kind === 'keep' ? faction.keep.upgrades : faction.towerUpgrades).ward;
-      shutters = 1 - (structure.upgrades.ward ?? 0) * (ward?.value ?? 0);
-    }
+    const defense = structure.kind === 'keep' || structure.kind === 'tower' ? defenseStats(data, game, structure) : null;
+    const shutters = defense && !hit.melee ? 1 - defense.ward : 1;
     const damage = hit.damage * hit.siege * multiplier(data, hit.attackType, 'fortified') * shutters;
     credit(frame, hit, Math.min(damage, structure.hp));
     if (structure.kind === 'keep') game.sides[structure.side].stats.keepDamage += damage;

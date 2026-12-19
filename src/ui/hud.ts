@@ -113,11 +113,13 @@ const total = (def: UpgradeDef) => [...def.gold, ...def.crystals].reduce((n, c) 
 function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): string {
   // Upgrades that open a crystal deposit get a row of their own.
   const opens = new Set(data.factions[game.sides[0].faction].lodge.deposits.map((d) => d.needs));
+  const shared = Object.keys(data.factions[game.sides[0].faction].towerUpgrades);
+  const place = (id: string) => (shared.includes(id) ? shared.indexOf(id) : shared.length);
   const buttons = (unlocks: boolean) =>
     Object.entries(upgradesFor(data, game, s))
       .filter(([upgrade]) => (s.kind === 'keep' && (opens.has(upgrade) || upgrade === 'repair' || upgrade === 'colossus')) === unlocks)
-      // The keep has many upgrades: cheapest first, over all their levels.
-      .sort(([, a], [, b]) => (s.kind === 'keep' ? total(a) - total(b) : 0))
+      // Upgrades the keep shares with towers keep the towers' order; its special ones go cheapest first.
+      .sort(([i, a], [j, b]) => (s.kind !== 'keep' ? 0 : unlocks ? total(a) - total(b) : place(i) - place(j)))
       .map(([upgrade, def]: [string, UpgradeDef]) => {
         const level = s.upgrades[upgrade] ?? 0;
         const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;
@@ -281,8 +283,9 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
         chip(d.attackType, d.attack.toFixed(1), `${d.attackType} damage`),
         chip('attackSpeed', `${d.attackInterval.toFixed(2)}s`, 'per shot'),
         chip('range', String(Math.round(d.range)), 'range'),
-        chip('twin', String(targets), targets > 1 ? 'targets' : 'target'),
+        chip('targets', String(targets), targets > 1 ? 'targets' : 'target'),
         chip('thorns', `${Math.round(d.thorns * 100)}%`, 'thorns'),
+        chip('ward', `${Math.round(d.ward * 100)}%`, 'less ranged damage'),
         t.kind === 'tower' && data.rules.veterancy.towerLevels[t.level - 1]
           ? chip('levelXp', `${Math.floor(t.xp)}/${data.rules.veterancy.towerLevels[t.level - 1]}`, 'EXP')
           : '',
@@ -295,8 +298,10 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
   const bonus = (id: string) => (t.upgrades[id] ?? 0) * f.lodge.upgrades[id].value;
   const worker = data.factions[s.faction].units[f.lodge.unit];
   const where = f.lodge.deposits
-    .map((d) => `${d.name} ${game.units.filter((u) => u.side === 0 && u.gather?.deposit === d.id).length}/${d.limit}`)
+    .map((d) => `${d.name} ${game.units.filter((u) => u.side === 0 && u.gather?.phase !== 'wait' && u.gather?.deposit === d.id).length}/${d.limit}`)
     .join(' · ');
+  const waiting = game.units.filter((u) => u.home === t.id && u.gather?.phase === 'wait').length;
+  const idle = waiting ? ` · ${waiting} waiting at the lodge` : '';
   const chips = [
     hp,
     stat('count', game.units.filter((u) => u.home === t.id).length, 'Gatherers'),
@@ -305,7 +310,7 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
     stat('speed', Math.round(worker.speed * (1 + bonus('speed'))), 'Walking speed'),
     t.timer > 0 ? stat('spawnSpeed', `${(Math.max(0, data.rules.gatherer.respawn - t.timer) / (1 + bonus('respawn'))).toFixed(0)}s`, 'Next gatherer in') : '',
   ];
-  return [`${chips.join(' ')}<br>${where}`, ''];
+  return [`${chips.join(' ')}<br>${where}${idle}`, ''];
 }
 
 type Totals = Record<'unitDamage' | 'unitHealing', Record<string, number>>;
@@ -515,7 +520,7 @@ export class Hud {
     const box = $('invasion');
     box.hidden = !game.wave;
     if (!game.wave) return;
-    const times = (growth: number) => (growth ** (game.wave - 1)).toFixed(1);
+    const times = (growth: number) => (growth ** (game.level - 1) * game.monsterStrength).toFixed(1);
     $('invasionLevel').textContent = `INVASION LEVEL ${game.level}`;
     $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)}`;
     for (const side of [0, 1] as const) {

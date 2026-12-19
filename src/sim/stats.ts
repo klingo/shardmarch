@@ -94,6 +94,8 @@ function computeStats(data: GameData, side: SideState, unit: UnitKey): UnitStats
 
 export interface DefenseStats extends Omit<DefenseDef, 'name' | 'sprite'> {
   thorns: number;
+  /** Share of ranged damage kept out. */
+  ward: number;
   /** Shot effects gained through perks. */
   abilities: Abilities;
 }
@@ -116,8 +118,9 @@ export function defenseStats(data: GameData, game: Game, s: Structure): DefenseS
     range: def.range + bonus('range') + perked('range', 'add'),
     attackInterval: def.attackInterval / (1 + bonus('attackSpeed') + perked('attackSpeed', 'mul')),
     projectile: def.projectile,
-    targets: def.targets ?? 1,
+    targets: (def.targets ?? 1) + bonus('targets'),
     thorns: bonus('thorns'),
+    ward: bonus('ward'),
     abilities: Object.assign({}, ...perks.map((p) => p.abilities ?? {})),
   };
 }
@@ -133,18 +136,18 @@ export function structureMaxHp(data: GameData, game: Game, s: Structure): number
 const monsters = new WeakMap<GameData, Map<string, UnitStats>>();
 
 /** Monsters have no research or perks; they only grow with each wave. */
-function monsterStats(data: GameData, type: string, wave: number, wild: boolean): UnitStats {
+function monsterStats(data: GameData, type: string, wave: number, wild: boolean, strength: number): UnitStats {
   let map = monsters.get(data);
   if (!map) monsters.set(data, (map = new Map()));
-  const key = `${type}|${wave}|${wild}`;
+  const key = `${type}|${wave}|${wild}|${strength}`;
   let stats = map.get(key);
   if (!stats) {
     const def = data.invasion.units[type];
     const { growth } = data.invasion;
     map.set(key, (stats = {
       def,
-      hp: def.hp * growth.hp ** (wave - 1),
-      attack: def.attack * growth.attack ** (wave - 1),
+      hp: def.hp * growth.hp ** (wave - 1) * strength,
+      attack: def.attack * growth.attack ** (wave - 1) * strength,
       range: (wild && def.nestRange) || def.range,
       speed: def.speed,
       attackInterval: def.attackInterval,
@@ -161,4 +164,4 @@ function monsterStats(data: GameData, type: string, wave: number, wild: boolean)
 }
 
 export const statsOfUnit = (data: GameData, game: Game, u: Unit) =>
-  u.side === HORDE ? monsterStats(data, u.type, u.wave!, !game.claim && !u.stray && u.march === undefined) : unitStats(data, game.sides[u.side], u);
+  u.side === HORDE ? monsterStats(data, u.type, u.wave!, !game.claim && !u.stray && u.march === undefined, game.monsterStrength) : unitStats(data, game.sides[u.side], u);

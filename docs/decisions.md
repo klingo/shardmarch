@@ -126,6 +126,14 @@ Newest changes go into the section they belong to; note the date when a decision
   - Once two claims are over, wild monsters march on both keeps in waves that keep coming (`finalContest`), until someone claims them for good. The points needed are unchanged: the last claim should feel like a reward.
   - Monsters grow by 6% health and 4% attack per level (was 8% and 5%).
   - "MAX" sits below the level squares again.
+- **Fifth playtest round** (2026-12-19):
+  - The keep shoots at 1 enemy, upgradable to 3 and 5 (More Archers).
+  - Keep upgrades shared with towers are listed in the towers' order; only the keep's own row stays cheapest first.
+  - Waves only grow (level and number) once the last wild monster has been beaten; they start at 3 and gain 2 per level, up to 24. Replaces refilling at a third left.
+  - With no first claim after 2 minutes (`marchAfter`), the monsters march on both keeps: an Easy opponent could not kill one in the nest.
+  - On Easy, monsters have 60% health and attack (`strength`).
+  - The mute button has speaker icons and a fixed size; an X read as "close".
+  - The keep and towers list Arrow Shutters in their stats; the Lodge no longer counts waiting gatherers at a crystal.
   - Invasion: the first claim needs 2200 points (was 1500). The owner found it less fair and exciting than wanted.
   - Colossus costs 3000 gold (was 4000): the owner could not afford it in the match. Keep upgrades are listed cheapest first.
 - Wall building, the boons and the shard altar are on hold (2026-12-19).
@@ -141,7 +149,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - Faction folders are discovered automatically; the menu has no faction picker yet.
 - **No AI look-ahead or Web Worker** (changed from the plan). A look-ahead for stances was built and removed: Hard won 31% against Normal with it and 81% without.
 - Hard was tuned by hand with batches of simulated matches. There is no automated tournament or weight search.
-- Keeps fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes.
+- Keeps can fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes. Since 2026-12-19 it has to be bought.
 - Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. Their numbers are in `src/data/invasion.json`. `hardEnd` (30 minutes) is only a safety limit.
 - Unit-wise counters are not hand-written: `src/sim/duel.ts` fights equally valuable groups and reads off the result, so they follow the stats.
 - Hard goes out for wild monsters unless its army is the weaker one, and advances during any claim (holding back lost it matches). Normal always advances. They count monsters in their counter-picking shortly before.
@@ -158,7 +166,7 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
 
-Hard against Normal typically takes about 12 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
+Since the keep starts with one target (2026-12-19), Hard against Normal takes about 11 minutes, and matches against Easy or the scripted opponents about 6 (before: 8-10), well below the 10-15 minute target.
 
 ## Open items
 

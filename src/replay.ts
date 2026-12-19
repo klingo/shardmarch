@@ -32,7 +32,7 @@ export function record(log: MatchLog, data: GameData, game: Game, side: Side, co
 
 /** The data must carry the log's invasion start and time limit. */
 export function replay(data: GameData, log: MatchLog, onTick?: (game: Game) => void): Game {
-  const game = createGame(data, { seed: log.seed, factions: [log.faction, log.foe ?? log.faction] });
+  const game = createGame(data, { seed: log.seed, factions: [log.faction, log.foe ?? log.faction], difficulty: log.difficulty });
   let next = 0;
   while (game.tick < log.ticks && game.winner === null) {
     while (next < log.commands.length && log.commands[next][0] === game.tick) {
