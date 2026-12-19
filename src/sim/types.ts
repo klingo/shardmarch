@@ -72,6 +72,8 @@ export interface Unit {
   frozenUntil?: number;
   /** No unit can heal it again before this time. */
   healedUntil?: number;
+  /** A monster left where its claim ended: it guards that spot instead of the nest. */
+  stray?: boolean;
   burnUntil: number;
   burnDps: number;
   burnHome: number;

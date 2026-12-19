@@ -4,7 +4,8 @@
     "attack":      { "look": "brazier", "name": "Sharper Shots", "text": "+45% attack", "levels": 4, "gold": [150, 250, 380, 520], "crystals": [0, 0, 0, 0], "value": 0.45 },
     "range":       { "look": "flags", "name": "Higher Perch", "text": "+12 range", "levels": 3, "gold": [100, 180, 280], "crystals": [0, 0, 0], "value": 12 },
     "attackSpeed": { "look": "slits", "name": "Quick Loaders", "text": "+30% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 0, 0], "value": 0.3 },
-    "thorns":      { "look": "spikes", "name": "Thornwall", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [130, 220, 340], "crystals": [0, 0, 0], "value": 0.25 }
+    "thorns":      { "look": "spikes", "name": "Thornwall", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [130, 220, 340], "crystals": [0, 0, 0], "value": 0.25 },
+    "ward":        { "look": "bands", "name": "Arrow Shutters", "text": "Ranged attacks do 18% less damage to the tower", "levels": 3, "gold": [130, 220, 340], "crystals": [0, 0, 0], "value": 0.18 }
   },
   "towers": {
     "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 9.5, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow", "perks": [["fireArrows", "piercingShot"], ["volley", "heavyArrows"]] },
@@ -18,7 +19,7 @@
       "attackSpeed": { "look": "slits", "name": "Garrison", "text": "+40% attack speed", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.4 },
       "ward":        { "look": "bands", "name": "Arrow Shutters", "text": "Ranged attacks do 18% less damage to the keep", "levels": 3, "gold": [180, 290, 430], "crystals": [0, 20, 45], "value": 0.18 },
       "repair":      { "look": "crates", "name": "Repairman", "text": "Sends a repairman to mend damaged buildings, the keep first: 8 HP per second per level. He flees from attacks and can be killed", "levels": 3, "gold": [450, 700, 1000], "crystals": [20, 45, 80], "value": 8 },
-      "colossus":    { "look": "bands", "name": "Shard Colossus", "text": "Once per match. A giant that wakes when you first lose an army building, or your keep falls below 75%, and at once if that has already happened. Its arrival destroys every enemy on your half, and it crumbles within 45 seconds", "levels": 1, "gold": [4000], "crystals": [0], "value": 1 },
+      "colossus":    { "look": "bands", "name": "Shard Colossus", "text": "Once per match. A giant that wakes when you first lose an army building, or your keep falls below 75%, and at once if that has already happened. Its arrival destroys every enemy on your half, and it crumbles within 45 seconds", "levels": 1, "gold": [3000], "crystals": [0], "value": 1 },
       "crystal":     { "look": "well", "name": "Keep Crystal", "text": "A safe crystal behind your keep and one extra gatherer to work it (needs a Lodge)", "levels": 1, "gold": [800], "crystals": [0], "value": 1 },
       "thorns":      { "look": "spikes", "name": "Thorned Gate", "text": "Reflects 25% of melee damage", "levels": 3, "gold": [140, 230, 350], "crystals": [0, 20, 45], "value": 0.25 }
     }

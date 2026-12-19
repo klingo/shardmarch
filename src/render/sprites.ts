@@ -262,7 +262,7 @@ export function unitSprite(name: string, team: [string, string], flip: boolean, 
     const frames = art.legs.map((legs, i) => {
       const [canvas, ctx] = makeCanvas(width, height);
       paint(ctx, [...art.body, ...legs], 0, lift, team, swap);
-      if (flying) paint(ctx, WING[i], 2, i === 0 ? 0 : 5, team, swap);
+      if (flying) paint(ctx, WING[i], 2, i === 0 ? 4 : 9, team, swap);
       return flip ? mirror(canvas) : canvas;
     });
     sprite = { frames, width, height };

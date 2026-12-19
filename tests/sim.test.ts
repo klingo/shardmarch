@@ -1,4 +1,5 @@
 import { type MatchLog, record, replay } from '../src/replay';
+import { HORDE } from '../src/sim/types';
 import { unitCounters } from '../src/sim/duel';
 import { describe, expect, it } from 'vitest';
 import { createBrain, runMatch } from '../src/ai';
@@ -508,6 +509,42 @@ describe('clerics', () => {
     for (let i = 0; i < data.factions.kingdom.units.cleric.limit!; i++) addUnit(game, 0, 'cleric', 200);
     run(game, 30);
     expect(game.units.filter((u) => u.type === 'cleric')).toHaveLength(data.factions.kingdom.units.cleric.limit!);
+  });
+});
+
+describe('playtest fixes', () => {
+  const faction = data.factions.kingdom;
+
+  it('lets no Cleric heal another, and Meteor kill the toughest one', () => {
+    const game = createGame(data, { seed: 1 });
+    const hurt = addUnit(game, 0, 'cleric', 600);
+    addUnit(game, 0, 'cleric', 590);
+    hurt.hp -= 20;
+    run(game, 1);
+    expect(hurt.hp).toBe(hurt.maxHp - 20);
+    const { veterancy, promoted } = data.rules;
+    const toughest = faction.units.cleric.hp * (1 + 3 * faction.research.tracks.hp.value) * (1 + 2 * veterancy.hpPerLevel) * promoted.hp;
+    expect(faction.powers.meteor.amount).toBeGreaterThanOrEqual(toughest);
+  });
+
+  it('sends ranged units behind the towers on Defend', () => {
+    const game = createGame(data, { seed: 1 });
+    const archer = addUnit(game, 0, 'archer', 600);
+    applyCommand(data, game, 0, { type: 'stance', stance: 'hold' });
+    run(game, 20);
+    expect(archer.x).toBeLessThan(Math.min(...data.rules.field.towers.map(([x]) => x)));
+  });
+
+  it('leaves monsters where their claim ended', () => {
+    const game = createGame(data, { seed: 1 });
+    game.time = data.invasion.start;
+    run(game, 0.1);
+    const monster = game.units.find((u) => u.side === HORDE)!;
+    game.claim = { side: 0, stage: 1, until: game.time };
+    monster.x = 1100;
+    run(game, 5);
+    expect(game.claim).toBeNull();
+    expect(Math.abs(monster.x - 1100)).toBeLessThan(10);
   });
 });
 

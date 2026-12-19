@@ -480,12 +480,18 @@ function runUnit(frame: Frame, u: Unit) {
   const heal = stats.abilities.heal;
   if (heal && u.healCooldown <= 0) healAllies(frame, u, heal);
 
-  // Told to hold, units far from home walk back without stopping to fight.
+  // Told to hold, units walk back without stopping to fight: ranged units and healers
+  // all the way behind the towers, the others once they are far from the rally line.
+  const ranged = stats.range > 40;
+  let post = 0;
   if (s?.stance === 'hold') {
     const side = u.side as Side;
-    if ((u.x - sideX(data, side, data.rules.field.holdX + 60)) * direction(side) > 0) {
+    const { holdX, rangedHoldX } = data.rules.field;
+    post = sideX(data, side, (ranged ? rangedHoldX : holdX) - (u.id % 7) * 7);
+    const limit = ranged ? post : sideX(data, side, holdX + 60);
+    if ((u.x - limit) * direction(side) > 2) {
       u.targetId = 0;
-      moveTo(frame, u, sideX(data, side, data.rules.field.holdX), u.y, stats.speed * slow);
+      moveTo(frame, u, post, u.y, stats.speed * slow);
       return;
     }
   }
@@ -507,9 +513,9 @@ function runUnit(frame: Frame, u: Unit) {
   }
 
   if (s?.stance === 'hold') {
-    // Ranged units wait behind the melee line.
-    const post = sideX(data, u.side as Side, data.rules.field.holdX - (stats.range > 40 ? 45 : 0) - (u.id % 7) * 7);
-    if (target) moveTo(frame, u, target.x, target.y, speed);
+    // Ranged units only go after enemies that have got behind them.
+    const chase = target && (!ranged || (target.x - post) * direction(u.side as Side) < 0);
+    if (target && chase) moveTo(frame, u, target.x, target.y, speed);
     else if (Math.abs(u.x - post) > 2) moveTo(frame, u, post, u.y, speed);
     return;
   }
@@ -534,10 +540,10 @@ function runNest(frame: Frame, u: Unit) {
   const slow = slowMultiplier(game, u);
   u.cooldown = Math.max(0, u.cooldown - dt * slow);
 
-  const nest = nestCentre(data);
+  const guard = u.stray ? u.post! : nestCentre(data);
   const { leash } = data.invasion;
   // Gatherers are left alone.
-  const near = (e: Unit) => e.hp > 0 && !isCivilian(e) && isFoe(game, HORDE, e.side) && Math.hypot(e.x - nest.x, e.y - nest.y) <= leash;
+  const near = (e: Unit) => e.hp > 0 && !isCivilian(e) && isFoe(game, HORDE, e.side) && Math.hypot(e.x - guard.x, e.y - guard.y) <= leash;
   const canReach = (e: Unit) => stats.def.canHitAir || !statsOfUnit(data, game, e).def.flying;
 
   let target: Unit | undefined;
@@ -557,13 +563,13 @@ function runNest(frame: Frame, u: Unit) {
     if (u.cooldown <= 0) attack(frame, u, stats, { id: target.id, x: target.x, y: target.y, radius: target.radius });
     return;
   }
-  const goal = target && Math.hypot(u.x - nest.x, u.y - nest.y) < leash ? target : u.post!;
+  const goal = target && Math.hypot(u.x - guard.x, u.y - guard.y) < leash ? target : u.post!;
   if (Math.hypot(goal.x - u.x, goal.y - u.y) > 2) moveTo(frame, u, goal.x, goal.y, stats.speed * slow);
 }
 
 function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilities']['heal']>) {
   const hurt = frame.units[u.side]
-    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && (a.healedUntil ?? 0) <= frame.game.time && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
+    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && (a.healedUntil ?? 0) <= frame.game.time && !statsOfUnit(frame.data, frame.game, a).def.abilities?.heal && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
     .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
     .slice(0, heal.targets);
   if (!hurt.length) return;
@@ -767,7 +773,12 @@ function resolveHit(frame: Frame, hit: Hit) {
 
   if (unit) damageUnit(frame, unit, hit, 1);
   else if (structure && structure.hp > 0) {
-    const shutters = structure.kind === 'keep' && !hit.melee ? 1 - (structure.upgrades.ward ?? 0) * data.factions[game.sides[structure.side].faction].keep.upgrades.ward.value : 1;
+    let shutters = 1;
+    if (!hit.melee && (structure.kind === 'keep' || structure.kind === 'tower')) {
+      const faction = data.factions[game.sides[structure.side].faction];
+      const ward = (structure.kind === 'keep' ? faction.keep.upgrades : faction.towerUpgrades).ward;
+      shutters = 1 - (structure.upgrades.ward ?? 0) * (ward?.value ?? 0);
+    }
     const damage = hit.damage * hit.siege * multiplier(data, hit.attackType, 'fortified') * shutters;
     credit(frame, hit, Math.min(damage, structure.hp));
     if (structure.kind === 'keep') game.sides[structure.side].stats.keepDamage += damage;

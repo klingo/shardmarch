@@ -194,6 +194,8 @@ export interface Rules {
     mines: [number, number][];
     plots: [number, number][];
     holdX: number;
+    /** Ranged units and healers wait here on Defend, behind the towers. */
+    rangedHoldX: number;
     homeCrystalX: number;
     keepCrystalX: number;
     richCrystalX: number;

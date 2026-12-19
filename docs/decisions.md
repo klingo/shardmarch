@@ -112,7 +112,15 @@ Newest changes go into the section they belong to; note the date when a decision
   - An ally takes at most one unit heal per second (`healGap`), at most 8 Clerics live per side (`limit`), and Healing Circle adds 1 target instead of 2.
   - Gryphon Rider shoots (range 60, pierce) instead of striking at 18: it died too fast and the Aviary was barely used.
   - Stat icons are 15 px instead of 18.
-  - None of these playtested yet.
+  - Playtest: Gryphon and Golem feel better, keep them for now; Clerics still unkillable.
+- **After the third match log** (2026-12-19, lost on Hard at 20:17):
+  - Clerics cannot heal Clerics, base HP 55 (was 62), Meteor 200 (was 120). Meteor must kill a fully upgraded Cleric (owner's rule; a test checks it).
+  - Stances are ordered Defend, Advance, Charge, on keys Z, X, C.
+  - On Defend, ranged units and healers go behind the towers (`rangedHoldX`) and leave that spot only for enemies behind them.
+  - Towers can buy Arrow Shutters, priced like Thornwall in gold.
+  - When a claim ends the monsters stay where they are and attack both sides' units, with normal range. Running back to the nest gave the winner free kills.
+  - Invasion: the first claim needs 2200 points (was 1500). The owner found it less fair and exciting than wanted.
+  - Colossus costs 3000 gold (was 4000): the owner could not afford it in the match. Keep upgrades are listed cheapest first.
 - Wall building, the boons and the shard altar are on hold (2026-12-19).
 
 ## Technical
@@ -143,7 +151,7 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
 
-Hard against Normal typically takes about 11 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
+Hard against Normal typically takes about 12 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
 
@@ -151,8 +159,10 @@ Hard against Normal typically takes about 11 minutes, so computer matches often 
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
-- **Fight for the Rift** feels better to the owner (2026-12-19) but needs more testing.
+- **Fight for the Rift** is not yet as fair and exciting as the owner wants (2026-12-19).
 
-- From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable, and the rest of the answer on Hard ("feels good, mostly, but for some reason…" was cut off). Match length is "kind of" right, spoiled by the Clerics; icons are understandable.
+- Shard Golem (2026-12-19): in the duel table only the Gryphon Rider beats it; magic's bonus against stone is not enough for Pyromancers. Left as is for now.
+
+- From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable (the Colossus is still untested). Match length is good apart from the Cleric wall; icons are understandable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.
 - Ideas not built: faction picker, second faction.

@@ -76,7 +76,9 @@ function claim(data: GameData, game: Game, side: Side) {
   game.claim = { side, stage, until: seconds ? game.time + seconds : null };
   // The survivors grow as strong as the stage, and a fresh wave joins them.
   for (const u of game.units) {
-    if (u.side !== HORDE || !boost(data, stage)) continue;
+    if (u.side !== HORDE) continue;
+    u.stray = false;
+    if (!boost(data, stage)) continue;
     const share = u.hp / u.maxHp;
     u.wave! += boost(data, stage);
     u.maxHp = statsOfUnit(data, game, u).hp;
@@ -92,7 +94,13 @@ export function runInvasion(data: GameData, game: Game) {
   if (game.wave === 0) return spawnWave(data, game, 0, true);
 
   if (game.claim?.until != null && game.time >= game.claim.until) {
-    // The survivors turn wild again.
+    // The survivors turn wild again, and stay where they are.
+    for (const u of game.units) {
+      if (u.side !== HORDE) continue;
+      u.post = { x: u.x, y: u.y };
+      u.stray = true;
+      u.targetId = 0;
+    }
     game.events.push({ type: 'release', side: game.claim.side, ...nestCentre(data) });
     game.claim = null;
   }

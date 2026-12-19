@@ -494,7 +494,7 @@ window.addEventListener('keydown', (event) => {
   if (paused) return;
   keys.add(key);
   if (event.repeat) return;
-  const stances = { z: 'advance', x: 'hold', c: 'charge' } as const;
+  const stances = { z: 'hold', x: 'advance', c: 'charge' } as const;
   const powers = powerOrder(data, factionId).map(([id]) => id);
   const card = buildCards(data, factionId).find((c) => c.key.toLowerCase() === key);
   if (card) chooseCard(card.id, event.shiftKey);

@@ -4,7 +4,7 @@
   "interval": 25,
   "count": { "base": 8, "perWave": 1.5, "max": 24 },
   "respawnBelow": 0.34,
-  "goal": 1500,
+  "goal": 2200,
   "goalGrowth": 1.6,
   "startLevel": 6,
   "durations": [45, 75, 0],

@@ -80,8 +80,8 @@ export const powerOrder = (data: GameData, factionId: string) =>
 
 export function fillActions(data: GameData, factionId: string) {
   const stances: [string, string, string, string][] = [
-    ['advance', 'Advance', 'Z', 'March on the enemy at normal pace.'],
-    ['hold', 'Defend', 'X', 'Fall back to your towers and defend them.'],
+    ['hold', 'Defend', 'Z', 'Fall back to your towers and defend them. Ranged units stay behind the towers.'],
+    ['advance', 'Advance', 'X', 'March on the enemy at normal pace.'],
     ['charge', 'Charge', 'C', `March ${Math.round((data.rules.stance.chargeSpeed - 1) * 100)}% faster, but take ${Math.round((data.rules.stance.chargeDamageTaken - 1) * 100)}% more damage.`],
   ];
   const powers = powerOrder(data, factionId);
@@ -108,12 +108,16 @@ const levels = (have: number, max: number) => `<em>${'■'.repeat(have)}${'□'.
 const MAX = '<small class="max">MAX</small>';
 const pips = (have: number, max: number) => `<span class="pips">${levels(have, max)}</span>`;
 
+const total = (def: UpgradeDef) => [...def.gold, ...def.crystals].reduce((n, c) => n + c, 0);
+
 function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): string {
   // Upgrades that open a crystal deposit get a row of their own.
   const opens = new Set(data.factions[game.sides[0].faction].lodge.deposits.map((d) => d.needs));
   const buttons = (unlocks: boolean) =>
     Object.entries(upgradesFor(data, game, s))
       .filter(([upgrade]) => (s.kind === 'keep' && (opens.has(upgrade) || upgrade === 'repair' || upgrade === 'colossus')) === unlocks)
+      // The keep has many upgrades: cheapest first, over all their levels.
+      .sort(([, a], [, b]) => (s.kind === 'keep' ? total(a) - total(b) : 0))
       .map(([upgrade, def]: [string, UpgradeDef]) => {
         const level = s.upgrades[upgrade] ?? 0;
         const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;

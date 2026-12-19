@@ -16,7 +16,7 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 
 From minute 15 (adjustable), ever stronger monsters nest in the middle. The side whose units kill enough of them first takes command of them; the third claim is for good.
 
-Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` stance, `Q`/`W`/`E`/`R` powers, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
+Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` Defend/Advance/Charge, `Q`/`W`/`E`/`R` powers, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
 
 ## Development
 
