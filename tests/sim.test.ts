@@ -515,20 +515,7 @@ describe('clerics', () => {
 describe('playtest fixes', () => {
   const faction = data.factions.kingdom;
 
-  it('keeps Clerics killable by a Wolf and by Meteor', () => {
-    const game = createGame(data, { seed: 1 });
-    const hurt = addUnit(game, 0, 'cleric', 600);
-    addUnit(game, 0, 'cleric', 590);
-    hurt.hp -= 20;
-    run(game, 0.5);
-    const { heal } = faction.units.cleric.abilities!;
-    expect(hurt.hp).toBeCloseTo(hurt.maxHp - 20 + heal!.amount * data.rules.healerShare);
-    // The most one Cleric can receive, against what an unimproved Wolf deals.
-    const tracks = faction.research.tracks;
-    const best = heal!.amount * (1 + 3 * tracks.heal.value + faction.perks.greaterHeal.effects![0].value) * data.rules.promoted.attack;
-    const wolf = faction.units.wolf;
-    const bite = (wolf.attack * data.matchups.multipliers.blade.cloth) / wolf.attackInterval;
-    expect((best * data.rules.healerShare) / data.rules.healGap).toBeLessThan(bite);
+  it('lets Meteor kill the toughest Cleric', () => {
     const { veterancy, promoted } = data.rules;
     const toughest = faction.units.cleric.hp * (1 + 3 * faction.research.tracks.hp.value) * (1 + 2 * veterancy.hpPerLevel) * promoted.hp;
     expect(faction.powers.meteor.amount).toBeGreaterThanOrEqual(toughest);

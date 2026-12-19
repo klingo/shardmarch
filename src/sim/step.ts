@@ -580,9 +580,7 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
   const home = frame.structureById.get(u.home);
   for (const a of hurt) {
     a.healedUntil = frame.game.time + frame.data.rules.healGap;
-    // Healers gain little from each other, or a group of them could never be killed.
-    const share = statsOfUnit(frame.data, frame.game, a).def.abilities?.heal ? frame.data.rules.healerShare : 1;
-    const amount = restore(frame, a, heal.amount * share, u.side, u.type);
+    const amount = restore(frame, a, heal.amount, u.side, u.type);
     if (home) {
       home.xp += amount * frame.data.rules.veterancy.xpPerHeal;
       home.output += amount;

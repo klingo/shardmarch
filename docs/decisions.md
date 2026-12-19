@@ -119,7 +119,9 @@ Newest changes go into the section they belong to; note the date when a decision
   - On Defend, ranged units and healers go behind the towers (`rangedHoldX`) and leave that spot only for enemies behind them.
   - Towers can buy Arrow Shutters, priced like Thornwall in gold.
   - When a claim ends, monsters with a unit in sight stay there and attack both sides' units, with normal range; running back to the nest gave the winner free kills. The others walk back to the nest and fight whoever reaches them on the way (owner, later on 2026-12-19).
-  - Clerics heal each other again (the owner found it odd otherwise), but a healer gets only a quarter of a heal (`healerShare`), so that a Wolf can still kill one.
+  - Clerics heal each other in full again (owner's choice; a quarter share was tried for a few minutes).
+  - Magic does x2 against stone (was 1.5), which makes Golem against Pyromancer about even. To be decided again after the next playtest.
+  - Proposed, not agreed: a Wolf Den research that cuts the healing its targets receive, as the answer to massed Clerics.
   - Invasion: the first claim needs 2200 points (was 1500). The owner found it less fair and exciting than wanted.
   - Colossus costs 3000 gold (was 4000): the owner could not afford it in the match. Keep upgrades are listed cheapest first.
 - Wall building, the boons and the shard altar are on hold (2026-12-19).
@@ -162,7 +164,7 @@ Hard against Normal typically takes about 12 minutes, so computer matches often 
 
 - **Fight for the Rift** is not yet as fair and exciting as the owner wants (2026-12-19).
 
-- Shard Golem (2026-12-19): in the duel table only the Gryphon Rider beats it; magic's bonus against stone is not enough for Pyromancers. Left as is for now.
+- Shard Golem (2026-12-19): in the duel table only the Gryphon Rider beats it. Magic x2 makes Pyromancers even with it; x2.5 would let them win.
 
 - From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable (the Colossus is still untested). Match length is good apart from the Cleric wall; icons are understandable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.

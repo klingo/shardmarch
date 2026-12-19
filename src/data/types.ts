@@ -205,8 +205,6 @@ export interface Rules {
   unitCap: number;
   /** Seconds after a heal before the same ally can be healed by a unit again. */
   healGap: number;
-  /** Part of a heal that reaches a unit which heals others itself. */
-  healerShare: number;
   /** When the Shard Colossus wakes, and how many seconds it lasts unharmed. */
   /** shockwave: damage to enemies on its half as it wakes. stall: seconds enemy buildings stop training. */
   colossus: { keepBelow: number; lifetime: number; shockwave: number; stall: number };

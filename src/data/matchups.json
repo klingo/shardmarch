@@ -5,6 +5,6 @@
     "blade":  { "cloth": 1.25, "leather": 1.25, "plate": 0.75, "stone": 0.5,  "fortified": 0.5 },
     "pierce": { "cloth": 1.5,  "leather": 1.0,  "plate": 0.5,  "stone": 0.5,  "fortified": 0.5 },
     "crush":  { "cloth": 1.0,  "leather": 0.75, "plate": 1.5,  "stone": 1.25, "fortified": 1.5 },
-    "magic":  { "cloth": 0.75, "leather": 1.0,  "plate": 1.25, "stone": 1.5,  "fortified": 0.75 }
+    "magic":  { "cloth": 0.75, "leather": 1.0,  "plate": 1.25, "stone": 2.0,  "fortified": 0.75 }
   }
 }
