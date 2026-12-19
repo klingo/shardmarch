@@ -148,6 +148,15 @@ function runBuildings(frame: Frame) {
           continue;
         }
         b.timer -= def.spawnInterval;
+        // Some units have a limit of their own; their building waits, ready, while it is reached.
+        const limit = faction.units[def.unit].limit;
+        if (limit) {
+          room = Math.min(room, limit - frame.units[b.side].filter((u) => u.type === def.unit).length);
+          if (room <= 0) {
+            b.timer = def.spawnInterval;
+            continue;
+          }
+        }
         const count = Math.min(room, random(game) < up('twin') ? 2 : 1);
         for (let i = 0; i < count; i++, room--) {
           const unit = newUnit(frame, b, def.unit, random(game) < up('promote'));
@@ -554,7 +563,7 @@ function runNest(frame: Frame, u: Unit) {
 
 function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilities']['heal']>) {
   const hurt = frame.units[u.side]
-    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
+    .filter((a) => a.type !== 'colossus' && a.hp > 0 && a.hp < a.maxHp - 1 && (a.healedUntil ?? 0) <= frame.game.time && Math.hypot(a.x - u.x, a.y - u.y) <= heal.range)
     .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
     .slice(0, heal.targets);
   if (!hurt.length) return;
@@ -562,6 +571,7 @@ function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilitie
   u.attackedAt = frame.game.time;
   const home = frame.structureById.get(u.home);
   for (const a of hurt) {
+    a.healedUntil = frame.game.time + frame.data.rules.healGap;
     const amount = restore(frame, a, heal.amount, u.side, u.type);
     if (home) {
       home.xp += amount * frame.data.rules.veterancy.xpPerHeal;

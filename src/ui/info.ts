@@ -20,7 +20,7 @@ export function unitTip(data: GameData, faction: FactionDef, id: string): string
     u.canHitAir ? 'Hits air' : 'Ground only',
   ].filter(Boolean);
   return [
-    `${u.name}: ${u.text}`,
+    `${u.name}: ${u.text}${u.limit ? ` At most ${u.limit} alive.` : ''}`,
     `HP ${u.hp}  ·  Attack ${u.attack} every ${u.attackInterval}s  ·  Range ${u.range}  ·  Speed ${u.speed}`,
     `${u.attackType} attack, ${u.armorType} armor`,
     extras.join('  ·  '),

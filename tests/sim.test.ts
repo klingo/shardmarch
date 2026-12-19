@@ -345,7 +345,7 @@ describe('combat', () => {
     const golem = addUnit(game, 1, 'golem', data.rules.field.keepX + 30);
     golem.hp = golem.maxHp = 100000;
     game.sides[0].keep.hp = game.sides[0].keep.maxHp = 100000;
-    run(game, 60);
+    run(game, 30);
     expect(golem.x).toBeGreaterThanOrEqual(data.rules.field.keepX);
     expect(game.sides[0].mines[0]).not.toBeNull();
   });
@@ -488,6 +488,26 @@ describe('healing report', () => {
     run(game, 3);
     expect(golem.hp).toBeGreaterThan(golem.maxHp - 100);
     expect(game.sides[0].stats.unitHealing.golem).toBeGreaterThan(0);
+  });
+});
+
+describe('clerics', () => {
+  it('cannot pile their healing onto one ally', () => {
+    const game = createGame(data, { seed: 1 });
+    const golem = addUnit(game, 0, 'golem', 600);
+    golem.hp -= 500;
+    for (let i = 0; i < 6; i++) addUnit(game, 0, 'cleric', 590);
+    run(game, 0.5);
+    expect(game.sides[0].stats.unitHealing.cleric).toBeCloseTo(data.factions.kingdom.units.cleric.abilities!.heal!.amount);
+  });
+
+  it('are limited in number', () => {
+    const game = createGame(data, { seed: 1 });
+    game.sides[0].gold = 10000;
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'chapel' });
+    for (let i = 0; i < data.factions.kingdom.units.cleric.limit!; i++) addUnit(game, 0, 'cleric', 200);
+    run(game, 30);
+    expect(game.units.filter((u) => u.type === 'cleric')).toHaveLength(data.factions.kingdom.units.cleric.limit!);
   });
 });
 

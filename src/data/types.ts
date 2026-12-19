@@ -31,6 +31,8 @@ export interface UnitDef {
   /** Drawn this many times larger. */
   scale?: number;
   flying?: boolean;
+  /** The most of this unit a side can have alive; its building waits meanwhile. */
+  limit?: number;
   dodge?: number;
   crit?: number;
   critMult?: number;
@@ -199,6 +201,8 @@ export interface Rules {
   start: Cost;
   keepIncome: number;
   unitCap: number;
+  /** Seconds after a heal before the same ally can be healed by a unit again. */
+  healGap: number;
   /** When the Shard Colossus wakes, and how many seconds it lasts unharmed. */
   /** shockwave: damage to enemies on its half as it wakes. stall: seconds enemy buildings stop training. */
   colossus: { keepBelow: number; lifetime: number; shockwave: number; stall: number };

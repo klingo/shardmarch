@@ -55,13 +55,15 @@ function url(name: string): string | null {
   let found = cache.get(name);
   if (!found) {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 9;
+    // Drawn large and scaled down smoothly, so the display size need not be a multiple of 9.
+    const px = 8;
+    canvas.width = canvas.height = 9 * px;
     const ctx = canvas.getContext('2d')!;
     rows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === '.') continue;
         ctx.fillStyle = COLORS[row[x]];
-        ctx.fillRect(x, y, 1, 1);
+        ctx.fillRect(x * px, y * px, px, px);
       }
     });
     cache.set(name, (found = canvas.toDataURL()));

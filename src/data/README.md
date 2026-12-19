@@ -26,7 +26,7 @@ All tunable numbers are in these files. They are checked when the game loads and
 
 ### Units
 
-`hp`, `attack`, `attackType`, `armorType`, `range`, `attackInterval` (seconds), `speed`, `value` (bounty, EXP and meter gained by whoever defeats it), `canHitAir`, and optionally `flying`, `radius`, `dodge`, `crit`, `critMult`, `regen`, `projectile` (`arrow`, `fireball` or `holy`; without it the unit is melee) and `abilities`.
+`hp`, `attack`, `attackType`, `armorType`, `range`, `attackInterval` (seconds), `speed`, `value` (bounty, EXP and meter gained by whoever defeats it), `canHitAir`, and optionally `flying`, `radius`, `dodge`, `crit`, `critMult`, `regen`, `limit` (the most a side can have alive), `projectile` (`arrow`, `fireball` or `holy`; without it the unit is melee) and `abilities`.
 
 Abilities: `heal`, `splash`, `leap`, `siege`, `slow`, `burn`, `pierce`, `lifesteal`.
 

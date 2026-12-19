@@ -55,7 +55,7 @@ export function validate(data: GameData): string[] {
   };
   const { matchups, rules } = data;
   for (const a of matchups.attackTypes) num(matchups.multipliers[a], matchups.armorTypes, `matchups.${a}`);
-  num(rules, ['tickRate', 'keepIncome', 'unitCap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
+  num(rules, ['tickRate', 'keepIncome', 'unitCap', 'healGap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
   num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'homeCrystalX', 'keepCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
 
@@ -83,6 +83,7 @@ export function validate(data: GameData): string[] {
     };
     for (const [id, u] of Object.entries(f.units)) {
       num(u, ['hp', 'attack', 'range', 'attackInterval', 'speed', 'value'], `${at}.units.${id}`);
+      if (u.limit !== undefined) num(u, ['limit'], `${at}.units.${id}`);
       attackType(u.attackType, `${at}.units.${id}`);
       if (!matchups.armorTypes.includes(u.armorType)) errors.push(`${at}.units.${id}: unknown armor type "${u.armorType}"`);
     }

@@ -107,7 +107,12 @@ Newest changes go into the section they belong to; note the date when a decision
   - Hard: keeps two Lodges at most, mixes and counters more strongly, and trades a duplicate building for one Golem Forge when crystals allow. It beat the previous Hard in 24 of 30 computer matches; not yet judged by a person.
   - Faction portraits beside the main menu (yours left, opponent right) with a description tooltip. One faction so far.
 
-- **Weaker self-repair** (2026-12-19, agreed by the owner): Mending gives 1.5 HP/s per level (was 2.5, also affects Shieldbearers) and Living Stone 5 (was 10), so a Golem tops out at 9.5 HP/s instead of 17.5. Not yet playtested.
+- **Weaker self-repair** (2026-12-19, agreed by the owner): Mending gives 1.5 HP/s per level (was 2.5, also affects Shieldbearers) and Living Stone 5 (was 10), so a Golem tops out at 9.5 HP/s instead of 17.5. Playtested: feels better, still sometimes a bit hard to counter.
+- **After the second match log** (2026-12-19, lost on Hard at 24:01): one enemy Chapel had built up 26 Clerics, each healing 3 allies for up to 36 HP every 0.84 s, all on the same most-hurt ones; Meteor and four towers could not kill anything.
+  - An ally takes at most one unit heal per second (`healGap`), at most 8 Clerics live per side (`limit`), and Healing Circle adds 1 target instead of 2.
+  - Gryphon Rider shoots (range 60, pierce) instead of striking at 18: it died too fast and the Aviary was barely used.
+  - Stat icons are 15 px instead of 18.
+  - None of these playtested yet.
 - Wall building, the boons and the shard altar are on hold (2026-12-19).
 
 ## Technical
@@ -146,8 +151,8 @@ Hard against Normal typically takes about 11 minutes, so computer matches often 
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
-- **Fight for the Rift** is new and untested by a person: how soon claims come, whether claim lengths feel right, whether the nest feels like a wall.
+- **Fight for the Rift** feels better to the owner (2026-12-19) but needs more testing.
 
-- From the owner's playtests still to hear: whether Hard feels hard, whether match length is right, whether the invasion feels fair and exciting, whether the icons are understandable, whether being pushed back to the towers is now recoverable.
+- From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable, and the rest of the answer on match length ("mostly good, but for some reason…" was cut off). Hard feels mostly right; icons are understandable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.
 - Ideas not built: faction picker, second faction.

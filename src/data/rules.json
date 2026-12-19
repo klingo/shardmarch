@@ -18,6 +18,7 @@
   "repairmanRespawn": 30,
   "colossus": { "keepBelow": 0.75, "lifetime": 45, "shockwave": 100000, "stall": 0 },
   "unitCap": 65,
+  "healGap": 1,
   "demolishRefund": 0.5,
   "bountyScale": 0.22,
   "stance": { "cooldown": 6, "chargeSpeed": 1.3, "chargeDamageTaken": 1.2 },

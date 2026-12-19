@@ -70,6 +70,8 @@ export interface Unit {
   leapt?: { x: number; y: number; at: number };
   /** Frozen solid: no moving, attacking or healing. */
   frozenUntil?: number;
+  /** No unit can heal it again before this time. */
+  healedUntil?: number;
   burnUntil: number;
   burnDps: number;
   burnHome: number;
