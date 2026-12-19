@@ -28,7 +28,7 @@
   "granite":       { "name": "Granite Skin", "text": "+35% HP", "effects": [{ "stat": "hp", "op": "mul", "value": 0.35 }], "look": {"swap": {"N": "#77738a", "n": "#474358"}} },
   "quake":         { "name": "Quake", "text": "Blows shake nearby foes", "abilities": { "splash": { "radius": 24 } }, "look": {"swap": {"N": "#b58d62", "n": "#7a5a3c"}} },
   "demolisher":    { "name": "Demolisher", "text": "+50% attack against buildings", "effects": [{ "stat": "siege", "op": "mul", "value": 0.5 }], "look": {"swap": {"C": "#ff9a3c", "c": "#c2541c"}, "spikes": "#ff9a3c"} },
-  "livingStone":   { "name": "Living Stone", "text": "+10 HP per second", "effects": [{ "stat": "regen", "op": "add", "value": 10 }], "look": {"swap": {"C": "#9dff6a", "c": "#3f9a3a", "n": "#5d7a4c"}, "motes": "#9dff6a"} },
+  "livingStone":   { "name": "Living Stone", "text": "+5 HP per second", "effects": [{ "stat": "regen", "op": "add", "value": 5 }], "look": {"swap": {"C": "#9dff6a", "c": "#3f9a3a", "n": "#5d7a4c"}, "motes": "#9dff6a"} },
   "swiftWings":    { "name": "Swift Wings", "text": "+20% speed and attack speed", "effects": [{ "stat": "speed", "op": "mul", "value": 0.2 }, { "stat": "attackSpeed", "op": "mul", "value": 0.2 }], "look": {"swap": {"E": "#bdf3ff"}} },
   "lanceCharge":   { "name": "War Lance", "text": "+35% attack", "effects": [{ "stat": "attack", "op": "mul", "value": 0.35 }], "look": {"glint": "#ffffff", "plume": "#ffffff"} },
   "thunder":       { "name": "Thunder Strike", "text": "Hits strike nearby foes", "abilities": { "splash": { "radius": 18 } }, "look": {"swap": {"E": "#fff0a0", "B": "#54639c"}, "glint": "#ffe27a"} },

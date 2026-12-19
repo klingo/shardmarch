@@ -107,6 +107,9 @@ Newest changes go into the section they belong to; note the date when a decision
   - Hard: keeps two Lodges at most, mixes and counters more strongly, and trades a duplicate building for one Golem Forge when crystals allow. It beat the previous Hard in 24 of 30 computer matches; not yet judged by a person.
   - Faction portraits beside the main menu (yours left, opponent right) with a description tooltip. One faction so far.
 
+- **Weaker self-repair** (2026-12-19, agreed by the owner): Mending gives 1.5 HP/s per level (was 2.5, also affects Shieldbearers) and Living Stone 5 (was 10), so a Golem tops out at 9.5 HP/s instead of 17.5. Not yet playtested.
+- Wall building, the boons and the shard altar are on hold (2026-12-19).
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -138,8 +141,6 @@ Simulated, so only an indication of how it plays for a person.
 Hard against Normal typically takes about 11 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
-
-- Shard Golem self-repair (2026-12-19): up to 17.5 HP/s (Mending 3 x 2.5 plus Living Stone 10). Proposed, not agreed: Mending 1.5 per level (also affects Shieldbearers) and Living Stone 5.
 
 - Owner feels something is missing. Proposed (2026-12-19), not agreed: a choice of one of three boons every few minutes, and a shard altar in the middle worth fighting for before the invasion.
 
