@@ -251,10 +251,17 @@ export interface Invasion {
   goalGrowth: number;
   /** Strength level of the first wave. */
   startLevel: number;
-  /** Seconds each claim stage lasts; 0 means for good. */
-  durations: number[];
-  /** Waves of extra strength per claim stage after the first. */
+  /** Seconds after a claim before new wild monsters appear. */
+  rest: number;
+  /** Monsters the winner of a claim gets, more with each claim. */
+  army: { base: number; perClaim: number; max: number };
+  /** Levels of extra strength for a claimed horde, per claim after the first, at most twice. */
   boost: number;
+  /**
+   * The end game: `after` seconds of invasion claiming stops and a wave `levels` stronger marches out
+   * every `every` seconds, up to `max` wild monsters at once.
+   */
+  overrun: { after: number; every: number; levels: number; max: number };
   /** How far from the nest wild monsters will go. Must exceed every unit's range. */
   leash: number;
   /** Factor per wave on monster health and attack. */
@@ -299,6 +306,8 @@ export interface StrategistParams {
   saveShare: number;
   /** Falls back to Defend while its army is worth less than this share of the enemy's. */
   holdBelow: number;
+  /** 1 to attack weak moments with everything, counter with research and save lesser spells. */
+  opportunist: number;
   /** Golem Forges it works towards once crystals allow. */
   elite: number;
 }

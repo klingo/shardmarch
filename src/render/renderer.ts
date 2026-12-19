@@ -356,10 +356,9 @@ export class Renderer {
     }
   }
 
-  private team(game: Game, side: Owner): [string, string] {
-    // Claimed monsters wear their commander's colours.
-    const owner = side === HORDE ? game.claim?.side : side;
-    if (owner === undefined) return this.data.invasion.color;
+  private team(game: Game, owner: Owner): [string, string] {
+    // Claimed monsters are drawn for their commander.
+    if (owner === HORDE) return this.data.invasion.color;
     const colors = this.data.factions[game.sides[owner].faction].teamColors;
     return owner === 0 ? colors.left : colors.right;
   }
@@ -447,7 +446,7 @@ export class Renderer {
     c.fillStyle = 'rgba(20,20,30,0.3)';
     c.fillRect(Math.round(atX - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
     // Claimed monsters stand on their commander's colour.
-    const commander = u.side === HORDE ? game.claim?.side : undefined;
+    const commander = u.loyal;
     if (commander !== undefined) {
       c.fillStyle = this.team(game, commander)[0];
       c.fillRect(Math.round(atX - w / 2), Math.round(ground), w, 2);

@@ -147,6 +147,18 @@ Newest changes go into the section they belong to; note the date when a decision
   - A countdown in the invasion badge shows when a claim ends.
   - Menu portraits have "You" and "Opponent" above smaller pictures; the mute icon is 80% of its size; the Gryphon's perk plume, which floated as a white square, is gone.
 
+- **Seventh playtest round** (2026-12-19, won on Hard at 24:41; "still too easy"):
+  - **Claims have no duration.** The winner gets the survivors plus 30 monsters (8 more per claim, up to 54) that stay loyal until killed. 60 seconds later new wild monsters appear. No claim is ever for good. Replaces the 45 s / 75 s / permanent stages.
+  - Loyal monsters give no claim points, and the claim bars are hidden until wild ones are back.
+  - Wild monsters not claimed within 60 seconds march on both keeps, in every contest.
+  - Monsters start at level 1 in larger waves (8, plus 3 per level, up to 36) and each level adds 10% health and 7% attack (was 6% and 4%).
+  - Ranged units train more slowly (Archery Range 22 s, Chapel 30 s, Mage Tower 31 s) and melee faster (Barracks 13 s, Bulwark Hall 18 s, Wolf Den 12 s). The owner does not want hard caps in general; whether to drop the Cleric limit of 8 is open.
+  - Healing Rain heals 24/s (was 14) and Frost Nova lasts 5 s with radius 70; both cool down longer (45 s and 60 s).
+  - Hard attacks in force when the enemy army is weak (Charge, Reinforcements, Mercenaries), researches what counters the enemy, and saves its meter from lesser spells (`opportunist`).
+  - Measured: the new Hard won 31.5 of 64 against the previous one, so it is not clearly stronger.
+
+- **A match ends within 10 minutes of the monsters spawning** (2026-12-19, owner's rule). After 6 minutes the rift breaks open: no more claims, all wild monsters march on both keeps, and a wave 2 levels stronger follows every 20 s whether or not the last was beaten (at most 100 wild at once). `hardEnd` is 10 minutes after the start as the backstop. In 36 simulated matches the latest ended at 24:06 with a start at 15:00, and none hit the backstop.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -159,7 +171,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - **No AI look-ahead or Web Worker** (changed from the plan). A look-ahead for stances was built and removed: Hard won 31% against Normal with it and 81% without.
 - Hard was tuned by hand with batches of simulated matches. There is no automated tournament or weight search.
 - Keeps can fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes. Since 2026-12-19 it has to be bought.
-- Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. Their numbers are in `src/data/invasion.json`. `hardEnd` (30 minutes) is only a safety limit.
+- Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. Their numbers are in `src/data/invasion.json`. `hardEnd` (10 minutes after the invasion starts) is only a safety limit.
 - Unit-wise counters are not hand-written: `src/sim/duel.ts` fights equally valuable groups and reads off the result, so they follow the stats.
 - Hard goes out for wild monsters unless its army is the weaker one, and advances during any claim (holding back lost it matches). Normal always advances. They count monsters in their counter-picking shortly before.
 - Monsters deal mostly crush and magic damage; with blade damage, plate-armoured single-building armies (Footmen, Shieldbearers) won most matches.
@@ -170,12 +182,12 @@ Simulated, so only an indication of how it plays for a person.
 
 | Matchup | First side wins |
 |---|---|
-| Hard vs Normal (60 matches) | 100% |
-| Normal vs Easy (60 matches) | 100% |
-| Hard vs rush, greed, turtle | 100% |
-| One building type only vs Hard | 0% |
+| Hard vs Normal (20 matches) | 100% |
+| Normal vs Easy (20 matches) | 100% |
+| Hard vs rush, greed, turtle (20 each) | 100% |
+| One building type only vs Hard (10 each) | 0% |
 
-With the keep starting at 3 targets (2026-12-19), Hard against Normal takes about 11 minutes, and matches against Easy or the scripted opponents 6.5-8 (8-10 when it had 5, about 6 with 1), below the 10-15 minute target.
+With the slower ranged and faster melee training (2026-12-19), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. Hard against Hard usually runs 21-24 minutes.
 
 ## Open items
 
@@ -185,7 +197,9 @@ With the keep starting at 3 targets (2026-12-19), Hard against Normal takes abou
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
-- **Fight for the Rift** works better (2026-12-19); the march in the final contest is untested by a person.
+- **Fight for the Rift**: loyal hordes and the overrun phase (2026-12-19) are untested by a person, as are the slower ranged and faster melee training, the stronger Healing Rain and Frost Nova, and whether Meteor still feels overpowered.
+
+- Hard is still reported too easy, and no change since has measurably strengthened it. Also open: whether to drop the Cleric limit of 8.
 
 - The owner found Hard "too easy" in the latest match (2026-12-19), so the Colossus was never needed and is still untested.
 

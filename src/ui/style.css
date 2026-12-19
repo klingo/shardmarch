@@ -228,6 +228,7 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #invasion[hidden] { display: none; }
 #invasion b { display: block; font-size: 18px; color: #ffd9ff; }
 #invasion span { font-size: 12px; }
+#invasion .claim[hidden] { display: none; }
 #claimTimer { display: block; font-size: 28px; line-height: 1.1; color: #fff; }
 #claimTimer[hidden] { display: none; }
 #claimTimer.urgent { color: #ff5a5a; animation: glow 0.5s ease-in-out infinite alternate; }

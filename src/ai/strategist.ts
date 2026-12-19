@@ -2,7 +2,7 @@ import { defenseStats, statsOfUnit } from '../sim/stats';
 import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
 import { type Command, buildCost, mercenaryPrice, pendingPerks, quote, upgradesFor } from '../sim/commands';
-import { isFoe } from '../sim/invasion';
+import { allegiance, isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
 import { type Game, HORDE, type Side, type Stance, type Unit, isCivilian } from '../sim/types';
@@ -52,11 +52,28 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
         if (!spend(data, game, side, threats, issue, params, taste, fund)) break;
         if (random(rng) < 0.3) luck.clear();
       }
+      if (params.opportunist) strike(data, game, side, issue, fund);
       usePowers(data, game, side, issue, params);
       if (params.aim) aimTowers(data, game, side, issue);
-      if (params.smartStance) chooseStance(data, game, side, issue, params.holdBelow);
+      if (params.smartStance) chooseStance(data, game, side, issue, params.holdBelow, params.opportunist ? 1.25 : 1.6);
     },
   };
+}
+
+/** Whether the enemy's army is weak enough to be attacked in force. */
+const opening = (data: GameData, game: Game, side: Side) => {
+  const own = armyValue(data, game, side);
+  return own > 150 && own > armyValue(data, game, (1 - side) as Side) * 1.25;
+};
+
+/** Throws everything in while the enemy is weak. */
+function strike(data: GameData, game: Game, side: Side, issue: Issue, fund: number) {
+  if (!opening(data, game, side)) return;
+  const s = game.sides[side];
+  for (const [id, power] of Object.entries(data.factions[s.faction].powers)) {
+    if (power.kind === 'reinforce' && s.meter >= power.cost) issue({ type: 'power', power: id, x: 0, y: 0 });
+  }
+  if (s.gold - fund >= mercenaryPrice(data, s)) issue({ type: 'mercenaries' });
 }
 
 /**
@@ -92,7 +109,7 @@ function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
   for (const { t, group, index } of defenses) {
     if (!t) continue;
     const reach = defenseStats(data, game, t).range + STRUCTURE_RADIUS[t.kind];
-    const near = game.units.filter((u) => isFoe(game, side, u.side) && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) <= reach);
+    const near = game.units.filter((u) => isFoe(side, allegiance(u)) && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) <= reach);
     const ranged = near.filter((u) => statsOfUnit(data, game, u).def.range >= 40).length;
     const focus = ranged > 0 && ranged < near.length ? 'rangedFirst' : 'closest';
     if ((t.focus ?? 'closest') !== focus) issue({ type: 'target', group, index, focus });
@@ -154,7 +171,7 @@ function spend(
 
   const wantedMines = Math.min(params.maxMines, params.startMines + Math.floor(game.time / params.mineEvery));
   const dir = direction(side);
-  const threatened = game.units.some((u) => isFoe(game, side, u.side) && (u.x - sideX(data, side, data.rules.field.homeCrystalX)) * dir < 0);
+  const threatened = game.units.some((u) => isFoe(side, allegiance(u)) && (u.x - sideX(data, side, data.rules.field.homeCrystalX)) * dir < 0);
   if (mines < wantedMines && (spawners >= 2 || mines === 0) && !threatened) add({ type: 'mine', slot: freeSlot(s.mines) }, 100);
   if (plot >= 0 && lodges < 1 && game.time >= params.lodgeAt && spawners >= 3) add({ type: 'build', plot, building: 'lodge' }, 90);
   if (plot >= 0 && lodges >= 1 && lodges < params.maxLodges && spawners >= 6 && s.crystals < 30 && game.time > params.lodgeAt * 3) {
@@ -197,7 +214,9 @@ function spend(
         const stat = faction.research.tracks[track].stat;
         const gain = stat === 'speed' ? 0.06 : stat === 'range' ? 0.15 : stat === 'regen' ? 0.12 : 0.22;
         const cost = { gold: faction.research.cost.gold[level], crystals: faction.research.cost.crystals[level] };
-        add({ type: 'research', plot, track }, params.upgradeBias * (values[b.type] ?? 1) * gain * per100(cost) * 1.6);
+        // An opportunist puts its research into the units that counter what it faces.
+        const counter = params.opportunist ? matchup(data, baseStats(data, game, side, faction.spawners[b.type].unit), threats) : 1;
+        add({ type: 'research', plot, track }, params.upgradeBias * counter * (values[b.type] ?? 1) * gain * per100(cost) * 1.6);
       }
     });
     const gains: Record<string, number> = { spawnSpeed: 0.2, twin: 0.18, promote: 0.12, hp: threatened ? 0.06 : 0.01 };
@@ -293,7 +312,7 @@ export function bestCluster(units: Unit[], radius: number, weigh: (u: Unit) => n
 function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params: StrategistParams) {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
-  const foes = game.units.filter((u) => isFoe(game, side, u.side) && !isCivilian(u));
+  const foes = game.units.filter((u) => isFoe(side, allegiance(u)) && !isCivilian(u));
   const own = game.units.filter((u) => u.side === side && !isCivilian(u));
   const valueOf = (u: Unit) => statsOfUnit(data, game, u).def.value;
   // Reinforcements are kept for when the enemy is at the door.
@@ -306,26 +325,27 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
     }
     if (power.kind === 'meteor') {
       // A meteor on the wild nest would only waste claim points.
-      const c = bestCluster(foes.filter((u) => u.side !== HORDE || game.claim), power.radius, valueOf);
+      const c = bestCluster(foes.filter((u) => u.side !== HORDE || u.loyal !== undefined || u.march !== undefined), power.radius, valueOf);
       if (c.count < params.meteorMin) continue;
       // Aim ahead of the marching group.
       const lead = params.smartStance ? -direction(side) * (power.delay ?? 0) * 15 : 0;
       issue({ type: 'power', power: id, x: c.x + lead, y: c.y });
     } else if (power.kind === 'healRain') {
       const c = bestCluster(own, power.radius, (u) => (1 - u.hp / u.maxHp) * valueOf(u));
-      if (c.total > 45) issue({ type: 'power', power: id, x: c.x, y: c.y });
+      // The meter is better spent on reinforcements, so lesser spells wait for a big moment.
+      if (c.total > (params.opportunist ? 150 : 45)) issue({ type: 'power', power: id, x: c.x, y: c.y });
     } else {
       const c = bestCluster(foes, power.radius, valueOf);
       const near = (c.x - data.rules.field.width / 2) * direction(side) < 0;
-      if (c.count >= 6 && near) issue({ type: 'power', power: id, x: c.x, y: c.y });
+      if (c.count >= (params.opportunist ? 14 : 6) && near) issue({ type: 'power', power: id, x: c.x, y: c.y });
     }
   }
 }
 
-function chooseStance(data: GameData, game: Game, side: Side, issue: Issue, holdBelow: number) {
+function chooseStance(data: GameData, game: Game, side: Side, issue: Issue, holdBelow: number, chargeAt: number) {
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
-  let stance: Stance = own < foe * holdBelow ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
+  let stance: Stance = own < foe * holdBelow ? 'hold' : own > foe * chargeAt && own > 150 ? 'charge' : 'advance';
   // Waiting at the towers would leave the monsters to the enemy.
   if (game.wave > 0) stance = 'advance';
   issue({ type: 'stance', stance });

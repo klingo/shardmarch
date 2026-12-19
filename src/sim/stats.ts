@@ -164,4 +164,4 @@ function monsterStats(data: GameData, type: string, wave: number, wild: boolean,
 }
 
 export const statsOfUnit = (data: GameData, game: Game, u: Unit) =>
-  u.side === HORDE ? monsterStats(data, u.type, u.wave!, !game.claim && !u.stray && u.march === undefined, game.monsterStrength) : unitStats(data, game.sides[u.side], u);
+  u.side === HORDE ? monsterStats(data, u.type, u.wave!, u.loyal === undefined && u.march === undefined, game.monsterStrength) : unitStats(data, game.sides[u.side], u);

@@ -72,8 +72,8 @@ export interface Unit {
   frozenUntil?: number;
   /** No unit can heal it again before this time. */
   healedUntil?: number;
-  /** A monster left where its claim ended: it guards that spot instead of the nest. */
-  stray?: boolean;
+  /** A claimed monster: it fights for this side until it dies. */
+  loyal?: Side;
   /** A wild monster marching on this side's keep. */
   march?: Side;
   burnUntil: number;
@@ -96,6 +96,8 @@ export const isCivilian = (u: Unit) => u.gather !== undefined || u.mend !== unde
 export interface Hit {
   targetId: number;
   side: Owner;
+  /** For claimed monsters: whom they fight for, while the damage stays the monsters' own. */
+  team?: Side;
   damage: number;
   attackType: string;
   attackerId: number;
@@ -142,8 +144,8 @@ export type GameEvent =
   | { type: 'power'; side: Side; x: number; y: number; kind: string; radius: number }
   | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
   | { type: 'claim'; side: Side; x: number; y: number; stage: number }
-  | { type: 'release'; side: Side; x: number; y: number }
   | { type: 'march'; side: Owner; x: number; y: number }
+  | { type: 'overrun'; side: typeof HORDE; x: number; y: number }
   | { type: 'colossus'; side: Side; x: number; y: number }
   | { type: 'slam'; side: Owner; x: number; y: number; radius: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
@@ -198,11 +200,15 @@ export interface Game {
   wave: number;
   /** How strong the monsters are; rises with each wild wave, not with claim reinforcements. */
   level: number;
+  /** When the last overrun wave came. */
   waveAt: number;
-  waveSize: number;
-  /** The side commanding the monsters; until is null for a permanent claim. */
-  claim: { side: Side; stage: number; until: number | null } | null;
+  /** The end game: no more claims, only marching waves. */
+  overrun: boolean;
+  /** The side commanding the monsters until new wild ones appear. */
+  claim: { side: Side; stage: number; until: number } | null;
   claims: number;
+  /** When the current contest for the wild monsters began. */
+  contestAt: number;
   /** Whether the wild monsters have left the nest for the keeps. */
   marching: boolean;
   /** Factor on monster health and attack, lower on Easy. */
