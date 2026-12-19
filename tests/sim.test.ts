@@ -601,6 +601,21 @@ describe('monster waves', () => {
   });
 });
 
+describe('mercenaries', () => {
+  it('cost gold, more each time, and arrive as a squad', () => {
+    const game = createGame(data, { seed: 1 });
+    const { gold, priceGrowth, cooldown, squad } = data.factions.kingdom.mercenaries;
+    game.sides[0].gold = 10000;
+    expect(applyCommand(data, game, 0, { type: 'mercenaries' })).toBe(true);
+    expect(game.sides[0].gold).toBe(10000 - gold);
+    expect(game.units).toHaveLength(Object.values(squad).reduce((a, b) => a + b, 0));
+    expect(applyCommand(data, game, 0, { type: 'mercenaries' })).toBe(false);
+    game.time = cooldown;
+    expect(applyCommand(data, game, 0, { type: 'mercenaries' })).toBe(true);
+    expect(game.sides[0].gold).toBe(10000 - gold - gold * priceGrowth);
+  });
+});
+
 describe('duplicate buildings', () => {
   it('cost half as much again each, and less once one is gone', () => {
     const game = createGame(data, { seed: 1 });

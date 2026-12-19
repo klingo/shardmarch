@@ -16,7 +16,8 @@ export type Command =
   | { type: 'demolish'; group: Exclude<Group, 'keep'>; index: number }
   | { type: 'perk'; plot: number; perk: string; group?: 'tower' } // plot is the slot in that group
   | { type: 'stance'; stance: Stance }
-  | { type: 'power'; power: string; x: number; y: number };
+  | { type: 'power'; power: string; x: number; y: number }
+  | { type: 'mercenaries' };
 
 export interface Quote {
   ok: boolean;
@@ -43,6 +44,15 @@ export function buildCost(data: GameData, s: SideState, group: Exclude<Group, 'k
   const owned = list.filter((b) => b?.type === id).length;
   const factor = data.rules.duplicateCostFactor ** owned;
   return { gold: Math.round(def.gold * factor), crystals: Math.round(def.crystals * factor) };
+}
+
+export const mercenaryPrice = (data: GameData, s: SideState) =>
+  Math.round(data.factions[s.faction].mercenaries.gold * data.factions[s.faction].mercenaries.priceGrowth ** (s.hired ?? 0));
+
+/** Whether the unit cap leaves room for a squad. */
+function fits(data: GameData, game: Game, side: Side, squad: Record<string, number>) {
+  const size = Object.values(squad).reduce((a, b) => a + b, 0);
+  return game.units.filter((u) => u.side === side && !isCivilian(u)).length + size <= data.rules.unitCap;
 }
 
 export function structureAt(game: Game, side: Side, group: Group, index: number): Structure | null {
@@ -130,13 +140,13 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
       if (!power) return no('Unknown power');
       if (s.meter < power.cost) return no('Commander meter too low');
       if (game.time < (s.powerReadyAt[c.power] ?? 0)) return no('Still cooling down');
-      if (power.squad) {
-        const size = Object.values(power.squad).reduce((a, b) => a + b, 0);
-        const army = game.units.filter((u) => u.side === side && !isCivilian(u)).length;
-        if (army + size > data.rules.unitCap) return no('Army is too large for reinforcements');
-      }
+      if (power.squad && !fits(data, game, side, power.squad)) return no('Army is too large for reinforcements');
       return { ok: true, cost: FREE };
     }
+    case 'mercenaries':
+      if (game.time < (s.mercenariesReadyAt ?? 0)) return no('Still cooling down');
+      if (!fits(data, game, side, f.mercenaries.squad)) return no('Army is too large for mercenaries');
+      return pay({ gold: mercenaryPrice(data, s), crystals: 0 });
   }
 }
 
@@ -210,6 +220,11 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
     case 'stance':
       s.stance = c.stance;
       s.stanceReadyAt = game.time + data.rules.stance.cooldown;
+      break;
+    case 'mercenaries':
+      s.hired = (s.hired ?? 0) + 1;
+      s.mercenariesReadyAt = game.time + f.mercenaries.cooldown;
+      reinforce(data, game, side, f.mercenaries.squad, true);
       break;
     case 'power': {
       const power = f.powers[c.power];

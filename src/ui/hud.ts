@@ -3,6 +3,7 @@ import { buildingSprite } from '../render/buildings';
 import type { Slot } from '../render/renderer';
 import { type Command, maxLodges, pendingPerks, quote, buildCost, structureAt, upgradesFor } from '../sim/commands';
 import { defenseStats, unitStats } from '../sim/stats';
+import { mercenaryPrice } from '../sim/commands';
 import { armySize } from '../sim/step';
 import { claimGoal } from '../sim/invasion';
 import { type Focus, type Game, type Structure, isCivilian } from '../sim/types';
@@ -88,7 +89,7 @@ export function fillActions(data: GameData, factionId: string) {
   $('actions').innerHTML =
     `<div class="row">${stances
       .map(([stance, name, key, tip]) => `<button class="stance cmd" data-stance="${stance}" data-cmd="${esc(JSON.stringify({ type: 'stance', stance }))}" data-tip="${esc(tip)}">${name}<b>${key}</b><i class="cool" hidden></i></button>`)
-      .join('')}</div>` +
+      .join('')}<button class="merc cmd" data-cmd="${esc(JSON.stringify({ type: 'mercenaries' }))}" data-tip="">Hire<b>N</b><small></small><i class="cool" hidden></i></button></div>` +
     `<div class="meter" data-tip="Commander meter: fills as you lose units and buildings to enemy units and towers."><div id="meterFill"></div><span id="meterText"></span></div>` +
     `<div class="row">${powers
       .map(([id, p], i) => `<button class="power" data-power="${id}" data-tip="${esc(`${p.name}: ${p.text}\nCosts ${p.cost}, ready again after ${p.cooldown}s.`)}">${p.name}<b>${'QWER'[i] ?? ''}</b><small></small><i class="cool" hidden></i></button>`)
@@ -382,6 +383,15 @@ export class Hud {
       button.classList.toggle('off', !active && game.time < s.stanceReadyAt);
       cooldown(button, active ? 0 : Math.ceil(s.stanceReadyAt - game.time));
     }
+    const merc = document.querySelector<HTMLElement>('#actions .merc')!;
+    const squad = f.mercenaries;
+    const hire = mercenaryPrice(this.data, s);
+    merc.classList.toggle('off', !quote(this.data, game, 0, { type: 'mercenaries' }).ok);
+    cooldown(merc, Math.ceil((s.mercenariesReadyAt ?? 0) - game.time));
+    const tip = `${squad.name}: ${squad.text}.\nCosts ${hire} gold, ready again after ${squad.cooldown}s.`;
+    if (merc.dataset.tip !== tip) merc.dataset.tip = tip;
+    const gold = merc.querySelector('small')!;
+    if (gold.textContent !== `${hire}g`) gold.textContent = `${hire}g`;
     // With an empty slot selected, only what fits there is offered.
     const only = selected && selected.group !== 'keep' && !structureAt(game, 0, selected.group, selected.index) ? selected.group : null;
     for (const card of document.querySelectorAll<HTMLElement>('#build .card')) {
@@ -530,9 +540,16 @@ export class Hud {
       $(`points${side}`).textContent = `${Math.floor(points)}/${goal}`;
     }
     const claim = game.claim;
-    const left = claim?.until == null ? 'for good' : `for ${Math.max(0, Math.ceil(claim.until - game.time))}s`;
-    const text = !claim ? 'Kill monsters with your units to claim them' : `${claim.side === 0 ? 'YOUR' : "THE ENEMY'S"} MONSTERS ${left}`;
+    const owner = claim?.side === 0 ? 'YOUR' : "THE ENEMY'S";
+    const text = !claim ? 'Kill monsters with your units to claim them' : `${owner} MONSTERS ${claim.until == null ? 'for good' : 'for'}`;
     $('claimState').textContent = text;
+    const timer = $('claimTimer');
+    timer.hidden = claim?.until == null;
+    if (claim?.until != null) {
+      const seconds = Math.max(0, Math.ceil(claim.until - game.time));
+      timer.textContent = clock(seconds);
+      timer.classList.toggle('urgent', seconds <= 10);
+    }
     box.dataset.claim = claim ? String(claim.side) : '';
   }
 

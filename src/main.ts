@@ -204,8 +204,8 @@ function portrait(side: 0 | 1): string {
   const picture = buildingSprite(def.keep.sprite, colors, side === 1).toDataURL();
   const who = side === 0 ? 'You' : 'Opponent';
   const more = factionIds.length > 1 ? 'Click to change.' : 'More factions are not available yet.';
-  return `<button class="faction side${side}" data-faction="${side}" data-tip="${def.name}: ${def.text}\n${more}">
-    <small>${who}</small><img src="${picture}" alt="" /><b>${def.name}</b></button>`;
+  return `<div class="fighter"><h3>${who}</h3><button class="faction side${side}" data-faction="${side}" data-tip="${def.name}: ${def.text}\n${more}">
+    <img src="${picture}" alt="" /><b>${def.name}</b></button></div>`;
 }
 
 function mainMenu() {
@@ -500,6 +500,7 @@ window.addEventListener('keydown', (event) => {
   const card = buildCards(data, factionId).find((c) => c.key.toLowerCase() === key);
   if (card) chooseCard(card.id, event.shiftKey);
   else if (key in stances) issue({ type: 'stance', stance: stances[key as keyof typeof stances] });
+  else if (key === 'n') issue({ type: 'mercenaries' });
   else if ('qwer'.includes(key) && powers['qwer'.indexOf(key)]) choosePower(powers['qwer'.indexOf(key)]);
   else if (key === 'f') ((speed = speed === 1 ? 2 : speed === 2 ? 3 : 1), updateControls());
   else if (key === 'h') renderer.camera = 0;

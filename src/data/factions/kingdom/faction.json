@@ -2,5 +2,6 @@
   "id": "kingdom",
   "name": "The Kingdom",
   "text": "Soldiers, mages and beasts of the old realm. Sturdy melee, long-ranged archers and fire, healing Clerics, and the Shard Golem to break walls.",
+  "mercenaries": { "name": "Mercenaries", "text": "4 Footmen, 4 Archers and 2 Pyromancers, promoted and fully researched, arrive at your keep. Each hire costs half as much again as the last", "gold": 1000, "priceGrowth": 1.5, "cooldown": 45, "squad": { "footman": 4, "archer": 4, "pyromancer": 2 } },
   "teamColors": { "left": ["#3f7fd8", "#234a94"], "right": ["#d8483f", "#8e2430"] }
 }

@@ -114,6 +114,8 @@ export function validate(data: GameData): string[] {
       if (!f.units[unit]) errors.push(`${at}.research: unknown unit "${unit}"`);
       for (const t of tracks) if (!f.research.tracks[t]) errors.push(`${at}.research.${unit}: unknown track "${t}"`);
     }
+    num(f.mercenaries, ['gold', 'priceGrowth', 'cooldown'], `${at}.mercenaries`);
+    for (const unit of Object.keys(f.mercenaries.squad)) if (!f.units[unit]) errors.push(`${at}.mercenaries: unknown unit "${unit}"`);
     for (const [id, p] of Object.entries(f.powers)) num(p, ['cost', 'cooldown', 'radius', 'amount'], `${at}.powers.${id}`);
     for (const [id, p] of Object.entries(f.powers)) {
       for (const unit of Object.keys(p.squad ?? {})) if (!f.units[unit]) errors.push(`${at}.powers.${id}: unknown unit "${unit}"`);

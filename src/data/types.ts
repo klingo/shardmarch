@@ -166,6 +166,8 @@ export interface FactionDef {
   /** Shown when choosing a faction. */
   text: string;
   teamColors: { left: [string, string]; right: [string, string] };
+  /** A squad that can be hired for gold, dearer each time. */
+  mercenaries: { name: string; text: string; gold: number; priceGrowth: number; cooldown: number; squad: Record<string, number> };
   units: Record<string, UnitDef>;
   spawnerUpgrades: Record<string, UpgradeDef>;
   spawners: Record<string, SpawnerDef>;
@@ -293,6 +295,10 @@ export interface StrategistParams {
   aim: number;
   /** Seconds after which spare gold goes to the Shard Colossus; 0 means never. */
   colossus: number;
+  /** Gold per second put aside for it from then on, so that it is bought at all. */
+  reserve: number;
+  /** Falls back to Defend while its army is worth less than this share of the enemy's. */
+  holdBelow: number;
   /** Golem Forges it works towards once crystals allow. */
   elite: number;
 }

@@ -1,7 +1,7 @@
 import { defenseStats, statsOfUnit } from '../sim/stats';
 import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
-import { type Command, buildCost, pendingPerks, quote, upgradesFor } from '../sim/commands';
+import { type Command, buildCost, mercenaryPrice, pendingPerks, quote, upgradesFor } from '../sim/commands';
 import { isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
@@ -31,20 +31,24 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       const enemy = (1 - side) as Side;
       const threats = armyProfile(data, game, enemy);
       choosePerks(data, game, side, threats, issue);
-      // The Colossus is bought from spare gold only: stopping everything to save for it cost more than it gave.
+      // Stopping everything to save for the Colossus cost more than it gave, so a little is put aside instead.
       const own = game.sides[side];
+      let fund = 0;
       if (params.colossus && game.time >= params.colossus && !own.keep.upgrades.colossus) {
         const buy: Command = { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' };
         if (quote(data, game, side, buy).ok) issue(buy);
+        else fund = Math.min(data.factions[own.faction].keep.upgrades.colossus.gold[0], (game.time - params.colossus) * params.reserve);
       }
+      // Gold that has nowhere else to go hires mercenaries.
+      if (!own.plots.includes(null) && own.gold - fund >= mercenaryPrice(data, own)) issue({ type: 'mercenaries' });
       const saving = params.elite > 0 && raiseElite(data, game, side, params.elite, issue);
       for (let i = 0; i < 4 && !saving; i++) {
-        if (!spend(data, game, side, threats, issue, params, taste)) break;
+        if (!spend(data, game, side, threats, issue, params, taste, fund)) break;
         if (random(rng) < 0.3) luck.clear();
       }
       usePowers(data, game, side, issue, params);
       if (params.aim) aimTowers(data, game, side, issue);
-      if (params.smartStance) chooseStance(data, game, side, issue);
+      if (params.smartStance) chooseStance(data, game, side, issue, params.holdBelow);
     },
   };
 }
@@ -127,6 +131,8 @@ function spend(
   issue: Issue,
   params: StrategistParams,
   taste: (key: string) => number,
+  /** Gold not to be touched. */
+  fund: number,
 ): boolean {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
@@ -240,7 +246,7 @@ function spend(
   plans.sort((a, b) => b.score - a.score);
   for (const plan of plans) {
     const q = quote(data, game, side, plan.command);
-    if (q.ok) return issue(plan.command);
+    if (q.ok) return s.gold - q.cost.gold >= fund && issue(plan.command);
     // Missing crystals must not block all spending, but short gold is worth saving for.
     if (q.reason === 'Not enough gold') return false;
   }
@@ -310,10 +316,10 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
   }
 }
 
-function chooseStance(data: GameData, game: Game, side: Side, issue: Issue) {
+function chooseStance(data: GameData, game: Game, side: Side, issue: Issue, holdBelow: number) {
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
-  let stance: Stance = own < foe * 0.6 ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
+  let stance: Stance = own < foe * holdBelow ? 'hold' : own > foe * 1.6 && own > 150 ? 'charge' : 'advance';
   // Waiting at the towers would leave the monsters to the enemy.
   if (game.wave > 0) stance = 'advance';
   issue({ type: 'stance', stance });

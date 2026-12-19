@@ -165,6 +165,9 @@ export interface SideStats {
 
 export interface SideState {
   faction: string;
+  /** Mercenary squads hired so far, and when the next can be. */
+  hired?: number;
+  mercenariesReadyAt?: number;
   gold: number;
   crystals: number;
   meter: number;
