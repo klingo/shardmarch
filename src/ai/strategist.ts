@@ -31,14 +31,13 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       const enemy = (1 - side) as Side;
       const threats = armyProfile(data, game, enemy);
       choosePerks(data, game, side, threats, issue);
-      // Once the army stands, spending pauses until the Colossus is paid for.
+      // The Colossus is bought from spare gold only: stopping everything to save for it cost more than it gave.
       const own = game.sides[side];
-      let saving = false;
-      if (params.colossus && game.time >= params.colossus && !own.keep.upgrades.colossus && own.plots.filter((b) => b?.kind === 'spawner').length >= 8) {
+      if (params.colossus && game.time >= params.colossus && !own.keep.upgrades.colossus) {
         const buy: Command = { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' };
         if (quote(data, game, side, buy).ok) issue(buy);
-        else saving = true;
       }
+      const saving = params.elite > 0 && raiseElite(data, game, side, params.elite, issue);
       for (let i = 0; i < 4 && !saving; i++) {
         if (!spend(data, game, side, threats, issue, params, taste)) break;
         if (random(rng) < 0.3) luck.clear();
@@ -48,6 +47,32 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       if (params.smartStance) chooseStance(data, game, side, issue);
     },
   };
+}
+
+/**
+ * With crystals to spare, a duplicate building makes way for a Golem Forge.
+ * Returns true while the gold for it is being put aside.
+ */
+function raiseElite(data: GameData, game: Game, side: Side, wanted: number, issue: Issue): boolean {
+  const s = game.sides[side];
+  const plots = s.plots;
+  if (plots.filter((b) => b?.type === 'forge').length >= wanted || !data.factions[s.faction].spawners.forge) return false;
+  if (!plots.some((b) => b?.kind === 'lodge')) return false;
+  const same = (type: string) => plots.filter((b) => b?.type === type).length;
+  let spare = plots.findIndex((b) => !b);
+  if (spare < 0) {
+    // The cheapest of the most repeated buildings goes.
+    const repeated = plots.flatMap((b, i) => (b?.kind === 'spawner' && b.type !== 'forge' && same(b.type) > 1 ? [{ b, i }] : []));
+    repeated.sort((a, c) => same(c.b.type) - same(a.b.type) || a.b.level - c.b.level);
+    spare = repeated[0]?.i ?? -1;
+  }
+  if (spare < 0) return false;
+  const price = buildCost(data, s, 'plot', 'forge');
+  if (s.crystals < price.crystals) return false;
+  if (s.gold < price.gold) return true;
+  if (plots[spare]) issue({ type: 'demolish', group: 'plot', index: spare });
+  issue({ type: 'build', plot: spare, building: 'forge' });
+  return false;
 }
 
 /** Shoots past the front line when ranged attackers stand behind it. */

@@ -97,8 +97,15 @@ Newest changes go into the section they belong to; note the date when a decision
 - **Shard Colossus** (2026-12-19), a one-time catch-up against the snowball the owner reported:
   - 4000 gold at the keep, once per match. Wakes when its side first loses an army building or its keep falls below 75%, or at once if that has happened. Trigger chosen by the owner over 50% keep health, which comes too late.
   - Sends a shockwave through enemies on its half, never crosses the middle, crumbles within 45 s, cannot be frozen, earns no claim points.
-  - **Measured: it delays but does not turn computer matches around.** The side using it won none of its matches, even with far stronger stats or with enemy training paused for 45 s (`rules.colossus.stall`, left at 0). The leader's research and upgrades remain. The computer opponents do not regroup to use the pause, so a person may do better.
-  - Normal and Hard stop spending after 8 minutes, once they have 8 army buildings, until they can buy it.
+  - **Measured with the first version** (1000-damage shockwave): it delayed but did not turn computer matches around; the side using it won none. Not re-measured with the stronger shockwave.
+  - Normal and Hard buy it after 8 minutes, from spare gold only. Saving up for it (first version) starved Hard's army and made it easy to beat.
+
+- **Playtest round after the Colossus** (2026-12-19; owner beat Hard easily, "something is missing"):
+  - The Colossus shockwave now destroys every enemy fighter on its half (golems survived 1000 damage). It rises from the ground with rings, shake and sound, and each blow rears up and slams.
+  - The healing report counts only healing given to others; self-repair and life steal made Shard Golems out-heal Clerics.
+  - Invasion: first claim needs 1500 points (was 400), each later one 1.6 times more, and the first wave is monster level 6.
+  - Hard: keeps two Lodges at most, mixes and counters more strongly, and trades a duplicate building for one Golem Forge when crystals allow. It beat the previous Hard in 24 of 30 computer matches; not yet judged by a person.
+  - Faction portraits beside the main menu (yours left, opponent right) with a description tooltip. One faction so far.
 
 ## Technical
 
@@ -128,9 +135,11 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
 
-Hard against Normal typically takes about 13 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
+Hard against Normal typically takes about 11 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
+
+- Owner feels something is missing. Proposed (2026-12-19), not agreed: a choice of one of three boons every few minutes, and a shard altar in the middle worth fighting for before the invasion.
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 

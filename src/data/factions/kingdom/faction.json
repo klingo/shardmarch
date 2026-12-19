@@ -1,5 +1,6 @@
 {
   "id": "kingdom",
   "name": "The Kingdom",
+  "text": "Soldiers, mages and beasts of the old realm. Sturdy melee, long-ranged archers and fire, healing Clerics, and the Shard Golem to break walls.",
   "teamColors": { "left": ["#3f7fd8", "#234a94"], "right": ["#d8483f", "#8e2430"] }
 }

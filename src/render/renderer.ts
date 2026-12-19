@@ -153,6 +153,16 @@ export class Renderer {
       else if (e.type === 'spawn') this.burst(e.x, y - 4, e.promoted ? [P.G, P.Y] : [P.E], e.promoted ? 8 : 3, 20);
       else if (e.type === 'levelup') this.burst(e.x, y - 24, [P.G, P.Y, P.H], 24, 55);
       else if (e.type === 'leap') this.burst(e.x, y - 4, [P.E, P.n], 6, 30);
+      else if (e.type === 'colossus') {
+        // The ground breaks open and a shockwave rolls across its half of the field.
+        this.burst(e.x, y, [P.D, P.N, P.C, P.W], 120, 140);
+        for (const [radius, life] of [[60, 0.6], [220, 1], [520, 1.4]]) this.rings.push({ x: e.x, y, radius, life, max: life, color: '#c9a6ff' });
+        this.shake = 1.1;
+      } else if (e.type === 'slam') {
+        this.burst(e.x, y, [P.D, P.N, P.C, P.W], 26, 90);
+        this.rings.push({ x: e.x, y, radius: e.radius, life: 0.45, max: 0.45, color: '#e6d5ff' });
+        this.shake = Math.max(this.shake, 0.25);
+      }
       else if (e.type === 'power') {
         const color = e.kind === 'meteor' ? '#ff8a3a' : e.kind === 'healRain' ? '#7dff8a' : e.kind === 'reinforce' ? '#ffe27a' : '#9fe8ff';
         this.rings.push({ x: e.x, y, radius: e.radius, life: 1, max: 1, color });
@@ -444,7 +454,15 @@ export class Renderer {
     }
     const box = { x, y, w, h, ground: Math.round(ground), facing: u.facing, id: u.id, moving: u.moving, clock: this.clock };
     drawBehindUnit(c, look, box);
-    c.drawImage(sprite.frames[step], x, y, w, h);
+    if (u.type === 'colossus') {
+      // It rises out of the ground, glows, and rears up before each blow lands.
+      const risen = Math.min(1, (game.time - (u.bornAt ?? 0)) / 1.2);
+      const rear = since >= 0 && since < 0.3 ? Math.round(Math.sin((since / 0.3) * Math.PI) * 10) : 0;
+      c.fillStyle = `rgba(170,120,255,${0.18 + 0.12 * Math.sin(this.clock * 7)})`;
+      c.fillRect(x - 6, Math.round(ground) - 4, w + 12, 8);
+      const shown = Math.max(1, Math.round(sprite.frames[step].height * risen));
+      c.drawImage(sprite.frames[step], 0, 0, sprite.frames[step].width, shown, x, y + Math.round(h * (1 - risen)) - rear, w, Math.round(h * risen));
+    } else c.drawImage(sprite.frames[step], x, y, w, h);
     drawUnitDecor(c, look, box);
     if (u.mend) this.hammer(atX, ground, u);
     if ((u.frozenUntil ?? 0) > game.time) {

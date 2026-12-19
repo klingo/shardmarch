@@ -38,7 +38,7 @@ export function addClaimPoints(data: GameData, game: Game, monster: Unit) {
 function spawnWave(data: GameData, game: Game, extra: number, stronger = false) {
   const inv = data.invasion;
   game.wave++;
-  if (stronger) game.level++;
+  if (stronger) game.level = game.level ? game.level + 1 : inv.startLevel;
   game.waveAt = game.time;
   const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
   const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));

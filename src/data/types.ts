@@ -161,6 +161,8 @@ export interface PowerDef {
 export interface FactionDef {
   id: string;
   name: string;
+  /** Shown when choosing a faction. */
+  text: string;
   teamColors: { left: [string, string]; right: [string, string] };
   units: Record<string, UnitDef>;
   spawnerUpgrades: Record<string, UpgradeDef>;
@@ -237,6 +239,8 @@ export interface Invasion {
   /** Claim points needed to command the monsters the first time, and the factor for each claim after. */
   goal: number;
   goalGrowth: number;
+  /** Strength level of the first wave. */
+  startLevel: number;
   /** Seconds each claim stage lasts; 0 means for good. */
   durations: number[];
   /** Waves of extra strength per claim stage after the first. */
@@ -279,8 +283,10 @@ export interface StrategistParams {
   rebuild: number;
   /** Whether towers pick their targets to suit the attackers. */
   aim: number;
-  /** Seconds after which it saves for the Shard Colossus; 0 means never. */
+  /** Seconds after which spare gold goes to the Shard Colossus; 0 means never. */
   colossus: number;
+  /** Golem Forges it works towards once crystals allow. */
+  elite: number;
 }
 
 export interface AIConfig {

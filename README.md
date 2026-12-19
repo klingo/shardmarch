@@ -11,6 +11,7 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Attack types (blade, pierce, crush, magic) against armor types (cloth, leather, plate, stone, fortified).
 - Unit research, building upgrades, towers and keep defences.
 - Buildings gain veterancy and offer perks; losses charge commander powers.
+- Once per match, a Shard Colossus bought at the keep can clear your half when you start losing.
 - Three opponents. All follow the same rules and income as you.
 
 From minute 15 (adjustable), ever stronger monsters nest in the middle. The side whose units kill enough of them first takes command of them; the third claim is for good.

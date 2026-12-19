@@ -1,3 +1,4 @@
+import { buildingSprite } from './render/buildings';
 import './ui/style.css';
 import { createBrain, type Difficulty } from './ai';
 import type { Brain } from './ai/brain';
@@ -23,8 +24,10 @@ const canvas = $<HTMLCanvasElement>('field');
 const minimap = $<HTMLCanvasElement>('minimap');
 const renderer = new Renderer(canvas, data);
 const hud = new Hud(data);
-const factionId = Object.keys(data.factions)[0];
-const faction = data.factions[factionId];
+const factionIds = Object.keys(data.factions);
+let factionId = factionIds[0];
+let foeFactionId = factionIds[0];
+let faction = data.factions[factionId];
 
 let game: Game;
 let brain: Brain;
@@ -59,10 +62,11 @@ setInvasion(saved.invasionAfter);
 function start(chosen: Difficulty) {
   difficulty = chosen;
   const seed = Math.floor(Math.random() * 1e9);
-  game = createGame(data, { seed, factions: [factionId, factionId] });
+  faction = data.factions[factionId];
+  game = createGame(data, { seed, factions: [factionId, foeFactionId] });
   brain = createBrain(data, chosen, seed + 1);
   log = {
-    build: __BUILD__, difficulty: chosen, seed, faction: factionId,
+    build: __BUILD__, difficulty: chosen, seed, faction: factionId, foe: foeFactionId,
     invasionStart: data.invasion.start, hardEnd: data.rules.pacing.hardEnd, ticks: 0, commands: [],
   };
   nextThink = 1;
@@ -192,6 +196,17 @@ function screen(html: string) {
   $('overlay').hidden = false;
 }
 
+/** A square portrait beside the menu: yours on the left, the opponent's on the right. */
+function portrait(side: 0 | 1): string {
+  const def = data.factions[side === 0 ? factionId : foeFactionId];
+  const colors = side === 0 ? def.teamColors.left : def.teamColors.right;
+  const picture = buildingSprite(def.keep.sprite, colors, side === 1).toDataURL();
+  const who = side === 0 ? 'You' : 'Opponent';
+  const more = factionIds.length > 1 ? 'Click to change.' : 'More factions are not available yet.';
+  return `<button class="faction side${side}" data-faction="${side}" data-tip="${def.name}: ${def.text}\n${more}">
+    <small>${who}</small><img src="${picture}" alt="" /><b>${def.name}</b></button>`;
+}
+
 function mainMenu() {
   running = false;
   $('alert').hidden = true;
@@ -213,6 +228,8 @@ function mainMenu() {
       <button data-screen="records">Records</button>
     </div>
     <p class="version">${__BUILD__}</p>`);
+  $('overlay').insertAdjacentHTML('afterbegin', portrait(0));
+  $('overlay').insertAdjacentHTML('beforeend', portrait(1));
 }
 
 const back = `<button data-screen="menu">Back</button>`;
@@ -346,7 +363,13 @@ function confirmed(button: HTMLElement): boolean {
 document.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('button');
   if (!target) return;
-  const { start: level, screen: page, action, card, cmd, power, invasion } = target.dataset;
+  const { start: level, screen: page, action, card, cmd, power, invasion, faction: picked } = target.dataset;
+  if (picked !== undefined) {
+    const next = (id: string) => factionIds[(factionIds.indexOf(id) + 1) % factionIds.length];
+    if (picked === '0') factionId = next(factionId);
+    else foeFactionId = next(foeFactionId);
+    return mainMenu();
+  }
   if (invasion) (setInvasion(Number(invasion)), save(saved), mainMenu());
   else if (level) start(level as Difficulty);
   else if (page) SCREENS[page]();
@@ -523,8 +546,8 @@ function advance(dt: number) {
       alarm('Something stirs...', `Monsters gather in the middle in ${data.invasion.warning} seconds`);
     }
     for (const e of game.events) {
-      if (e.type === 'wave' && e.wave > 1) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
-      if (e.type === 'wave' && e.wave === 1) alarm('SHARD INVASION!', 'Kill the monsters with your units to claim them for your side!');
+      if (e.type === 'wave' && e.wave > data.invasion.startLevel) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
+      if (e.type === 'wave' && e.wave === data.invasion.startLevel) alarm('SHARD INVASION!', 'Kill the monsters with your units to claim them for your side!');
       if (e.type === 'claim') {
         const lasts = data.invasion.durations[e.stage - 1];
         const time = lasts ? `for ${lasts} seconds` : 'for good';
@@ -532,9 +555,11 @@ function advance(dt: number) {
       }
       if (e.type === 'release') toast('The monsters are wild again');
       if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It drives them back to the middle.' : 'Fall back and let it crumble.');
+      // The Colossus is heard wherever it rises.
+      if (e.type === 'colossus') play('colossus');
       // Only what is on screen can be heard.
       if (e.x < renderer.camera - 40 || e.x > renderer.camera + renderer.width + 40) continue;
-      if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup') play(e.type);
+      if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup' || e.type === 'slam') play(e.type);
       else if (e.type === 'impact' && e.kind === 'meteor') play('destroyed');
     }
   }

@@ -88,6 +88,15 @@ const EFFECTS = {
     tone(196, 0.5, 'sawtooth', 0.1);
     tone(294, 0.5, 'sawtooth', 0.08, 0, 0.12);
   },
+  colossus: () => {
+    tone(55, 1.6, 'sawtooth', 0.22, 60);
+    noise(1.4, 0.8, 300);
+    [147, 175, 220, 294].forEach((f, i) => tone(f, 0.7, 'square', 0.1, 0, 0.3 + i * 0.18));
+  },
+  slam: () => {
+    noise(0.35, 0.6, 400);
+    tone(80, 0.3, 'sine', 0.25, -40);
+  },
   click: () => tone(440, 0.05, 'square', 0.05),
   deny: () => tone(150, 0.12, 'square', 0.08, -40),
   win: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'square', 0.12, 0, i * 0.16)),

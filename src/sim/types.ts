@@ -64,6 +64,8 @@ export interface Unit {
   targetId: number;
   slowUntil: number;
   slowFactor: number;
+  /** When the Colossus rose, for its entrance. */
+  bornAt?: number;
   /** Where and when the last pounce began, so it can be drawn as a jump. */
   leapt?: { x: number; y: number; at: number };
   /** Frozen solid: no moving, attacking or healing. */
@@ -136,6 +138,7 @@ export type GameEvent =
   | { type: 'claim'; side: Side; x: number; y: number; stage: number }
   | { type: 'release'; side: Side; x: number; y: number }
   | { type: 'colossus'; side: Side; x: number; y: number }
+  | { type: 'slam'; side: Owner; x: number; y: number; radius: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
 
 export interface SideStats {

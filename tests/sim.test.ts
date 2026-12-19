@@ -479,6 +479,18 @@ describe('shard colossus', () => {
   });
 });
 
+describe('healing report', () => {
+  it('leaves out self-repair', () => {
+    const game = createGame(data, { seed: 1 });
+    const golem = addUnit(game, 0, 'golem', 600);
+    golem.research = { regen: 3 };
+    golem.hp -= 100;
+    run(game, 3);
+    expect(golem.hp).toBeGreaterThan(golem.maxHp - 100);
+    expect(game.sides[0].stats.unitHealing.golem).toBeUndefined();
+  });
+});
+
 describe('duplicate buildings', () => {
   it('cost half as much again each, and less once one is gone', () => {
     const game = createGame(data, { seed: 1 });

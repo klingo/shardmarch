@@ -16,7 +16,7 @@
   "keepIncome": 4,
   "duplicateCostFactor": 1.5,
   "repairmanRespawn": 30,
-  "colossus": { "keepBelow": 0.75, "lifetime": 45, "shockwave": 1000, "stall": 0 },
+  "colossus": { "keepBelow": 0.75, "lifetime": 45, "shockwave": 100000, "stall": 0 },
   "unitCap": 65,
   "demolishRefund": 0.5,
   "bountyScale": 0.22,

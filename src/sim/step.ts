@@ -202,6 +202,9 @@ function wakeColossus(frame: Frame, s: SideState) {
   const unit = newUnit(frame, keep, 'colossus', false);
   unit.x = sideX(data, keep.side, data.rules.field.keepX + 40);
   unit.y = data.rules.field.depth / 2;
+  unit.bornAt = game.time;
+  // It needs a moment to rise before it can swing.
+  unit.cooldown = 1.2;
   addUnit(frame, unit);
   // Waking, it shakes apart whatever enemy fighters stand on its half.
   const { shockwave, stall } = data.rules.colossus;
@@ -225,6 +228,10 @@ function runColossus(frame: Frame, u: Unit) {
   const stats = statsOfUnit(data, game, u);
   u.hp -= (u.maxHp / data.rules.colossus.lifetime) * dt;
   u.moving = false;
+  if (game.time - u.bornAt! < 1.2) {
+    u.cooldown = Math.max(0, u.cooldown - dt);
+    return;
+  }
   // Too big to be frozen or slowed.
   u.cooldown = Math.max(0, u.cooldown - dt);
   const dir = direction(side);
@@ -241,7 +248,10 @@ function runColossus(frame: Frame, u: Unit) {
   }
   if (target && best <= stats.range) {
     u.facing = target.x >= u.x ? 1 : -1;
-    if (u.cooldown <= 0) attack(frame, u, stats, { id: target.id, x: target.x, y: target.y, radius: target.radius });
+    if (u.cooldown <= 0) {
+      attack(frame, u, stats, { id: target.id, x: target.x, y: target.y, radius: target.radius });
+      game.events.push({ type: 'slam', side, x: target.x, y: target.y, radius: stats.abilities.splash?.radius ?? 40 });
+    }
     return;
   }
   const x = target ? (dir > 0 ? Math.min(middle, target.x) : Math.max(middle, target.x)) : middle;
@@ -364,7 +374,8 @@ const slowMultiplier = (game: Game, u: Unit) => (u.slowUntil > game.time ? 1 - u
 
 function applyStatus(frame: Frame, u: Unit, stats: UnitStats) {
   if (u.hp <= 0) return;
-  if (stats.regen) restore(frame, u, stats.regen * frame.dt, u.side, u.type);
+  // Self-repair is left out of the healing report, which is about healing others.
+  if (stats.regen) u.hp = Math.min(u.maxHp, u.hp + stats.regen * frame.dt);
   if (u.burnUntil > frame.game.time) {
     if (u.burnBy) tally(frame, 'unitDamage', u.burnBy.side, u.burnBy.type, Math.min(u.burnDps * frame.dt, u.hp));
     u.hp -= u.burnDps * frame.dt;
@@ -729,7 +740,7 @@ function credit(frame: Frame, hit: Hit, damage: number) {
 function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number, defender: Owner, defenderType: string) {
   const attacker = frame.unitById.get(hit.attackerId);
   if (!attacker) return;
-  if (hit.lifesteal) restore(frame, attacker, damage * hit.lifesteal, attacker.side, attacker.type);
+  if (hit.lifesteal) attacker.hp = Math.min(attacker.maxHp, attacker.hp + damage * hit.lifesteal);
   if (thorns > 0) {
     tally(frame, 'unitDamage', defender, defenderType, Math.min(damage * thorns, attacker.hp));
     attacker.hp -= damage * thorns;
