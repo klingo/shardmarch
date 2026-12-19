@@ -102,7 +102,7 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Playtest round after the Colossus** (2026-12-19; owner beat Hard easily, "something is missing"):
   - The Colossus shockwave now destroys every enemy fighter on its half (golems survived 1000 damage). It rises from the ground with rings, shake and sound, and each blow rears up and slams.
-  - The healing report counts only healing given to others; self-repair and life steal made Shard Golems out-heal Clerics.
+  - Golem healing looked too high next to Clerics. It is self-repair, which the owner wants counted in the report; whether the regeneration itself is too strong is an open item.
   - Invasion: first claim needs 1500 points (was 400), each later one 1.6 times more, and the first wave is monster level 6.
   - Hard: keeps two Lodges at most, mixes and counters more strongly, and trades a duplicate building for one Golem Forge when crystals allow. It beat the previous Hard in 24 of 30 computer matches; not yet judged by a person.
   - Faction portraits beside the main menu (yours left, opponent right) with a description tooltip. One faction so far.
@@ -138,6 +138,8 @@ Simulated, so only an indication of how it plays for a person.
 Hard against Normal typically takes about 11 minutes, so computer matches often end before the invasion. Against Easy or the scripted opponents it is often over in 7-10, below the target.
 
 ## Open items
+
+- Shard Golem self-repair (2026-12-19): up to 17.5 HP/s (Mending 3 x 2.5 plus Living Stone 10). Proposed, not agreed: Mending 1.5 per level (also affects Shieldbearers) and Living Stone 5.
 
 - Owner feels something is missing. Proposed (2026-12-19), not agreed: a choice of one of three boons every few minutes, and a shard altar in the middle worth fighting for before the invasion.
 

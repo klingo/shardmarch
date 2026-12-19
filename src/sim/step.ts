@@ -374,8 +374,7 @@ const slowMultiplier = (game: Game, u: Unit) => (u.slowUntil > game.time ? 1 - u
 
 function applyStatus(frame: Frame, u: Unit, stats: UnitStats) {
   if (u.hp <= 0) return;
-  // Self-repair is left out of the healing report, which is about healing others.
-  if (stats.regen) u.hp = Math.min(u.maxHp, u.hp + stats.regen * frame.dt);
+  if (stats.regen) restore(frame, u, stats.regen * frame.dt, u.side, u.type);
   if (u.burnUntil > frame.game.time) {
     if (u.burnBy) tally(frame, 'unitDamage', u.burnBy.side, u.burnBy.type, Math.min(u.burnDps * frame.dt, u.hp));
     u.hp -= u.burnDps * frame.dt;
@@ -740,7 +739,7 @@ function credit(frame: Frame, hit: Hit, damage: number) {
 function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number, defender: Owner, defenderType: string) {
   const attacker = frame.unitById.get(hit.attackerId);
   if (!attacker) return;
-  if (hit.lifesteal) attacker.hp = Math.min(attacker.maxHp, attacker.hp + damage * hit.lifesteal);
+  if (hit.lifesteal) restore(frame, attacker, damage * hit.lifesteal, attacker.side, attacker.type);
   if (thorns > 0) {
     tally(frame, 'unitDamage', defender, defenderType, Math.min(damage * thorns, attacker.hp));
     attacker.hp -= damage * thorns;
