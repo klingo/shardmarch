@@ -127,7 +127,8 @@ Newest changes go into the section they belong to; note the date when a decision
   - Monsters grow by 6% health and 4% attack per level (was 8% and 5%).
   - "MAX" sits below the level squares again.
 - **Fifth playtest round** (2026-12-19):
-  - The keep shoots at 1 enemy, upgradable to 3 and 5 (More Archers).
+  - The keep shoots at 3 enemies, upgradable to 5 and 7 (More Archers). 1, 3 and 5 was tried for one version and changed by the owner the same day.
+  - The faction portraits on the main menu are a third smaller.
   - Keep upgrades shared with towers are listed in the towers' order; only the keep's own row stays cheapest first.
   - Waves only grow (level and number) once the last wild monster has been beaten; they start at 3 and gain 2 per level, up to 24. Replaces refilling at a third left.
   - With no first claim after 2 minutes (`marchAfter`), the monsters march on both keeps: an Easy opponent could not kill one in the nest.
@@ -166,9 +167,11 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle | 100% |
 | One building type only vs Hard | 0% |
 
-Since the keep starts with one target (2026-12-19), Hard against Normal takes about 11 minutes, and matches against Easy or the scripted opponents about 6 (before: 8-10), well below the 10-15 minute target.
+With the keep starting at 3 targets (2026-12-19), Hard against Normal takes about 11 minutes, and matches against Easy or the scripted opponents 6.5-8 (8-10 when it had 5, about 6 with 1), below the 10-15 minute target.
 
 ## Open items
+
+- Late-game gold has nowhere to go (27,000 unspent in one match; the owner finds income itself fine, 2026-12-19). Gold sinks were proposed, none agreed yet.
 
 - Owner feels something is missing. Proposed (2026-12-19), not agreed: a choice of one of three boons every few minutes, and a shard altar in the middle worth fighting for before the invasion.
 

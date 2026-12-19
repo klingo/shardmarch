@@ -11,7 +11,7 @@
     "arrow":  { "name": "Arrow Tower", "sprite": "arrowtower", "gold": 210, "crystals": 0, "hp": 1500, "attack": 9.5, "attackType": "pierce", "range": 156, "attackInterval": 1.0, "projectile": "arrow", "perks": [["fireArrows", "piercingShot"], ["volley", "heavyArrows"]] },
     "arcane": { "name": "Arcane Tower", "sprite": "arcanetower", "gold": 270, "crystals": 0, "hp": 1450, "attack": 19, "attackType": "magic", "range": 148, "attackInterval": 1.8, "projectile": "arcane", "perks": [["scorch", "frostfire"], ["arcaneNova", "focus"]] }
   },
-  "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 26, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 1, "projectile": "arrow",
+  "keep": { "name": "Keep", "sprite": "keep", "hp": 20000, "attack": 26, "attackType": "pierce", "range": 130, "attackInterval": 0.9, "targets": 3, "projectile": "arrow",
     "upgrades": {
       "hp":          { "look": "bands", "name": "Thick Walls", "text": "+50% keep HP", "levels": 3, "gold": [200, 320, 480], "crystals": [0, 30, 60], "value": 0.5 },
       "attack":      { "look": "brazier", "name": "Heavy Bolts", "text": "+50% attack", "levels": 3, "gold": [150, 250, 380], "crystals": [0, 20, 45], "value": 0.5 },
