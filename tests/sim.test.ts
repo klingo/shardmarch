@@ -7,7 +7,7 @@ import { buildGameData } from '../src/data/build';
 import { loadGameData, loadRawData } from '../src/data/node';
 import { applyCommand, pendingPerks, quote } from '../src/sim/commands';
 import { createGame } from '../src/sim/create';
-import { claimGoal } from '../src/sim/invasion';
+import { farCrystalsLocked, holdOf } from '../src/sim/invasion';
 import { depositPosition, slotPosition } from '../src/sim/layout';
 import { defenseStats, unitStats } from '../src/sim/stats';
 import { step } from '../src/sim/step';
@@ -146,100 +146,140 @@ describe('base layout', () => {
   });
 });
 
-describe('invasion', () => {
-  const begin = () => {
+describe('shard rift', () => {
+  const open = () => {
     const game = createGame(data, { seed: 3 });
     game.time = data.invasion.start;
     step(data, game);
     return game;
   };
-  const monsters = (game: Game) => game.units.filter((u) => u.side === 2);
+  const monsters = (game: Game) => game.units.filter((u) => u.side === HORDE);
   const middle = data.rules.field.width / 2;
+  const { radius } = data.invasion;
 
-  it('nests in the middle and stays there', () => {
-    const game = begin();
-    run(game, 20);
+  it('opens empty in the middle, with the meter at rest', () => {
+    const game = open();
+    expect(game.rift).toMatchObject({ meter: 0, surges: [0, 0], owner: null });
+    expect(monsters(game)).toHaveLength(0);
+  });
+
+  it('is held by the units at it or beyond it', () => {
+    const game = open();
+    addUnit(game, 0, 'footman', middle - radius - 20);
+    expect(holdOf(data, game, 0)).toBe(0);
+    addUnit(game, 0, 'footman', middle);
+    addUnit(game, 0, 'footman', middle + 400);
+    expect(holdOf(data, game, 0)).toBe(2 * data.factions.kingdom.units.footman.value);
+  });
+
+  it('sends a surge that marches forward for the side that holds it', () => {
+    const game = open();
+    for (let i = 0; i < 8; i++) addUnit(game, 0, 'footman', middle, 10 + i * 10).hp = 100000;
+    run(game, data.invasion.charge + 1);
+    expect(game.rift).toMatchObject({ surges: [1, 0], owner: 0 });
     expect(monsters(game).length).toBeGreaterThan(0);
-    for (const u of monsters(game)) expect(Math.abs(u.x - middle)).toBeLessThan(60);
+    expect(monsters(game).every((u) => u.loyal === 0 && u.march === undefined)).toBe(true);
+    const front = Math.max(...monsters(game).map((u) => u.x));
+    run(game, 5);
+    expect(Math.max(...monsters(game).map((u) => u.x))).toBeGreaterThan(front);
+    expect(farCrystalsLocked(game, 0)).toBe(false);
+    expect(farCrystalsLocked(game, 1)).toBe(true);
   });
 
-  it('cannot be shot safely from out of its reach', () => {
-    const game = begin();
-    const archer = addUnit(game, 0, 'archer', middle - 210);
-    archer.perks = ['eagleEye'];
-    archer.research = { range: 3 };
-    archer.level = 3;
-    archer.hp = archer.maxHp = 5000;
-    run(game, 15);
-    expect(archer.hp).toBeLessThan(5000);
+  it('erupts towards both keeps when nothing has appeared for a while, each wave stronger', () => {
+    const game = open();
+    run(game, data.invasion.eruptAfter + 1);
+    expect(monsters(game)).toHaveLength(data.invasion.count.base);
+    const bound = (side: number) => monsters(game).filter((u) => u.march === side).map((u) => u.type).sort();
+    expect(bound(0)).toEqual(bound(1));
+    run(game, data.invasion.eruptAfter);
+    expect(game.level).toBe(data.invasion.startLevel + 1);
   });
 
-  it('gives claim points for kills by units, not by towers', () => {
-    const game = begin();
-    game.sides[0].gold = 2000;
-    applyCommand(data, game, 0, { type: 'tower', slot: 1, tower: 'arrow' });
-    const tower = game.sides[0].towers[1]!;
-    const stray = monsters(game)[0];
-    stray.x = tower.x + 30;
-    stray.y = tower.y;
-    stray.hp = 1;
-    run(game, 2);
-    expect(stray.hp).toBeLessThanOrEqual(0);
-    expect(game.claimPoints[0]).toBe(0);
-    const prey = monsters(game)[0];
-    prey.hp = 1;
-    addUnit(game, 0, 'footman', prey.x - 8, prey.y);
-    run(game, 2);
-    expect(game.claimPoints[0]).toBeGreaterThan(0);
+  it('ends a match between idle players within ten minutes', () => {
+    const game = open();
+    run(game, 600);
+    expect(game.winner).not.toBeNull();
+    expect(game.time).toBeLessThan(data.invasion.start + 600);
   });
 
-  it('gives control for a while: survivors and waves appearing meanwhile are claimed for good', () => {
-    const game = begin();
-    game.claimPoints = [data.invasion.goal, 40];
-    step(data, game);
-    expect(game.claim).toMatchObject({ side: 0, stage: 1 });
-    expect(monsters(game).every((u) => u.loyal === 0)).toBe(true);
-    // A wave appearing during the control is claimed too.
-    monsters(game).forEach((u) => (u.hp = 0));
-    run(game, 0.2);
-    expect(monsters(game).length).toBeGreaterThan(0);
-    expect(monsters(game).every((u) => u.loyal === 0)).toBe(true);
-    game.time = game.claim!.until;
-    step(data, game);
-    expect(game.claim).toBeNull();
-    expect(game.claimPoints).toEqual([0, 40]);
-    // They stay claimed, and the next wild wave only comes once they have fallen.
-    expect(monsters(game).every((u) => u.loyal === 0)).toBe(true);
-    monsters(game).forEach((u) => (u.hp = 0));
-    run(game, 0.2);
-    expect(monsters(game).length).toBeGreaterThan(0);
-    expect(monsters(game).every((u) => u.loyal === undefined)).toBe(true);
+  it('starts stronger after a late start', () => {
+    const late = loadGameData({ invasion: { start: 1500 } });
+    const game = createGame(late, { seed: 1 });
+    game.time = late.invasion.start;
+    for (let i = 0; i < (late.invasion.eruptAfter + 1) * late.rules.tickRate; i++) step(late, game);
+    expect(game.level).toBe(late.invasion.startLevel + 4);
   });
 
-  it('gives nothing toward a claim for killing claimed monsters', () => {
-    const game = begin();
-    game.claimPoints = [data.invasion.goal, 0];
-    step(data, game);
-    const prey = monsters(game)[0];
-    prey.hp = 1;
-    addUnit(game, 1, 'footman', prey.x + 8, prey.y);
-    run(game, 2);
-    expect(prey.hp).toBeLessThanOrEqual(0);
-    expect(game.claimPoints).toEqual([0, 0]);
-    expect(claimGoal(data, game)).toBe(Math.round(data.invasion.goal * data.invasion.goalGrowth));
+  it('has weaker monsters on Easy', () => {
+    const hp = (difficulty: string) => {
+      const game = createGame(data, { seed: 1, difficulty });
+      game.time = data.invasion.start;
+      run(game, data.invasion.eruptAfter + 1);
+      return monsters(game)[0].maxHp;
+    };
+    expect(hp('easy')).toBeCloseTo(hp('hard') * data.invasion.strength.easy);
+  });
+});
+
+describe('area damage', () => {
+  it('stays in the air when a flyer is aimed at', () => {
+    const game = createGame(data, { seed: 1 });
+    addUnit(game, 0, 'pyromancer', 560).perks = ['wildfire'];
+    const prey = addUnit(game, 1, 'gryphon', 620);
+    const wingman = addUnit(game, 1, 'gryphon', 634);
+    const below = addUnit(game, 1, 'footman', 634);
+    for (const u of [prey, wingman, below]) u.cooldown = 1000;
+    for (const u of [wingman, below]) u.frozenUntil = 1e9;
+    prey.frozenUntil = 1e9;
+    run(game, 4);
+    expect(prey.hp).toBeLessThan(prey.maxHp);
+    expect(wingman.hp).toBeLessThan(wingman.maxHp);
+    expect(below.hp).toBe(below.maxHp);
   });
 
-  it('locks the far crystals to whoever does not command the monsters', () => {
-    const game = rich();
-    for (const plot of [0, 1, 2, 3]) applyCommand(data, game, 0, { type: 'build', plot, building: 'lodge' });
-    game.time = data.invasion.start;
-    run(game, 40);
-    const gatherers = game.units.filter((u) => u.gather);
-    expect(gatherers.some((u) => u.gather!.phase === 'wait')).toBe(true);
-    for (const u of gatherers) {
-      if (u.gather!.phase !== 'wait') expect(u.gather!.deposit).toBe('home');
-      expect(u.x).toBeLessThan(middle);
+  it('stays on the ground when a ground unit is aimed at', () => {
+    for (const [type, perk] of [['footman', 'cleave'], ['golem', 'quake'], ['pyromancer', 'wildfire']] as const) {
+      const game = createGame(data, { seed: 1 });
+      const attacker = addUnit(game, 0, type, 600);
+      attacker.perks = [perk];
+      const prey = addUnit(game, 1, 'footman', 608);
+      // Within the splash of the ground unit, but not the closer target.
+      const gryphon = addUnit(game, 1, 'gryphon', 614);
+      gryphon.cooldown = 1000;
+      prey.cooldown = 1000;
+      run(game, 6);
+      expect(prey.hp).toBeLessThan(prey.maxHp);
+      expect(gryphon.hp).toBe(gryphon.maxHp);
     }
+  });
+});
+
+describe('cut off gatherers', () => {
+  it('dig at the keep while their crystal is unsafe', () => {
+    const game = rich();
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
+    const raider = addUnit(game, 1, 'footman', data.rules.field.homeCrystalX);
+    raider.hp = raider.maxHp = 100000;
+    applyCommand(data, game, 1, { type: 'stance', stance: 'hold' });
+    for (let i = 0; i < 40 * data.rules.tickRate; i++) {
+      raider.x = data.rules.field.homeCrystalX;
+      step(data, game);
+    }
+    expect(game.units.filter((u) => u.gather).every((u) => u.gather!.deposit === 'keep')).toBe(true);
+    expect(game.sides[0].stats.crystalsEarned).toBeGreaterThan(0);
+  });
+});
+
+describe('Keep Crystal', () => {
+  it('gives a slot and a gatherer per level', () => {
+    const game = rich();
+    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
+    for (let i = 0; i < 3; i++) expect(applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'crystal' })).toBe(true);
+    run(game, 40);
+    const gatherers = game.units.filter((u) => u.side === 0 && u.gather);
+    expect(gatherers).toHaveLength(data.factions.kingdom.lodge.gatherers + 3);
+    expect(gatherers.filter((u) => u.gather!.deposit === 'keep')).toHaveLength(3);
   });
 });
 
@@ -425,7 +465,7 @@ describe('holding and research', () => {
 });
 
 describe('threatened crystals', () => {
-  it('keep gatherers at home until the enemy has gone', () => {
+  it('keep gatherers behind the keep until the enemy has gone', () => {
     const game = createGame(data, { seed: 1 });
     Object.assign(game.sides[0], { gold: 1000 });
     applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
@@ -434,7 +474,7 @@ describe('threatened crystals', () => {
     foe.frozenUntil = 1e9;
     run(game, 40);
     const gatherers = game.units.filter((u) => u.gather);
-    expect(gatherers.map((u) => u.gather!.phase)).toEqual(['wait', 'wait', 'wait']);
+    expect(gatherers.map((u) => u.gather!.deposit)).toEqual(['keep', 'keep', 'keep']);
     expect(game.sides[0].stats.losses).toBe(0);
     foe.hp = 0;
     run(game, 40);
@@ -460,7 +500,7 @@ describe('shard colossus', () => {
     expect(giant(game)).toBeDefined();
   });
 
-  it('wakes once, stays on its half and crumbles', () => {
+  it('stays on its half and crumbles', () => {
     const game = buy();
     game.sides[0].keep.hp = game.sides[0].keep.maxHp * 0.5;
     run(game, 40);
@@ -469,7 +509,29 @@ describe('shard colossus', () => {
     expect(giant(game)).toBeUndefined();
     run(game, 10);
     expect(giant(game)).toBeUndefined();
-    expect(applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' })).toBe(false);
+  });
+
+  it('can be bought three times, each dearer, and rises one at a time after a new blow', () => {
+    const game = buy();
+    const next = { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' } as const;
+    game.sides[0].gold = 100000;
+    expect(quote(data, game, 0, next).cost.gold).toBe(4500);
+    expect(applyCommand(data, game, 0, next)).toBe(true);
+    expect(quote(data, game, 0, next).cost.gold).toBe(6750);
+    game.sides[0].breached = true;
+    run(game, 5);
+    expect(game.units.filter((u) => u.type === 'colossus')).toHaveLength(1);
+    // Lost while the first one stands: that does not count for the second.
+    game.sides[0].breached = true;
+    run(game, data.rules.colossus.lifetime);
+    expect(giant(game)).toBeUndefined();
+    run(game, 5);
+    expect(giant(game)).toBeUndefined();
+    game.sides[0].breached = true;
+    run(game, 1);
+    expect(giant(game)).toBeDefined();
+    expect(applyCommand(data, game, 0, next)).toBe(true);
+    expect(applyCommand(data, game, 0, next)).toBe(false);
   });
 });
 
@@ -522,68 +584,6 @@ describe('playtest fixes', () => {
     expect(archer.x).toBeLessThan(Math.min(...data.rules.field.towers.map(([x]) => x)));
   });
 
-});
-
-describe('monster waves', () => {
-  const start = () => {
-    const game = createGame(data, { seed: 1 });
-    game.time = data.invasion.start;
-    run(game, 0.1);
-    return game;
-  };
-  const monsters = (game: Game) => game.units.filter((u) => u.side === HORDE);
-
-  it('start small, and only grow once beaten', () => {
-    const game = start();
-    expect(monsters(game)).toHaveLength(data.invasion.count.base);
-    monsters(game).slice(1).forEach((u) => (u.hp = 0));
-    run(game, 40);
-    expect(game.level).toBe(data.invasion.startLevel);
-    monsters(game).forEach((u) => (u.hp = 0));
-    run(game, 0.2);
-    expect(game.level).toBe(data.invasion.startLevel + 1);
-    expect(monsters(game)).toHaveLength(data.invasion.count.base + data.invasion.count.perWave);
-  });
-
-  it('march on the keeps when they survive long enough, each wave anew', () => {
-    const game = start();
-    for (let wave = 0; wave < 2; wave++) {
-      run(game, data.invasion.marchAfter - 5);
-      expect(game.marching).toBe(false);
-      run(game, 10);
-      expect(game.marching).toBe(true);
-      expect(monsters(game).every((u) => u.march !== undefined)).toBe(true);
-      monsters(game).forEach((u) => (u.hp = 0));
-      run(game, 0.2);
-    }
-  });
-
-  it('end a match between idle players within ten minutes', () => {
-    const game = createGame(data, { seed: 1 });
-    game.time = data.invasion.start;
-    run(game, 600);
-    expect(game.winner).not.toBeNull();
-    expect(game.time).toBeLessThan(data.invasion.start + 600);
-  });
-
-  it('start stronger after a late start', () => {
-    const late = loadGameData({ invasion: { start: 1500 } });
-    const game = createGame(late, { seed: 1 });
-    game.time = late.invasion.start;
-    step(late, game);
-    expect(game.level).toBe(late.invasion.startLevel + 4);
-    expect(monsters(game)).toHaveLength(late.invasion.count.base);
-  });
-
-  it('are weaker on Easy', () => {
-    const hp = (difficulty: string) => {
-      const game = createGame(data, { seed: 1, difficulty });
-      game.time = data.invasion.start;
-      run(game, 0.1);
-      return monsters(game)[0].maxHp;
-    };
-    expect(hp('easy')).toBeCloseTo(hp('hard') * data.invasion.strength.easy);
-  });
 });
 
 describe('mercenaries', () => {

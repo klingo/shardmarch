@@ -2,7 +2,7 @@ import { defenseStats, statsOfUnit } from '../sim/stats';
 import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
 import { type Command, buildCost, mercenaryPrice, pendingPerks, quote, upgradesFor } from '../sim/commands';
-import { allegiance, isFoe } from '../sim/invasion';
+import { allegiance, atRift, isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
 import { type Game, HORDE, type Side, type Stance, type Unit, isCivilian } from '../sim/types';
@@ -37,12 +37,17 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       // Stopping everything to save for the Colossus cost more than it gave, so a little is put aside instead.
       const own = game.sides[side];
       let fund = 0;
-      if (params.colossus && game.time >= params.colossus && !own.keep.upgrades.colossus) {
+      const giants = data.factions[own.faction].keep.upgrades.colossus;
+      const bought = own.keep.upgrades.colossus ?? 0;
+      // The next Colossus is bought once the last one has woken.
+      if (params.colossus && game.time >= params.colossus && bought < giants.levels && (own.colossusRisen ?? 0) >= bought) {
         const buy: Command = { type: 'upgrade', group: 'keep', index: 0, upgrade: 'colossus' };
-        if (quote(data, game, side, buy).ok) issue(buy);
-        else {
+        if (quote(data, game, side, buy).ok) {
+          issue(buy);
+          savingFrom = undefined;
+        } else {
           savingFrom ??= own.stats.goldEarned;
-          fund = Math.min(data.factions[own.faction].keep.upgrades.colossus.gold[0], (own.stats.goldEarned - savingFrom) * params.saveShare);
+          fund = Math.min(giants.gold[bought], (own.stats.goldEarned - savingFrom) * params.saveShare);
         }
       }
       // Gold that has nowhere else to go hires mercenaries.
@@ -315,6 +320,8 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
   const foes = game.units.filter((u) => isFoe(side, allegiance(u)) && !isCivilian(u));
   const own = game.units.filter((u) => u.side === side && !isCivilian(u));
   const valueOf = (u: Unit) => statsOfUnit(data, game, u).def.value;
+  // Enemies holding the open rift matter more.
+  const contested = (u: Unit) => valueOf(u) * (game.rift && u.side !== HORDE && atRift(data, u.side, u) ? 1.5 : 1);
   // Reinforcements are kept for when the enemy is at the door.
   const threats = foes.filter((u) => (u.x - sideX(data, side, data.rules.field.holdX + 80)) * direction(side) < 0).length;
   for (const [id, power] of Object.entries(faction.powers)) {
@@ -324,8 +331,8 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
       continue;
     }
     if (power.kind === 'meteor') {
-      // A meteor on the wild nest would only waste claim points.
-      const c = bestCluster(foes.filter((u) => u.side !== HORDE || u.loyal !== undefined || u.march !== undefined), power.radius, valueOf);
+      // It cannot hit flyers.
+      const c = bestCluster(foes.filter((u) => !statsOfUnit(data, game, u).def.flying), power.radius, contested);
       if (c.count < params.meteorMin) continue;
       // Aim ahead of the marching group.
       const lead = params.smartStance ? -direction(side) * (power.delay ?? 0) * 15 : 0;
@@ -335,7 +342,7 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
       // The meter is better spent on reinforcements, so lesser spells wait for a big moment.
       if (c.total > (params.opportunist ? 150 : 45)) issue({ type: 'power', power: id, x: c.x, y: c.y });
     } else {
-      const c = bestCluster(foes, power.radius, valueOf);
+      const c = bestCluster(foes, power.radius, contested);
       const near = (c.x - data.rules.field.width / 2) * direction(side) < 0;
       if (c.count >= (params.opportunist ? 14 : 6) && near) issue({ type: 'power', power: id, x: c.x, y: c.y });
     }
@@ -346,7 +353,5 @@ function chooseStance(data: GameData, game: Game, side: Side, issue: Issue, hold
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
   let stance: Stance = own < foe * holdBelow ? 'hold' : own > foe * chargeAt && own > 150 ? 'charge' : 'advance';
-  // Waiting at the towers would leave the monsters to the enemy.
-  if (game.wave > 0) stance = 'advance';
   issue({ type: 'stance', stance });
 }

@@ -60,7 +60,7 @@ export function createGame(data: GameData, options: GameOptions = {}): Game {
     sides: [side(0), side(1)],
     units: [],
     wave: 0,
-    level: 0, waveAt: 0, claim: null, claims: 0, marching: false, monsterStrength: data.invasion.strength[options.difficulty ?? ''] ?? 1, claimPoints: [0, 0], provoker: 0,
+    level: 0, rift: null, monsterStrength: data.invasion.strength[options.difficulty ?? ''] ?? 1,
     projectiles: [],
     zones: [],
     events: [],

@@ -136,10 +136,10 @@ export function structureMaxHp(data: GameData, game: Game, s: Structure): number
 const monsters = new WeakMap<GameData, Map<string, UnitStats>>();
 
 /** Monsters have no research or perks; they only grow with each wave. */
-function monsterStats(data: GameData, type: string, wave: number, wild: boolean, strength: number): UnitStats {
+function monsterStats(data: GameData, type: string, wave: number, strength: number): UnitStats {
   let map = monsters.get(data);
   if (!map) monsters.set(data, (map = new Map()));
-  const key = `${type}|${wave}|${wild}|${strength}`;
+  const key = `${type}|${wave}|${strength}`;
   let stats = map.get(key);
   if (!stats) {
     const def = data.invasion.units[type];
@@ -148,7 +148,7 @@ function monsterStats(data: GameData, type: string, wave: number, wild: boolean,
       def,
       hp: def.hp * growth.hp ** (wave - 1) * strength,
       attack: def.attack * growth.attack ** (wave - 1) * strength,
-      range: (wild && def.nestRange) || def.range,
+      range: def.range,
       speed: def.speed,
       attackInterval: def.attackInterval,
       dodge: def.dodge ?? 0,
@@ -164,4 +164,4 @@ function monsterStats(data: GameData, type: string, wave: number, wild: boolean,
 }
 
 export const statsOfUnit = (data: GameData, game: Game, u: Unit) =>
-  u.side === HORDE ? monsterStats(data, u.type, u.wave!, u.loyal === undefined && u.march === undefined, game.monsterStrength) : unitStats(data, game.sides[u.side], u);
+  u.side === HORDE ? monsterStats(data, u.type, u.wave!, game.monsterStrength) : unitStats(data, game.sides[u.side], u);

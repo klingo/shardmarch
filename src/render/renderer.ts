@@ -1,3 +1,4 @@
+import { depositRoom } from '../sim/commands';
 import type { GameData } from '../data/types';
 import type { DepositId } from '../data/types';
 import { crystalUnsafe } from '../sim/danger';
@@ -203,7 +204,7 @@ export class Renderer {
     c.translate(-cam, 0);
     this.drawGround(cam);
     this.drawSlots(game, view);
-    if (game.wave > 0) this.drawRift();
+    if (game.rift) this.drawRift(game);
 
     // Everything standing on the ground is painted back to front.
     const scene: { y: number; draw: () => void }[] = [];
@@ -341,11 +342,23 @@ export class Renderer {
   }
 
   /** The tear in the middle of the field that the monsters come from. */
-  private drawRift() {
+  /** The rift and the ground around it, tinted by the side that is charging its surge. */
+  private drawRift(game: Game) {
     const c = this.ctx;
     const x = this.data.rules.field.width / 2;
     const top = this.depthY(0) - 24;
     const bottom = this.depthY(this.data.rules.field.depth);
+    const { radius, minHold } = this.data.invasion;
+    const [a, b] = game.rift!.hold;
+    const holder = a === b || a + b < minHold ? HORDE : a > b ? 0 : 1;
+    const [tint] = this.team(game, holder);
+    const ground = this.depthY(0);
+    c.globalAlpha = 0.16;
+    c.fillStyle = tint;
+    c.fillRect(x - radius, ground, radius * 2, bottom - ground);
+    c.globalAlpha = 0.7;
+    for (let y = ground; y < bottom; y += 6) for (const edge of [x - radius, x + radius]) c.fillRect(edge, Math.round(y), 1, 3);
+    c.globalAlpha = 1;
     for (let y = top; y < bottom; y += 2) {
       const bulge = Math.sin(((y - top) / (bottom - top)) * Math.PI);
       const w = Math.round(2 + bulge * (7 + Math.sin(this.clock * 6 + y * 0.3) * 3));
@@ -357,7 +370,6 @@ export class Renderer {
   }
 
   private team(game: Game, owner: Owner): [string, string] {
-    // Claimed monsters are drawn for their commander.
     if (owner === HORDE) return this.data.invasion.color;
     const colors = this.data.factions[game.sides[owner].faction].teamColors;
     return owner === 0 ? colors.left : colors.right;
@@ -445,7 +457,7 @@ export class Renderer {
     const y = Math.round(ground - h + 2 - lift);
     c.fillStyle = 'rgba(20,20,30,0.3)';
     c.fillRect(Math.round(atX - w / 3), Math.round(ground), Math.round((w * 2) / 3), 2);
-    // Claimed monsters stand on their commander's colour.
+    // Surge monsters stand on their side's colour.
     const commander = u.loyal;
     if (commander !== undefined) {
       c.fillStyle = this.team(game, commander)[0];
@@ -518,14 +530,17 @@ export class Renderer {
       if (s.plots.some((b) => b?.kind === 'lodge') && crystalUnsafe(this.data, game, 0, id)) return ['unsafe', ''];
       const d = lodge.deposits.find((x) => x.id === id)!;
       const used = game.units.filter((u) => u.side === 0 && u.gather?.phase !== 'wait' && u.gather?.deposit === id).length;
-      return [`${used}/${d.limit}`, `+${Math.round(load * d.carryMultiplier)}`];
+      const room = depositRoom(s, d);
+      // Cut off gatherers dig at the keep even without a Keep Crystal.
+      return [room ? `${used}/${room}` : `${used}`, `+${Math.round(load * d.carryMultiplier)}`];
     };
     const list = [
       { ...depositPosition(this.data, 0, 'home'), rich: false, label: label('home') },
       { ...depositPosition(this.data, 0, 'rich'), rich: true, label: label('rich') },
       { ...depositPosition(this.data, 0, 'enemy'), rich: false, label: label('enemy') },
     ];
-    if (s.keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 0, 'keep'), rich: false, label: label('keep') });
+    const digging = game.units.some((u) => u.side === 0 && u.gather?.phase !== 'wait' && u.gather?.deposit === 'keep');
+    if (s.keep.upgrades.crystal || digging) list.push({ ...depositPosition(this.data, 0, 'keep'), rich: false, label: label('keep') });
     if (game.sides[1].keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 1, 'keep'), rich: false, label: [] });
     return list;
   }
@@ -701,9 +716,11 @@ export class Renderer {
       c.fillStyle = color;
       for (const u of game.units) if (u.side === side) c.fillRect(mx(u.x) - 1, my(u.y), isCivilian(u) ? 1 : 2, 2);
     }
-    c.fillStyle = '#c77bff';
-    if (game.claim) c.fillStyle = this.team(game, game.claim.side)[0];
-    for (const u of game.units) if (u.side === HORDE) c.fillRect(mx(u.x) - 1, my(u.y), 2, 2);
+    for (const u of game.units) {
+      if (u.side !== HORDE) continue;
+      c.fillStyle = u.loyal === undefined ? '#c77bff' : this.team(game, u.loyal)[0];
+      c.fillRect(mx(u.x) - 1, my(u.y), 2, 2);
+    }
     c.strokeStyle = '#fff';
     c.strokeRect(mx(this.camera) + 0.5, 0.5, mx(this.width) - 1, h - 1);
   }

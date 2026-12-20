@@ -38,8 +38,6 @@ export interface UnitDef {
   critMult?: number;
   regen?: number;
   projectile?: string;
-  /** Monsters only: the longer range they have while guarding their nest. */
-  nestRange?: number;
   abilities?: Abilities;
 }
 
@@ -234,35 +232,31 @@ export interface Matchups {
   multipliers: Record<AttackType, Record<ArmorType, number>>;
 }
 
-/** Monsters that nest in the middle of the field and can be claimed by either side. */
+/** The shard rift in the middle of the field, fought over by holding it. */
 export interface Invasion {
   start: number;
-  /** Seconds of notice before the first wave. */
   warning: number;
-  /** Shortest time between waves. */
-  interval: number;
   count: { base: number; perWave: number; max: number };
-  /** Seconds without a first claim after which the monsters march on the keeps. */
-  marchAfter: number;
-  /** Factor on monster health and attack per difficulty; 1 where none is given. */
+  /** Factor on monster health and attack per difficulty. */
   strength: Record<string, number>;
-  /** Claim points needed to command the monsters the first time, and the factor for each claim after. */
-  goal: number;
-  goalGrowth: number;
+  /** Half the width of the rift: units this close to the middle, or beyond it, hold it. */
+  radius: number;
+  /** Seconds to fill the meter while only one side holds the rift. */
+  charge: number;
+  /** Factor on a side's charge time for every surge it has already had. */
+  chargeGrowth: number;
+  /** Unit value both sides need there together before the meter moves. */
+  minHold: number;
+  /** Seconds without monsters appearing after which wild ones erupt. */
+  eruptAfter: number;
   /** Strength level of the first wave. */
   startLevel: number;
   /** A start later than `after` adds a level to the first wave for every `every` seconds. */
   late: { after: number; every: number };
-  /** Seconds a claim gives control: monsters appearing meanwhile belong to the claimer. */
-  control: number;
-  /** Levels of extra strength for a claimed horde, per claim after the first, at most twice. */
-  boost: number;
-  /** How far from the nest wild monsters will go. Must exceed every unit's range. */
-  leash: number;
-  /** Factor per wave on monster health and attack. */
+  /** Factor on monster health and attack per level. */
   growth: { hp: number; attack: number };
   color: [string, string];
-  /** Compositions that repeat in turn; each entry is one monster type. */
+  /** Monster mix of successive waves, repeating. */
   waves: string[][];
   units: Record<string, UnitDef>;
 }

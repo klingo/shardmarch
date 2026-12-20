@@ -22,8 +22,8 @@ const game = replay(data, log, (g) => {
   for (const e of g.events) {
     if (e.type === 'death' && e.side === 0 && e.unit === 'gatherer') lost++;
     if (e.type === 'destroyed') notes.push(`${clock(g.tick)} ${e.side === 0 ? 'you' : 'enemy'} lost a ${e.kind}`);
-    if (e.type === 'claim') notes.push(`${clock(g.tick)} ${e.side === 0 ? 'you' : 'enemy'} claimed the monsters (stage ${e.stage})`);
-    if (e.type === 'wave') notes.push(`${clock(g.tick)} monsters level ${e.wave}`);
+    if (e.type === 'surge') notes.push(`${clock(g.tick)} ${e.side === 0 ? 'your' : 'enemy'} surge, level ${e.level}`);
+    if (e.type === 'eruption') notes.push(`${clock(g.tick)} eruption, level ${e.level}`);
   }
   if (g.tick % minute) return;
   const sides = [0, 1] as const;

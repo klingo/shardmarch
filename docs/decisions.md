@@ -157,13 +157,20 @@ Newest changes go into the section they belong to; note the date when a decision
   - Hard attacks in force when the enemy army is weak (Charge, Reinforcements, Mercenaries), researches what counters the enemy, and saves its meter from lesser spells (`opportunist`).
   - Measured: the new Hard won 31.5 of 64 against the previous one, so it is not clearly stronger.
 
-- **Monster rules** (2026-12-20, the owner's correction of a misreading that added permanent hordes, a separate end phase and a 10-minute cut-off):
-  - One wave at a time appears in the middle, each a level stronger; the next only when the last is dead.
-  - A wild wave still alive after 30 s marches on both keeps.
-  - A full claim bar gives 45 s of control: the living monsters and any wave appearing in that time are claimed. Later waves are wild.
-  - Claimed monsters stay claimed until killed (our reading, from "they continue to fight until dead"; not confirmed).
-  - **A match ends within 10 minutes of the monsters spawning**, through these rules alone: no timer decides it. If it does not, make monsters stronger, change the control time or raise their power. `hardEnd` (start + 20 min) is only a safety limit.
-  - To get there: 8 monsters plus 6 per level up to 72, each level +31% health and +25% attack, claimed ones 3 levels stronger per claim (at most twice). A start after minute 15 adds a level per 2.5 minutes.
+- **Hold the Rift** (2026-12-20, owner's choice; replaces every earlier monster and claim rule above, including Fight for the Rift). Claiming by kills punished the winner: once monsters marched, the half you did not face walked to the enemy, who collected the points.
+  - A rift opens in the middle at the invasion time. A side's hold is the value of its fighters at it or beyond it, so pushing on never loses it.
+  - More hold than the enemy pushes a tug-of-war meter; a full meter is a **surge**: monsters that fight for that side until killed, spawned at the rift, marching only at the enemy. Each surge a side has had makes its next charge 1.25x longer.
+  - 40 s without monsters: wild ones **erupt** and march on both keeps.
+  - Every wave is a level stronger. Far crystals belong to the side of the latest surge.
+  - A match ends within 10 minutes of the rift opening, through these rules alone (owner's rule). `hardEnd` is only a safety limit.
+  - Proposed alternatives not chosen: a stationary Rift Titan, mirrored waves.
+- **After the fifth match log** (2026-12-20, lost on Hard at 19:24; Hard is not to be strengthened for now): the owner was pinned from about minute 6, with home crystals unsafe for minutes on end (100% of minutes 9-12) and about 35 crystals a minute against 600.
+  - Cut-off gatherers now dig at the keep instead of waiting at the lodge.
+  - Keep Crystal has 3 levels (800, 1200, 1800 gold), each a slot and a gatherer, with a load of 4 (was 2).
+  - Shift-click buys every affordable level. Toasts warn when gatherers are cut off and when the commander meter is full.
+  - An earlier rift (minute 10 by default) was offered and not chosen.
+- **Shard Colossus up to three times** (2026-12-20): 3000, 4500, 6750 gold, one at a time. A later one needs a new blow after the previous died (building lost, or keep hit below 75%) - our reading; without it the next would wake at once on a swept half.
+- **Area damage is either ground or air** (2026-12-20, owner's rule): splash and piercing shots only hurt units on the same layer as the one aimed at. Meteor hits the ground only. Archers, Pyromancers and Gryphon Riders still target flyers. The Colossus shockwave still clears everything.
 
 ## Technical
 
@@ -177,9 +184,9 @@ Newest changes go into the section they belong to; note the date when a decision
 - **No AI look-ahead or Web Worker** (changed from the plan). A look-ahead for stances was built and removed: Hard won 31% against Normal with it and 81% without.
 - Hard was tuned by hand with batches of simulated matches. There is no automated tournament or weight search.
 - Keeps can fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes. Since 2026-12-19 it has to be bought.
-- Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. A claimed one has `loyal`. Their numbers are in `src/data/invasion.json`.
+- Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. A surge monster has `loyal`. The rift's state is `game.rift`; numbers are in `src/data/invasion.json`.
 - Unit-wise counters are not hand-written: `src/sim/duel.ts` fights equally valuable groups and reads off the result, so they follow the stats.
-- Hard goes out for wild monsters unless its army is the weaker one, and advances during any claim (holding back lost it matches). Normal always advances. They count monsters in their counter-picking shortly before.
+- The computer counts units at the rift for more when aiming powers. No stance is forced while the rift is open.
 - Monsters deal mostly crush and magic damage; with blade damage, plate-armoured single-building armies (Footmen, Shieldbearers) won most matches.
 
 ## Current balance
@@ -193,7 +200,7 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle (20 each) | 100% |
 | One building type only vs Hard (10 each) | 0% |
 
-With the slower ranged and faster melee training (2026-12-19), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. Hard against Hard usually runs about 21 minutes and ended by 22:42 in 40 matches (19:36, 29:06 and 34:00 at most for monster starts of 10, 20 and 25). One Normal mirror in 20 at a 10-minute start ran 10:30 past the spawn.
+With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. Longest mirror matches (20 per pairing) for a rift at 10, 15, 20 and 25 minutes: 17.7, 24.2, 27.8 and 32.7. In 80 Hard mirrors the left side won 37, and the side with the first surge won 47. The first version had the left side winning only 27, because alternating wave types sent each keep a different mix; eruptions now send mirrored halves. `sim` swaps sides, so it cannot show a side bias.
 
 ## Open items
 
@@ -203,7 +210,7 @@ With the slower ranged and faster melee training (2026-12-19), Hard against Norm
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
-- **Monster rules** of 2026-12-20 are untested by a person, as are the slower ranged and faster melee training, the stronger Healing Rain and Frost Nova, and whether Meteor still feels overpowered.
+- **Hold the Rift**, the three Colossi, the Keep Crystal levels, digging when cut off and area damage by layer (2026-12-20) are untested by a person, as are the slower ranged and faster melee training and the stronger Healing Rain and Frost Nova.
 
 - Hard is still reported too easy, and no change since has measurably strengthened it. Also open: whether to drop the Cleric limit of 8.
 

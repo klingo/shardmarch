@@ -1,6 +1,6 @@
 import type { DepositId, GameData } from '../data/types';
-import { refreshTrained } from './commands';
-import { addClaimPoints, allegiance, farCrystalsLocked, isFoe, killClaim, nestCentre, runInvasion } from './invasion';
+import { depositRoom, refreshTrained } from './commands';
+import { allegiance, farCrystalsLocked, isFoe, runInvasion } from './invasion';
 import { crystalUnsafe } from './danger';
 import { depositPosition, direction, sideX } from './layout';
 import { refuge, repairJob } from './repair';
@@ -50,7 +50,7 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
   const keepBefore = game.sides.map((s) => s.keep.hp / s.keep.maxHp);
 
   runEconomy(frame);
-  runInvasion(data, game);
+  runInvasion(data, game, dt);
   // Monsters that have just arrived take part at once.
   for (const u of game.units) if (!frame.unitById.has(u.id)) addUnit(frame, u, false);
   runBuildings(frame);
@@ -59,7 +59,6 @@ export function step(data: GameData, game: Game, dt = 1 / data.rules.tickRate): 
     if (u.gather) runGatherer(frame, u);
     else if (u.mend) runRepairer(frame, u);
     else if (u.type === 'colossus') runColossus(frame, u);
-    else if (u.side === HORDE && u.loyal === undefined && u.march === undefined) runNest(frame, u);
     else runUnit(frame, u);
   }
   runDefenses(frame);
@@ -166,8 +165,8 @@ function runBuildings(frame: Frame) {
         }
       } else {
         const lodge = faction.lodge;
-        // The Keep Crystal brings one extra gatherer, who joins the first lodge.
-        const extra = s.keep.upgrades.crystal && s.plots.find((p) => p?.kind === 'lodge') === b ? 1 : 0;
+        // Each level of the Keep Crystal brings one extra gatherer, who joins the first lodge.
+        const extra = s.plots.find((p) => p?.kind === 'lodge') === b ? (s.keep.upgrades.crystal ?? 0) : 0;
         const wanted = lodge.gatherers + (b.upgrades.count ?? 0) * lodge.upgrades.count.value + extra;
         const have = frame.units[b.side].filter((u) => u.home === b.id).length;
         if (have >= wanted) continue;
@@ -200,13 +199,16 @@ function callRepairman(frame: Frame, s: SideState) {
   }
 }
 
-/** The Colossus wakes once: when its side is first broken into, or at once if bought after that. */
+/** A Colossus wakes when its side is broken into, or at once if the first is bought after that. One at a time. */
 function wakeColossus(frame: Frame, s: SideState) {
   const { data, game } = frame;
   const keep = s.keep;
-  if (s.colossusWoken || !keep.upgrades.colossus) return;
-  if (!s.breached && keep.hp >= keep.maxHp * data.rules.colossus.keepBelow) return;
-  s.colossusWoken = true;
+  const risen = s.colossusRisen ?? 0;
+  if (risen >= (keep.upgrades.colossus ?? 0) || frame.units[keep.side].some((u) => u.type === 'colossus' && u.hp > 0)) return;
+  const low = keep.hp < keep.maxHp * data.rules.colossus.keepBelow;
+  // After the first, it takes a new blow: a building lost, or the battered keep hit again.
+  if (!s.breached && !(low && (risen === 0 || keep.attackedAt > s.colossusFellAt!))) return;
+  s.colossusRisen = risen + 1;
   const unit = newUnit(frame, keep, 'colossus', false);
   unit.x = sideX(data, keep.side, data.rules.field.keepX + 40);
   unit.y = data.rules.field.depth / 2;
@@ -220,7 +222,6 @@ function wakeColossus(frame: Frame, s: SideState) {
     if (e.hp <= 0 || isCivilian(e) || (e.x - data.rules.field.width / 2) * direction(keep.side) > 0) continue;
     frame.struckByPower.add(e.id);
     frame.lastHitBy.set(e.id, keep.side);
-    e.claimBy = undefined;
     e.hp -= shockwave;
     e.struckAt = game.time;
   }
@@ -289,14 +290,21 @@ function runRepairer(frame: Frame, u: Unit) {
 const reachable = (data: GameData, game: Game, side: Side, id: DepositId) =>
   !(farCrystalsLocked(game, side) && (id === 'rich' || id === 'enemy')) && !crystalUnsafe(data, game, side, id);
 
-/** The first open deposit, in order of preference, with room for one more gatherer. */
+/**
+ * The first open deposit, in order of preference, with room for one more gatherer. A gatherer kept
+ * from a crystal by danger digs at the keep instead, whether or not there is a Keep Crystal.
+ */
 function freeDeposit(frame: Frame, u: Unit): DepositId | null {
+  const { data, game } = frame;
   const side = u.side as Side;
-  const s = frame.game.sides[side];
-  const open = frame.data.factions[s.faction].lodge.deposits.filter((d) => (!d.needs || s.keep.upgrades[d.needs]) && reachable(frame.data, frame.game, side, d.id));
+  const s = game.sides[side];
+  const known = data.factions[s.faction].lodge.deposits.filter((d) => !d.needs || s.keep.upgrades[d.needs]);
+  const open = known.filter((d) => reachable(data, game, side, d.id));
   const used = (id: DepositId) =>
     frame.units[side].filter((o) => o !== u && o.hp > 0 && o.gather && o.gather.phase !== 'wait' && o.gather.deposit === id).length;
-  return open.find((d) => used(d.id) < d.limit)?.id ?? null;
+  const room = open.find((d) => used(d.id) < depositRoom(s, d))?.id;
+  if (room) return room;
+  return crystalUnsafe(data, game, side, 'home') ? 'keep' : null;
 }
 
 /** Sends a gatherer to a deposit with room, or has it wait at its lodge. */
@@ -386,7 +394,6 @@ function applyStatus(frame: Frame, u: Unit, stats: UnitStats) {
   if (u.burnUntil > frame.game.time) {
     if (u.burnBy) tally(frame, 'unitDamage', u.burnBy.side, u.burnBy.type, Math.min(u.burnDps * frame.dt, u.hp));
     u.hp -= u.burnDps * frame.dt;
-    if (u.side === HORDE && u.burnBy) u.claimBy = killClaim(frame.data, frame.game, u.burnBy.side, u.burnBy.type);
     const source = frame.structureById.get(u.burnHome);
     if (source) source.output += u.burnDps * frame.dt;
     frame.lastHit.set(u.id, u.burnHome);
@@ -526,46 +533,6 @@ function runUnit(frame: Frame, u: Unit) {
   // Monsters drift towards the middle lane, where the keep stands.
   else moveTo(frame, u, u.x + dir * 50, u.side === HORDE ? u.y + (data.rules.field.depth / 2 - u.y) * 0.3 : u.y, speed);
   u.x = Math.max(data.rules.field.keepX, Math.min(data.rules.field.width - data.rules.field.keepX, u.x));
-}
-
-/** A wild monster guards the nest: it fights whoever comes near or attacks, but never strays far. */
-function runNest(frame: Frame, u: Unit) {
-  const { data, game, dt } = frame;
-  if (u.hp <= 0) return;
-  const stats = statsOfUnit(data, game, u);
-  applyStatus(frame, u, stats);
-  u.moving = false;
-  if (frozen(game, u)) return;
-  const slow = slowMultiplier(game, u);
-  u.cooldown = Math.max(0, u.cooldown - dt * slow);
-
-  const nest = nestCentre(data);
-  const { leash } = data.invasion;
-  // One still far from the nest, on its way home, fights back where it stands.
-  const guard = Math.hypot(u.x - nest.x, u.y - nest.y) > leash ? u : nest;
-  // Gatherers are left alone.
-  const near = (e: Unit) => e.hp > 0 && !isCivilian(e) && allegiance(e) !== HORDE && Math.hypot(e.x - guard.x, e.y - guard.y) <= leash;
-  const canReach = (e: Unit) => stats.def.canHitAir || !statsOfUnit(data, game, e).def.flying;
-
-  let target: Unit | undefined;
-  let best = Math.max(data.rules.aggroRadius, stats.range + 10);
-  for (const e of foes(frame, HORDE)) {
-    const d = gap(u, e, e.radius);
-    if (d <= best && near(e) && canReach(e)) {
-      best = d;
-      target = e;
-    }
-  }
-  const provoker = frame.unitById.get(game.provoker);
-  if (!target && provoker && near(provoker) && canReach(provoker)) target = provoker;
-
-  if (target && gap(u, target, target.radius) <= stats.range) {
-    u.facing = target.x >= u.x ? 1 : -1;
-    if (u.cooldown <= 0) attack(frame, u, stats, { id: target.id, x: target.x, y: target.y, radius: target.radius });
-    return;
-  }
-  const goal = target && Math.hypot(u.x - guard.x, u.y - guard.y) < leash ? target : u.post!;
-  if (Math.hypot(goal.x - u.x, goal.y - u.y) > 2) moveTo(frame, u, goal.x, goal.y, stats.speed * slow);
 }
 
 function healAllies(frame: Frame, u: Unit, heal: NonNullable<UnitStats['abilities']['heal']>) {
@@ -725,10 +692,6 @@ function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
   e.struckAt = game.time;
   frame.lastHit.set(e.id, hit.home);
   frame.lastHitBy.set(e.id, hit.side);
-  if (e.side === HORDE) {
-    e.claimBy = killClaim(data, game, hit.side, hit.unitType);
-    if (e.claimBy !== undefined) game.provoker = hit.attackerId;
-  }
   if (hit.slow) {
     e.slowUntil = game.time + hit.slow.duration;
     e.slowFactor = hit.slow.factor;
@@ -761,7 +724,6 @@ function afterMelee(frame: Frame, hit: Hit, damage: number, thorns: number, defe
   if (thorns > 0) {
     tally(frame, 'unitDamage', defender, defenderType, Math.min(damage * thorns, attacker.hp));
     attacker.hp -= damage * thorns;
-    if (attacker.side === HORDE) attacker.claimBy = killClaim(frame.data, frame.game, defender, defenderType);
     attacker.struckAt = frame.game.time;
   }
 }
@@ -788,9 +750,13 @@ function resolveHit(frame: Frame, hit: Hit) {
     }
   }
 
+  // Damage that spreads stays on the layer of what was aimed at: the ground or the air, never both.
+  const airborne = unit !== undefined && !!statsOfUnit(data, game, unit).def.flying;
+  const sameLayer = (e: Unit) => !!statsOfUnit(data, game, e).def.flying === airborne;
+
   if (hit.splash) {
     for (const e of foes(frame, hit.team ?? hit.side)) {
-      if (e !== unit && Math.hypot(e.x - centre.x, e.y - centre.y) <= hit.splash + e.radius) {
+      if (e !== unit && sameLayer(e) && Math.hypot(e.x - centre.x, e.y - centre.y) <= hit.splash + e.radius) {
         damageUnit(frame, e, { ...hit, melee: false }, 0.6);
       }
     }
@@ -802,7 +768,7 @@ function resolveHit(frame: Frame, hit: Hit) {
     for (const e of foes(frame, team)) {
       if (left <= 0) break;
       const ahead = (e.x - unit.x) * dir;
-      if (e !== unit && e.hp > 0 && ahead > 0 && ahead <= hit.pierce.length && Math.abs(e.y - unit.y) < 9) {
+      if (e !== unit && e.hp > 0 && sameLayer(e) && ahead > 0 && ahead <= hit.pierce.length && Math.abs(e.y - unit.y) < 9) {
         damageUnit(frame, e, hit, 0.7);
         left--;
       }
@@ -818,10 +784,9 @@ function runZones(frame: Frame) {
     if (z.kind === 'meteor') {
       let killed = 0;
       for (const u of foes(frame, z.side)) {
-        if (u.hp <= 0 || !inside(z, u) || sheltered(frame.data, u)) continue;
+        if (u.hp <= 0 || !inside(z, u) || sheltered(frame.data, u) || statsOfUnit(frame.data, game, u).def.flying) continue;
         frame.lastHitBy.set(u.id, z.side);
         frame.struckByPower.add(u.id);
-        u.claimBy = undefined;
         u.hp -= z.amount;
         u.struckAt = game.time;
         if (u.hp <= 0) killed++;
@@ -890,7 +855,6 @@ function removeDead(frame: Frame) {
 
   game.units = game.units.filter((u) => {
     if (u.hp > 0) return true;
-    if (u.side === HORDE) addClaimPoints(data, game, u);
     const value = statsOfUnit(data, game, u).def.value;
     const killer = frame.lastHitBy.get(u.id) ?? (u.side === HORDE ? HORDE : other(u.side));
     if (killer !== HORDE) {
@@ -900,6 +864,10 @@ function removeDead(frame: Frame) {
     }
     if (u.side !== HORDE) {
       game.sides[u.side].stats.losses++;
+      if (u.type === 'colossus') {
+        game.sides[u.side].breached = false;
+        game.sides[u.side].colossusFellAt = game.time;
+      }
       if (!frame.struckByPower.has(u.id)) rally(u.side, value * data.rules.meter.gainPerXp);
     }
     const home = frame.structureById.get(frame.lastHit.get(u.id) ?? 0);

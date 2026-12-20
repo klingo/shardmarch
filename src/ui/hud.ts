@@ -1,4 +1,3 @@
-import { HORDE } from '../sim/types';
 import type { Cost, GameData, UpgradeDef } from '../data/types';
 import { buildingSprite } from '../render/buildings';
 import type { Slot } from '../render/renderer';
@@ -6,7 +5,6 @@ import { type Command, maxLodges, pendingPerks, quote, buildCost, structureAt, u
 import { defenseStats, unitStats } from '../sim/stats';
 import { mercenaryPrice } from '../sim/commands';
 import { armySize } from '../sim/step';
-import { claimGoal } from '../sim/invasion';
 import { type Focus, type Game, type Structure, isCivilian } from '../sim/types';
 import { icon } from './icons';
 import { towerTip } from './info';
@@ -108,6 +106,7 @@ function cooldown(button: HTMLElement, seconds: number) {
 const levels = (have: number, max: number) => `<em>${'■'.repeat(have)}${'□'.repeat(Math.max(0, max - have))}</em>`;
 
 const MAX = '<small class="max">MAX</small>';
+const SHIFT = '\nShift-click buys every level you can afford.';
 const pips = (have: number, max: number) => `<span class="pips">${levels(have, max)}</span>`;
 
 const total = (def: UpgradeDef) => [...def.gold, ...def.crystals].reduce((n, c) => n + c, 0);
@@ -125,8 +124,8 @@ function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): s
       .map(([upgrade, def]: [string, UpgradeDef]) => {
         const level = s.upgrades[upgrade] ?? 0;
         const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;
-        const picture = opens.has(upgrade) ? `<i>${icon('crystal', def.name)}+${icon('count', 'gatherer')}</i>` : `${icon(upgrade, def.name)}${pips(level, def.levels)}`;
-        return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${picture}${cost ? '' : MAX}`, `${def.name}: ${def.text}`, cost, 'icons');
+        const picture = opens.has(upgrade) ? `<i>${icon('crystal', def.name)}+${icon('count', 'gatherer')}</i>${pips(level, def.levels)}` : `${icon(upgrade, def.name)}${pips(level, def.levels)}`;
+        return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${picture}${cost ? '' : MAX}`, `${def.name}: ${def.text}${def.levels > 1 ? SHIFT : ''}`, cost, 'icons');
       })
       .join('');
   const extra = buttons(true);
@@ -154,7 +153,7 @@ function researchButtons(data: GameData, game: Game, plot: number, b: Structure,
       const level = b.research[track] ?? 0;
       const max = f.research.cost.gold.length;
       const cost = level < max ? { gold: f.research.cost.gold[level], crystals: f.research.cost.crystals[level] } : undefined;
-      return commandButton({ type: 'research', plot, track }, `${icon(track, def.name)}${pips(level, max)}${cost ? '' : MAX}`, `${def.name}: ${def.text} for ${f.units[unit].name}s from this building.`, cost, 'icons');
+      return commandButton({ type: 'research', plot, track }, `${icon(track, def.name)}${pips(level, max)}${cost ? '' : MAX}`, `${def.name}: ${def.text} for ${f.units[unit].name}s from this building.${SHIFT}`, cost, 'icons');
     })
     .join('');
 }
@@ -499,20 +498,6 @@ export class Hud {
     this.trend = this.trend * 0.97 + (this.lastFront - before) * 0.03;
     $('frontFill').style.width = `${this.lastFront * 100}%`;
     $('frontMark').style.left = `${this.lastFront * 100}%`;
-    const monsters = game.units.filter((u) => u.side === 2).map((u) => u.x);
-    const share = (at: number) => Math.max(0, Math.min(1, (at - field.keepX) / (field.width - 2 * field.keepX)));
-    const invaded = game.wave > 0 && monsters.length > 0;
-    const horde = $('frontHorde');
-    horde.dataset.claim = game.claim ? String(game.claim.side) : '';
-    horde.hidden = !invaded;
-    $('frontMark').hidden = invaded;
-    if (invaded) {
-      const from = share(Math.min(...monsters) - 15);
-      const to = share(Math.max(...monsters) + 15);
-      horde.style.left = `${from * 100}%`;
-      horde.style.width = `${(to - from) * 100}%`;
-      $('frontFill').style.width = `${from * 100}%`;
-    }
     $('frontMark').textContent = this.trend > 0.00004 ? '▶' : this.trend < -0.00004 ? '◀' : '◆';
     for (const side of [0, 1] as const) {
       const keep = game.sides[side].keep;
@@ -525,41 +510,25 @@ export class Hud {
     }
   }
 
-  /** How strong the monsters are, both claim bars, and who commands them. */
+  /** The rift: how strong the monsters are, the tug of war for the next surge and the next eruption. */
   private invasion(game: Game) {
     const inv = this.data.invasion;
     const box = $('invasion');
-    box.hidden = !game.wave;
-    if (!game.wave) return;
-    const times = (growth: number) => (growth ** (game.level - 1) * game.monsterStrength).toFixed(1);
-    $('invasionLevel').textContent = `INVASION LEVEL ${game.level}`;
+    const rift = game.rift;
+    box.hidden = !rift;
+    if (!rift) return;
+    const times = (growth: number) => (growth ** Math.max(0, game.level - 1) * game.monsterStrength).toFixed(1);
+    $('invasionLevel').textContent = game.level ? `SHARD RIFT · LEVEL ${game.level}` : 'SHARD RIFT';
     $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)}`;
-    for (const side of [0, 1] as const) {
-      const points = game.claimPoints[side];
-      const goal = claimGoal(this.data, game);
-      $(`claim${side}`).style.width = `${(points / goal) * 100}%`;
-      $(`points${side}`).textContent = `${Math.floor(points)}/${goal}`;
-    }
-    const claim = game.claim;
-    const owner = claim?.side === 0 ? 'YOU CONTROL' : 'THE ENEMY CONTROLS';
-    const wild = game.units.some((u) => u.side === HORDE && u.loyal === undefined);
-    const text = claim
-      ? `${owner} THE MONSTERS`
-      : !wild
-        ? 'New monsters come once these have fallen'
-        : game.marching ? 'They march! Kill them with your units to claim them' : 'Claim them with your units before they march';
-    // There is nothing to fill while a side is in control.
-    for (const bar of box.querySelectorAll<HTMLElement>('.claim')) bar.hidden = !!claim;
-    $('claimState').textContent = text;
-    const timer = $('claimTimer');
-    // Counts down the control, or the time until the wild wave marches.
-    const seconds = Math.max(0, Math.ceil((claim ? claim.until : game.waveAt + inv.marchAfter) - game.time));
-    timer.hidden = !claim && (!wild || seconds === 0);
-    if (!timer.hidden) {
-      timer.textContent = clock(seconds);
-      timer.classList.toggle('urgent', seconds <= 10);
-    }
-    box.dataset.claim = claim ? String(claim.side) : '';
+    $('riftYou').style.width = `${Math.max(0, rift.meter) * 50}%`;
+    $('riftFoe').style.width = `${Math.max(0, -rift.meter) * 50}%`;
+    const [you, foe] = rift.hold;
+    $('hold0').textContent = `You ${Math.round(you)}`;
+    $('hold1').textContent = `Enemy ${Math.round(foe)}`;
+    $('riftState').textContent =
+      you === foe || you + foe < inv.minHold ? 'Send your army to the middle to take the rift' : you > foe ? 'You are charging a surge' : 'The enemy is charging a surge';
+    $('riftTimer').textContent = `Eruption in ${clock(Math.max(0, Math.ceil(rift.quietSince + inv.eruptAfter - game.time)))}`;
+    box.dataset.owner = rift.owner === null ? '' : String(rift.owner);
   }
 
   /** A short suggestion for new players during the early game. */

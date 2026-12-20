@@ -11,12 +11,12 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Attack types (blade, pierce, crush, magic) against armor types (cloth, leather, plate, stone, fortified).
 - Unit research, building upgrades, towers and keep defences.
 - Buildings gain veterancy and offer perks; losses charge commander powers.
-- Once per match, a Shard Colossus bought at the keep can clear your half when you start losing.
+- Up to three Shard Colossi, bought at the keep, can each clear your half when you are broken into.
 - Three opponents. All follow the same rules and income as you.
 
-From minute 15 (adjustable), monsters appear in the middle, one wave at a time, each stronger than the last. A wave still alive after 30 seconds marches on both keeps. The side whose units kill enough of them takes control for 45 seconds: the monsters alive or appearing in that time fight for it.
+From minute 15 (adjustable), a shard rift opens in the middle. Have more army there, or beyond it, than your enemy to charge it and summon monsters that fight for you. Leave it alone too long and wild ones erupt towards both keeps. Every wave is stronger than the last.
 
-Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` Defend/Advance/Charge, `Q`/`W`/`E`/`R` powers, `N` hire mercenaries, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
+Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` Defend/Advance/Charge, `Q`/`W`/`E`/`R` powers, `N` hire mercenaries, Shift-click buys every affordable level, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
 
 ## Development
 

@@ -217,8 +217,6 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #actions .merc small { color: var(--gold); font-size: 10px; }
 #actions .power small { display: block; color: var(--gold); }
 
-#frontHorde { position: absolute; top: 0; bottom: 0; background: #9b4fd8; }
-#frontHorde[hidden], #frontMark[hidden] { display: none; }
 
 #invasion {
   position: absolute; left: 50%; top: 44px; transform: translateX(-50%); z-index: 4;
@@ -228,12 +226,13 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #invasion[hidden] { display: none; }
 #invasion b { display: block; font-size: 18px; color: #ffd9ff; }
 #invasion span { font-size: 12px; }
-#invasion .claim[hidden] { display: none; }
-#claimTimer { display: block; font-size: 28px; line-height: 1.1; color: #fff; }
-#claimTimer[hidden] { display: none; }
-#claimTimer.urgent { color: #ff5a5a; animation: glow 0.5s ease-in-out infinite alternate; }
-#invasion .progress { height: 4px; margin-top: 3px; background: #2a1440; }
-#invasionFill { height: 100%; background: #c77bff; }
+#riftMeter { position: relative; width: 260px; height: 9px; margin: 4px auto 2px; background: #2a1440; }
+#riftMeter::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: #e8c8ff; }
+#riftMeter i { position: absolute; top: 0; bottom: 0; width: 0; }
+#riftYou { left: 50%; background: var(--blue); }
+#riftFoe { right: 50%; background: var(--red); }
+#riftHold { display: flex; justify-content: space-between; width: 260px; margin: 0 auto; font-size: 11px; }
+#riftState, #riftTimer { display: block; margin-top: 2px; }
 
 /* Four powers in two rows of two, so their names fit. */
 #actions .meter + .row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
@@ -293,17 +292,8 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #report td i.you { background: var(--blue); }
 #report td i.foe { background: var(--red); }
 
-.claim { display: grid; grid-template-columns: 46px 150px 52px; align-items: center; gap: 6px; font-size: 11px; margin-top: 3px; }
-.claim .progress { height: 7px; margin: 0; }
-.claim i { font-style: normal; text-align: right; }
-.claim div div { height: 100%; }
-.claim.you div div { background: var(--blue); }
-.claim.foe div div { background: var(--red); }
-#claimState { display: block; margin-top: 3px; }
-#invasion[data-claim="0"] { border-color: var(--blue); }
-#invasion[data-claim="1"] { border-color: var(--red); }
-#frontHorde[data-claim="0"] { background: #9cc4ff; }
-#frontHorde[data-claim="1"] { background: #ffb0a8; }
+#invasion[data-owner="0"] { border-color: var(--blue); }
+#invasion[data-owner="1"] { border-color: var(--red); }
 
 .window .row.choice { align-items: center; }
 .window .row.choice span { line-height: 1; }

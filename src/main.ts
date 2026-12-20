@@ -1,4 +1,4 @@
-import { firstLevel } from './sim/invasion';
+import { crystalUnsafe } from './sim/danger';
 import { buildingSprite } from './render/buildings';
 import './ui/style.css';
 import { createBrain, type Difficulty } from './ai';
@@ -77,6 +77,8 @@ function start(chosen: Difficulty) {
   speed = 1;
   selected = placing = aiming = null;
   warned = false;
+  wasCut = wasFull = false;
+  cutWarnedAt = -60;
   $('alert').hidden = true;
   renderer.reset();
   hud.reset();
@@ -181,6 +183,9 @@ function choosePower(id: string) {
 // Alerts ---------------------------------------------------------------------
 
 let warned = false;
+let wasCut = false;
+let wasFull = false;
+let cutWarnedAt = -60;
 let alertTimer = 0;
 function alarm(title: string, text: string) {
   const box = $('alert');
@@ -257,7 +262,7 @@ const SCREENS: Record<string, () => void> = {
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
         <li>The <b>Shard Colossus</b>, bought at the keep, wakes once when your base is broken into and sweeps your half of the field.</li>
         <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes monsters appear in the middle, one wave at a time, each stronger than the last, and shut down the far crystals. A wave still alive after ${data.invasion.marchAfter}s marches on both keeps. Kill them with your units to fill your claim bar: a full bar gives you control for ${data.invasion.control}s, and every monster alive or appearing in that time fights for you until it falls. Each claim needs more kills than the last.</li>
+        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have more army at the rift or beyond it than the enemy to charge its meter: a full meter summons a surge of monsters that fight for you, and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Every wave is stronger than the last.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
@@ -382,7 +387,11 @@ document.addEventListener('click', (event) => {
   else if (card) chooseCard(card);
   else if (cmd) {
     const command: Command = JSON.parse(cmd);
-    if (command.type !== 'demolish' || confirmed(target)) issue(command);
+    if (command.type !== 'demolish' || confirmed(target)) {
+      // Shift buys every further level that can be paid for.
+      const all = event.shiftKey && (command.type === 'upgrade' || command.type === 'research');
+      if (issue(command) && all) while (quote(data, game, 0, command).ok) issue(command);
+    }
   }
   else if (power) choosePower(power);
   else if (target.id === 'guide') showGuide();
@@ -529,6 +538,24 @@ function finish() {
   window.setTimeout(() => endScreen(fresh), 1500);
 }
 
+/** Says when something needs doing: gatherers cut off, or a commander meter with nowhere to fill. */
+function warn() {
+  const s = game.sides[0];
+  const cut = s.plots.some((b) => b?.kind === 'lodge') && crystalUnsafe(data, game, 0, 'home');
+  if (cut && !wasCut && game.time - cutWarnedAt >= 60) {
+    cutWarnedAt = game.time;
+    toast('Your gatherers are cut off: they dig at the keep');
+    play('deny');
+  }
+  wasCut = cut;
+  const full = s.meter >= data.rules.meter.max;
+  if (full && !wasFull) {
+    toast('Commander meter full: use a power (Q W E R)');
+    play('levelup');
+  }
+  wasFull = full;
+}
+
 /** Runs the simulation and the computer opponent for the elapsed time. */
 function advance(dt: number) {
   const tick = 1 / data.rules.tickRate;
@@ -546,15 +573,14 @@ function advance(dt: number) {
     renderer.addEvents(game.events);
     if (!warned && game.time >= data.invasion.start - data.invasion.warning) {
       warned = true;
-      alarm('Something stirs...', `Monsters gather in the middle in ${data.invasion.warning} seconds`);
+      alarm('Something stirs...', `A shard rift opens in the middle in ${data.invasion.warning} seconds`);
     }
     for (const e of game.events) {
-      if (e.type === 'wave' && e.wave > firstLevel(data)) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
-      if (e.type === 'wave' && e.wave === firstLevel(data)) alarm('SHARD INVASION!', 'Kill the monsters with your units to claim them for your side!');
-      if (e.type === 'claim') {
-        alarm(e.side === 0 ? 'THE MONSTERS ARE YOURS!' : 'THE ENEMY CLAIMED THE MONSTERS!', e.side === 0 ? `Monsters appearing in the next ${data.invasion.control}s fight for you.` : `Monsters appearing in the next ${data.invasion.control}s fight against you.`);
+      if (e.type === 'rift') alarm('THE SHARD RIFT OPENS!', 'Hold the middle with more army than the enemy to summon monsters.');
+      if (e.type === 'surge') {
+        alarm(e.side === 0 ? 'YOUR SHARD SURGE!' : 'THE ENEMY SHARD SURGE!', `Level ${e.level} monsters march ${e.side === 0 ? 'with you' : 'on you'}.`);
       }
-      if (e.type === 'march') toast('The monsters march on both keeps!');
+      if (e.type === 'eruption') toast(`The rift erupts: level ${e.level} monsters march on both keeps!`);
       if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It drives them back to the middle.' : 'Fall back and let it crumble.');
       // The Colossus is heard wherever it rises.
       if (e.type === 'colossus') play('colossus');
@@ -563,6 +589,7 @@ function advance(dt: number) {
       if (e.type === 'melee' || e.type === 'shot' || e.type === 'death' || e.type === 'heal' || e.type === 'destroyed' || e.type === 'levelup' || e.type === 'slam') play(e.type);
       else if (e.type === 'impact' && e.kind === 'meteor') play('destroyed');
     }
+    warn();
   }
 }
 

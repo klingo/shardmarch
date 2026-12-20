@@ -40,11 +40,8 @@ export interface Structure {
 export interface Unit {
   id: number;
   side: Owner;
-  /** Monsters only: the wave whose strength they have, and their place in the nest. */
+  /** Monsters only: their strength level. */
   wave?: number;
-  post?: { x: number; y: number };
-  /** Monsters only: the side whose unit hurt them last, which earns the claim points. */
-  claimBy?: Side;
   type: string;
   x: number;
   y: number;
@@ -72,7 +69,7 @@ export interface Unit {
   frozenUntil?: number;
   /** No unit can heal it again before this time. */
   healedUntil?: number;
-  /** A claimed monster: it fights for this side until it dies. */
+  /** A surge monster: it fights for this side until it dies. */
   loyal?: Side;
   /** A wild monster marching on this side's keep. */
   march?: Side;
@@ -96,7 +93,7 @@ export const isCivilian = (u: Unit) => u.gather !== undefined || u.mend !== unde
 export interface Hit {
   targetId: number;
   side: Owner;
-  /** For claimed monsters: whom they fight for, while the damage stays the monsters' own. */
+  /** For surge monsters: whom they fight for, while the damage stays the monsters' own. */
   team?: Side;
   damage: number;
   attackType: string;
@@ -142,9 +139,9 @@ export type GameEvent =
   | { type: 'spawn'; side: Side; x: number; y: number; promoted: boolean }
   | { type: 'levelup'; side: Side; x: number; y: number }
   | { type: 'power'; side: Side; x: number; y: number; kind: string; radius: number }
-  | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
-  | { type: 'claim'; side: Side; x: number; y: number; stage: number }
-  | { type: 'march'; side: Owner; x: number; y: number }
+  | { type: 'rift'; side: typeof HORDE; x: number; y: number }
+  | { type: 'surge'; side: Side; x: number; y: number; level: number }
+  | { type: 'eruption'; side: typeof HORDE; x: number; y: number; level: number }
   | { type: 'colossus'; side: Side; x: number; y: number }
   | { type: 'slam'; side: Owner; x: number; y: number; radius: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
@@ -182,10 +179,24 @@ export interface SideState {
   keep: Structure;
   /** An army building has been destroyed; together with the keep's health this wakes the Colossus. */
   breached?: boolean;
-  colossusWoken?: boolean;
+  /** Colossi that have woken, and when the last one died. */
+  colossusRisen?: number;
+  colossusFellAt?: number;
   /** Training is halted until this time. */
   stalledUntil?: number;
   stats: SideStats;
+}
+
+export interface Rift {
+  /** The tug of war, from -1 (the right side's surge) to 1 (the left side's). */
+  meter: number;
+  /** Unit value each side has at the rift or beyond it. */
+  hold: [number, number];
+  surges: [number, number];
+  /** The side of the latest surge, which alone may work the far crystals. */
+  owner: Side | null;
+  /** When monsters last appeared, or the rift opened. */
+  quietSince: number;
 }
 
 export interface Game {
@@ -195,22 +206,14 @@ export interface Game {
   nextId: number;
   sides: [SideState, SideState];
   units: Unit[];
-  /** Invasion waves that have arrived, when the last one did and how large it was. */
+  /** Monster waves that have appeared. */
   wave: number;
-  /** How strong the monsters are; rises with each wild wave, not with claim reinforcements. */
+  /** How strong the monsters are; rises with every wave. */
   level: number;
-  /** When the latest wave appeared. */
-  waveAt: number;
-  /** The side in control of new monsters, and until when. */
-  claim: { side: Side; stage: number; until: number } | null;
-  claims: number;
-  /** Whether the wild monsters have left the nest for the keeps. */
-  marching: boolean;
+  /** The rift, once it has opened. */
+  rift: Rift | null;
   /** Factor on monster health and attack, lower on Easy. */
   monsterStrength: number;
-  claimPoints: [number, number];
-  /** The unit that last hurt a wild monster, which the nest turns on. */
-  provoker: number;
   projectiles: Projectile[];
   zones: Zone[];
   events: GameEvent[];

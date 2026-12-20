@@ -22,7 +22,7 @@
   "lodge": {
     "name": "Gatherer Lodge", "sprite": "lodge", "unit": "gatherer", "gold": 150, "crystals": 0, "hp": 1400, "gatherers": 3, "carry": 6,
     "deposits": [
-      { "id": "keep", "name": "Keep crystal", "limit": 1, "carryMultiplier": 0.3334, "needs": "crystal" },
+      { "id": "keep", "name": "Keep crystal", "limit": 1, "carryMultiplier": 0.6667, "needs": "crystal" },
       { "id": "home", "name": "Home crystals", "limit": 3, "carryMultiplier": 1.0 },
       { "id": "rich", "name": "Centre crystals", "limit": 6, "carryMultiplier": 3.0 },
       { "id": "enemy", "name": "Enemy crystals", "limit": 3, "carryMultiplier": 4.0 }

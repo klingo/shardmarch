@@ -27,6 +27,9 @@ export interface Quote {
 
 const FREE: Cost = { gold: 0, crystals: 0 };
 
+/** Gatherers a deposit takes. One opened by a keep upgrade has room for one more per level. */
+export const depositRoom = (s: SideState, d: LodgeDef['deposits'][number]) => d.limit * (d.needs ? (s.keep.upgrades[d.needs] ?? 0) : 1);
+
 /** As many lodges as the deposits can employ when every lodge is fully upgraded. */
 export function maxLodges(lodge: LodgeDef): number {
   // The Keep Crystal is an extra, so it does not allow more lodges.

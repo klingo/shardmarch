@@ -1,23 +1,21 @@
 {
   "start": 900,
   "warning": 60,
-  "interval": 25,
   "count": { "base": 8, "perWave": 6, "max": 72 },
-  "marchAfter": 30,
   "strength": { "easy": 0.6 },
-  "goal": 2200,
-  "goalGrowth": 1.6,
+  "radius": 70,
+  "charge": 25,
+  "chargeGrowth": 1.25,
+  "minHold": 60,
+  "eruptAfter": 40,
   "startLevel": 1,
   "late": { "after": 900, "every": 150 },
-  "control": 45,
-  "boost": 3,
-  "leash": 240,
   "growth": { "hp": 1.31, "attack": 1.25 },
   "color": ["#9b4fd8", "#4d2377"],
   "waves": [["shardling", "spitter"], ["shardling", "brute", "spitter"], ["brute", "spitter", "shardling", "brute"]],
   "units": {
     "shardling": { "name": "Shardling", "sprite": "shardling", "hp": 85, "attack": 9.5, "attackType": "crush", "armorType": "leather", "range": 9, "attackInterval": 0.9, "speed": 30, "value": 9, "canHitAir": false, "text": "Quick crystal beast." },
-    "spitter":   { "name": "Spitter", "sprite": "spitter", "hp": 65, "attack": 15, "attackType": "magic", "armorType": "cloth", "range": 75, "nestRange": 190, "attackInterval": 1.8, "speed": 22, "value": 12, "canHitAir": true, "projectile": "arcane", "text": "Spits crystal bolts, also at flyers." },
+    "spitter":   { "name": "Spitter", "sprite": "spitter", "hp": 65, "attack": 15, "attackType": "magic", "armorType": "cloth", "range": 75, "attackInterval": 1.8, "speed": 22, "value": 12, "canHitAir": true, "projectile": "arcane", "text": "Spits crystal bolts, also at flyers." },
     "brute":     { "name": "Shard Brute", "sprite": "brute", "radius": 8, "hp": 340, "attack": 27, "attackType": "crush", "armorType": "stone", "range": 12, "attackInterval": 1.8, "speed": 18, "value": 30, "canHitAir": false, "abilities": { "siege": { "multiplier": 2.0 } }, "text": "Slow and huge. Wrecks buildings." }
   }
 }
