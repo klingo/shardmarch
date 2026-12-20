@@ -189,6 +189,8 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Gryphon perks toned down slightly** (2026-12-20, owner's call, "not too much yet"): Swift Wings +15% speed and attack speed (was 20%), Thunder Strike splash radius 15 (was 18). Effect is small: in the fully upgraded 20 Archers against 8 Gryphons test, Swift Wings and Thunder Strike leave 5 to 5.5 Gryphons (was 5.3 to 6) and still win at every Flyer Hunter level. The rest of the Gryphon's strength is its research (30% dodge, crit, health) and 14.5 attack at range 60; the next lever if it is still too strong.
 
+- **Dodge research +8% per level** (2026-12-20, owner's call, was 10%; shared by Wolves and Gryphons). Same test as above, 4 seeds each: 20 Archers against 8 Gryphons without perks, the Archers now win 4 of 4 with Flyer Hunter +5% or more (2 of 4 without); Piercing Shot and Volley against Steel Bolts and Evasive Flight, 4 of 4 at +10%; Eagle Eye and Volley against Swift Wings and Thunder Strike is still lost without Footmen (about 5 Gryphons left), but with 10 Footmen each every Gryphon dies. To be replayed by the owner.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
