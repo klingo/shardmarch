@@ -8,13 +8,14 @@ import { type Script, scriptedBrain } from './scripted';
 import { strategistBrain } from './strategist';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
-export type PlayerKind = Difficulty | Script | 'idle';
+/** `log:<file>` is only understood by the simulator, which can read files. */
+export type PlayerKind = Difficulty | Script | 'idle' | `log:${string}`;
 
 export function createBrain(data: GameData, kind: PlayerKind, seed: number): Brain {
   if (kind === 'easy') return easyBrain(data, seed);
   if (kind === 'normal' || kind === 'hard') return strategistBrain(data.ai[kind], seed);
   if (kind === 'idle') return { interval: 60, think() {} };
-  return scriptedBrain(kind);
+  return scriptedBrain(kind as Script);
 }
 
 /** Plays a whole match between two computer players. */

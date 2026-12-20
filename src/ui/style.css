@@ -100,7 +100,8 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 .grid small { color: var(--dim); }
 .grid em { font-style: normal; color: var(--gold); letter-spacing: -1px; }
 .grid .perk { border-color: var(--gold); }
-.grid .danger { color: #ff8a80; }
+/* Set apart from the upgrades, so that it is not hit by mistake. */
+.grid .danger { color: #ff8a80; margin-left: 18px; }
 
 #actions { display: flex; flex-direction: column; gap: 8px; width: 300px; }
 .row { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
@@ -204,6 +205,10 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 #panel .cmd.icons small { white-space: nowrap; font-size: 10px; }
 .split { display: flex; gap: 10px; align-items: stretch; }
 .split > div:first-child { min-width: 0; }
+/* A unit building: its own upgrades at the top of the panel, its unit at the bottom. */
+.split.full { min-height: 100%; }
+.split > .column { display: flex; flex-direction: column; }
+.unitpart { margin-top: auto; }
 .levelup {
   flex: 0 0 210px; display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: center;
   border: 3px solid var(--gold); background: rgba(255, 210, 63, 0.12);
@@ -264,7 +269,6 @@ i.crystal { background: var(--crystal); transform: rotate(45deg) scale(0.85); }
 .unitline { display: flex; align-items: baseline; gap: 8px; margin: 5px 0 3px; }
 #panel .unitline h4 { margin: 0; white-space: nowrap; }
 #panel .live .dps b { color: var(--gold); font-size: 14px; }
-#panel .live .rate { color: var(--text); }
 
 .keepbox { position: absolute; top: 8px; z-index: 3; width: 170px; padding: 4px 8px 6px; text-align: center; background: rgba(26, 20, 35, 0.85); border: 3px solid; }
 .keepbox b { display: block; font-size: 28px; line-height: 1.1; }

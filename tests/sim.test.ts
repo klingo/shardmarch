@@ -196,6 +196,20 @@ describe('shard rift', () => {
     expect(game.level).toBe(data.invasion.startLevel + 1);
   });
 
+  it('charges nothing while a surge is alive', () => {
+    const game = open();
+    for (let i = 0; i < 8; i++) addUnit(game, 0, 'footman', middle, 10 + i * 10).hp = 100000;
+    run(game, data.invasion.charge + 1);
+    for (const u of monsters(game)) u.hp = u.maxHp = 1e9;
+    for (const u of game.units) u.frozenUntil = 1e9;
+    run(game, data.invasion.eruptAfter + 10);
+    expect(game.rift).toMatchObject({ meter: 0, surges: [1, 0] });
+    expect(game.wave).toBe(1);
+    for (const u of monsters(game)) u.hp = 0;
+    run(game, 5);
+    expect(game.rift!.meter).toBeGreaterThan(0);
+  });
+
   it('ends a match between idle players within ten minutes', () => {
     const game = open();
     run(game, 600);
@@ -256,9 +270,11 @@ describe('area damage', () => {
 });
 
 describe('cut off gatherers', () => {
-  it('dig at the keep while their crystal is unsafe', () => {
+  /** Where the gatherers end up with a raider standing on the home crystals. */
+  const pinned = (crystals: number) => {
     const game = rich();
     applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
+    for (let i = 0; i < crystals; i++) applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'crystal' });
     const raider = addUnit(game, 1, 'footman', data.rules.field.homeCrystalX);
     raider.hp = raider.maxHp = 100000;
     applyCommand(data, game, 1, { type: 'stance', stance: 'hold' });
@@ -266,20 +282,27 @@ describe('cut off gatherers', () => {
       raider.x = data.rules.field.homeCrystalX;
       step(data, game);
     }
-    expect(game.units.filter((u) => u.gather).every((u) => u.gather!.deposit === 'keep')).toBe(true);
-    expect(game.sides[0].stats.crystalsEarned).toBeGreaterThan(0);
+    return game.units.filter((u) => u.gather).map((u) => (u.gather!.phase === 'wait' ? 'lodge' : u.gather!.deposit)).sort();
+  };
+
+  it('wait at the lodge without a Keep Crystal', () => {
+    expect(pinned(0)).toEqual(['lodge', 'lodge', 'lodge']);
+  });
+
+  it('dig at the Keep Crystal, one per level', () => {
+    expect(pinned(2)).toEqual(['keep', 'keep', 'lodge']);
   });
 });
 
 describe('Keep Crystal', () => {
-  it('gives a slot and a gatherer per level', () => {
+  it('brings no extra gatherer and is left alone while better crystals are open', () => {
     const game = rich();
     applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
     for (let i = 0; i < 3; i++) expect(applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'crystal' })).toBe(true);
     run(game, 40);
     const gatherers = game.units.filter((u) => u.side === 0 && u.gather);
-    expect(gatherers).toHaveLength(data.factions.kingdom.lodge.gatherers + 3);
-    expect(gatherers.filter((u) => u.gather!.deposit === 'keep')).toHaveLength(3);
+    expect(gatherers).toHaveLength(data.factions.kingdom.lodge.gatherers);
+    expect(gatherers.map((u) => u.gather!.deposit)).toEqual(['home', 'home', 'home']);
   });
 });
 
@@ -485,7 +508,7 @@ describe('holding and research', () => {
 });
 
 describe('threatened crystals', () => {
-  it('keep gatherers behind the keep until the enemy has gone', () => {
+  it('keep gatherers at home until the enemy has gone', () => {
     const game = createGame(data, { seed: 1 });
     Object.assign(game.sides[0], { gold: 1000 });
     applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
@@ -494,7 +517,7 @@ describe('threatened crystals', () => {
     foe.frozenUntil = 1e9;
     run(game, 40);
     const gatherers = game.units.filter((u) => u.gather);
-    expect(gatherers.map((u) => u.gather!.deposit)).toEqual(['keep', 'keep', 'keep']);
+    expect(gatherers.map((u) => u.gather!.phase)).toEqual(['wait', 'wait', 'wait']);
     expect(game.sides[0].stats.losses).toBe(0);
     foe.hp = 0;
     run(game, 40);
@@ -520,15 +543,25 @@ describe('shard colossus', () => {
     expect(giant(game)).toBeDefined();
   });
 
-  it('stays on its half and crumbles', () => {
+  it('marches just past the rift and crumbles', () => {
     const game = buy();
     game.sides[0].keep.hp = game.sides[0].keep.maxHp * 0.5;
     run(game, 40);
-    expect(giant(game)!.x).toBeLessThanOrEqual(data.rules.field.width / 2);
-    run(game, 10);
+    const end = data.rules.field.width / 2 + data.invasion.radius + data.rules.colossus.beyond;
+    expect(Math.abs(giant(game)!.x - end)).toBeLessThanOrEqual(1);
+    run(game, data.rules.colossus.lifetime - 40 + 5);
     expect(giant(game)).toBeUndefined();
     run(game, 10);
     expect(giant(game)).toBeUndefined();
+  });
+
+  it('does not wipe out the enemy as it wakes', () => {
+    const game = buy();
+    const far = addUnit(game, 1, 'archer', 700);
+    far.frozenUntil = 1e9;
+    game.sides[0].breached = true;
+    run(game, 1);
+    expect(far.hp).toBe(far.maxHp);
   });
 
   it('can be bought three times, each dearer, and rises one at a time after a new blow', () => {
@@ -768,7 +801,7 @@ describe('tower targeting and reinforcements', () => {
   });
 });
 
-describe('healers and the keep crystal', () => {
+describe('healers', () => {
   it('never lets a Cleric deal damage', () => {
     const game = createGame(data, { seed: 2 });
     const cleric = addUnit(game, 0, 'cleric', 700);
@@ -777,14 +810,46 @@ describe('healers and the keep crystal', () => {
     expect(cleric.hp).toBeGreaterThan(0);
     expect(foe.hp).toBe(foe.maxHp);
   });
+});
 
-  it('opens a safe deposit behind the keep for one gatherer', () => {
-    const game = createGame(data, { seed: 2 });
-    game.sides[0].gold = 2000;
-    applyCommand(data, game, 0, { type: 'upgrade', group: 'keep', index: 0, upgrade: 'crystal' });
-    applyCommand(data, game, 0, { type: 'build', plot: 0, building: 'lodge' });
-    run(game, 30);
-    const used = game.units.map((u) => u.gather?.deposit).sort();
-    expect(used).toEqual(['home', 'home', 'home', 'keep']);
+describe('tower ruins', () => {
+  const build = { type: 'tower', slot: 0, tower: 'arrow' } as const;
+
+  it('keeps a destroyed tower from being replaced at once', () => {
+    const game = rich();
+    applyCommand(data, game, 0, build);
+    game.sides[0].towers[0]!.hp = 0;
+    step(data, game);
+    expect(quote(data, game, 0, build).reason).toMatch(/in ruins/);
+    expect(quote(data, game, 0, { ...build, slot: 1 }).ok).toBe(true);
+    run(game, data.rules.towerRebuild + 1);
+    expect(quote(data, game, 0, build).ok).toBe(true);
+  });
+
+  it('cannot be avoided by demolishing a tower under attack', () => {
+    const game = rich();
+    applyCommand(data, game, 0, build);
+    game.sides[0].towers[0]!.attackedAt = game.time;
+    applyCommand(data, game, 0, { type: 'demolish', group: 'tower', index: 0 });
+    expect(quote(data, game, 0, build).ok).toBe(false);
+    applyCommand(data, game, 0, { ...build, slot: 1 });
+    run(game, 10);
+    applyCommand(data, game, 0, { type: 'demolish', group: 'tower', index: 1 });
+    expect(quote(data, game, 0, { ...build, slot: 1 }).ok).toBe(true);
+  });
+});
+
+describe('archers', () => {
+  it('shoot a flyer in range before anything on the ground', () => {
+    const game = createGame(data, { seed: 1 });
+    const archer = addUnit(game, 0, 'archer', 600);
+    const near = addUnit(game, 1, 'footman', 620);
+    const flyer = addUnit(game, 1, 'gryphon', 670);
+    near.frozenUntil = flyer.frozenUntil = 1e9;
+    step(data, game);
+    expect(archer.targetId).toBe(flyer.id);
+    flyer.x = 900;
+    step(data, game);
+    expect(archer.targetId).toBe(near.id);
   });
 });

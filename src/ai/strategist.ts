@@ -1,7 +1,8 @@
+import { crystalUnsafe } from '../sim/danger';
 import { defenseStats, statsOfUnit } from '../sim/stats';
 import { STRUCTURE_RADIUS } from '../sim/step';
 import type { Cost, GameData, StrategistParams } from '../data/types';
-import { type Command, buildCost, mercenaryPrice, pendingPerks, quote, upgradesFor } from '../sim/commands';
+import { type Command, buildCost, freeTowerSlot, mercenaryPrice, pendingPerks, quote, upgradesFor } from '../sim/commands';
 import { allegiance, atRift, isFoe } from '../sim/invasion';
 import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
@@ -21,6 +22,8 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
 
   /** What had been earned when saving for the Colossus began. */
   let savingFrom: number | undefined;
+  /** Towers bought so far, and the last change of stance. */
+  const state = { towerBuys: 0, stanceAt: -99 };
 
   /** A random taste per building type, so sloppy players stay consistently sloppy for a while. */
   const taste = (key: string) => {
@@ -30,7 +33,12 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
 
   return {
     interval: params.interval,
-    think(data, game, side, issue) {
+    think(data, game, side, raw) {
+      const issue: Issue = (c) => {
+        const done = raw(c);
+        if (done && c.type === 'tower') state.towerBuys++;
+        return done;
+      };
       const enemy = (1 - side) as Side;
       const threats = armyProfile(data, game, enemy);
       choosePerks(data, game, side, threats, issue);
@@ -54,13 +62,19 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
       if (!own.plots.includes(null) && own.gold - fund >= mercenaryPrice(data, own)) issue({ type: 'mercenaries' });
       const saving = params.elite > 0 && raiseElite(data, game, side, params.elite, issue);
       for (let i = 0; i < 4 && !saving; i++) {
-        if (!spend(data, game, side, threats, issue, params, taste, fund)) break;
+        if (!spend(data, game, side, threats, issue, params, taste, fund, state.towerBuys)) break;
         if (random(rng) < 0.3) luck.clear();
       }
       if (params.opportunist) strike(data, game, side, issue, fund);
       usePowers(data, game, side, issue, params);
       if (params.aim) aimTowers(data, game, side, issue);
-      if (params.smartStance) chooseStance(data, game, side, issue, params.holdBelow, params.opportunist ? 1.25 : 1.6);
+      if (params.smartStance && game.time - state.stanceAt >= (params.stanceEvery ?? 0)) {
+        chooseStance(data, game, side, (c) => {
+          const done = issue(c);
+          if (done) state.stanceAt = game.time;
+          return done;
+        }, params.holdBelow, params.opportunist ? 1.25 : 1.6);
+      }
     },
   };
 }
@@ -108,7 +122,7 @@ function raiseElite(data: GameData, game: Game, side: Side, wanted: number, issu
 }
 
 /** Shoots past the front line when ranged attackers stand behind it. */
-function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
+export function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
   const s = game.sides[side];
   const defenses = [{ t: s.keep, group: 'keep' as const, index: 0 }, ...s.towers.map((t, index) => ({ t, group: 'tower' as const, index }))];
   for (const { t, group, index } of defenses) {
@@ -121,7 +135,7 @@ function aimTowers(data: GameData, game: Game, side: Side, issue: Issue) {
   }
 }
 
-function choosePerks(data: GameData, game: Game, side: Side, threats: Profile[], issue: Issue) {
+export function choosePerks(data: GameData, game: Game, side: Side, threats: Profile[], issue: Issue) {
   const s = game.sides[side];
   s.towers.forEach((t, plot) => {
     const options = t && pendingPerks(data, game, t);
@@ -161,6 +175,7 @@ function spend(
   taste: (key: string) => number,
   /** Gold not to be touched. */
   fund: number,
+  towerBuys: number,
 ): boolean {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
@@ -182,12 +197,15 @@ function spend(
   if (plot >= 0 && lodges >= 1 && lodges < params.maxLodges && spawners >= 6 && s.crystals < 30 && game.time > params.lodgeAt * 3) {
     add({ type: 'build', plot, building: 'lodge' }, 2);
   }
+  // Cut off from the home crystals, gatherers need somewhere safe to work.
+  if (params.safeCrystals && lodges > 0 && crystalUnsafe(data, game, side, 'home')) add({ type: 'upgrade', group: 'keep', index: 0, upgrade: 'crystal' }, 85);
   const towersWanted = game.time >= params.towerAt ? params.towers + (threatened ? 1 : 0) : threatened && game.time > 90 ? 1 : 0;
-  if (count(s.towers) < Math.min(s.towers.length, towersWanted)) {
+  const towerSlot = freeTowerSlot(game, s);
+  if (towerSlot >= 0 && count(s.towers) < Math.min(s.towers.length, towersWanted) && towerBuys < (params.towerBuys ?? Infinity)) {
     const towers = Object.entries(faction.towers);
     const armored = threats.reduce((n, p) => n + (p.stats.def.armorType === 'plate' || p.stats.def.armorType === 'stone' ? p.weight : -p.weight), 0);
     const pick = towers.find(([, t]) => (armored > 0 ? t.attackType === 'magic' : t.attackType !== 'magic')) ?? towers[0];
-    add({ type: 'tower', slot: freeSlot(s.towers), tower: pick[0] }, threatened ? 80 : 3);
+    add({ type: 'tower', slot: towerSlot, tower: pick[0] }, threatened ? 80 : 3);
   }
 
   // Buildings, scored against what the opponent is fielding.
@@ -203,7 +221,7 @@ function spend(
     if (unit.abilities.heal) value = Math.min(1.3, frontline * 0.3) / (1 + same);
     else if (unit.range >= 40 && frontline === 0) value *= 0.6;
     if (unit.def.flying && threats.length && threats.every((t) => !t.stats.def.canHitAir)) value *= 2;
-    value = (value * taste(id)) / (1 + params.diversity * same);
+    value = (value * taste(id) * (def.aiWeight ?? 1) ** (params.weightPower ?? 1)) / (1 + params.diversity * same);
     values[id] = value;
     const needsCrystals = def.crystals > 0 && lodges === 0;
     if (open > reserved && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(buildCost(data, s, 'plot', id)) ** (threatened ? 0.8 : 0.35));
@@ -257,7 +275,7 @@ function spend(
       if (!t) return;
       for (const [upgrade, def] of Object.entries(faction.towerUpgrades)) {
         const level = t.upgrades[upgrade] ?? 0;
-        if (level >= def.levels) continue;
+        if (level >= def.levels || Object.values(t.upgrades).reduce((n, l) => n + l, 0) >= (params.towerUpgrades ?? Infinity)) continue;
         const cost = { gold: def.gold[level], crystals: def.crystals[level] };
         add({ type: 'upgrade', group: 'tower', index, upgrade }, (threatened ? 0.12 : 0.03) * per100(cost));
       }
@@ -314,7 +332,7 @@ export function bestCluster(units: Unit[], radius: number, weigh: (u: Unit) => n
   return best;
 }
 
-function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params: StrategistParams) {
+export function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params: StrategistParams) {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
   const foes = game.units.filter((u) => isFoe(side, allegiance(u)) && !isCivilian(u));
@@ -349,7 +367,7 @@ function usePowers(data: GameData, game: Game, side: Side, issue: Issue, params:
   }
 }
 
-function chooseStance(data: GameData, game: Game, side: Side, issue: Issue, holdBelow: number, chargeAt: number) {
+export function chooseStance(data: GameData, game: Game, side: Side, issue: Issue, holdBelow: number, chargeAt: number) {
   const own = armyValue(data, game, side);
   const foe = armyValue(data, game, (1 - side) as Side);
   let stance: Stance = own < foe * holdBelow ? 'hold' : own > foe * chargeAt && own > 150 ? 'charge' : 'advance';

@@ -38,6 +38,15 @@ export function maxLodges(lodge: LodgeDef): number {
   return Math.max(1, Math.floor(places / crew));
 }
 
+/** Seconds until a tower plot can be built on again. */
+export const towerWait = (game: Game, s: SideState, slot: number) => Math.max(0, (s.towerReadyAt?.[slot] ?? 0) - game.time);
+
+/** The first tower plot that is empty and ready, or -1. */
+export const freeTowerSlot = (game: Game, s: SideState) => s.towers.findIndex((t, i) => !t && towerWait(game, s, i) === 0);
+
+/** A tower pulled down this soon after being hit counts as lost, so that demolishing is no way round the wait. */
+const UNDER_FIRE = 5;
+
 /** The price of one more building. It rises with each of the same type already standing, except for Gold Mines. */
 export function buildCost(data: GameData, s: SideState, group: Exclude<Group, 'keep'>, id: string): Cost {
   const f = data.factions[s.faction];
@@ -106,6 +115,8 @@ export function quote(data: GameData, game: Game, side: Side, c: Command): Quote
       return s.mines[c.slot] === null ? pay(buildCost(data, s, 'mine', 'mine')) : no('Slot is not free');
     case 'tower': {
       if (s.towers[c.slot] !== null) return no('Slot is not free');
+      const wait = towerWait(game, s, c.slot);
+      if (wait > 0) return no(`This plot is in ruins for ${Math.ceil(wait)}s`);
       return f.towers[c.tower] ? pay(buildCost(data, s, 'tower', c.tower)) : no('Unknown tower');
     }
     case 'upgrade': {
@@ -211,6 +222,7 @@ export function applyCommand(data: GameData, game: Game, side: Side, c: Command)
       s.gold += target.spent.gold * back;
       s.crystals += target.spent.crystals * back;
       (c.group === 'plot' ? s.plots : c.group === 'mine' ? s.mines : s.towers)[c.index] = null;
+      if (c.group === 'tower' && game.time - target.attackedAt < UNDER_FIRE) (s.towerReadyAt ??= [])[c.index] = game.time + data.rules.towerRebuild;
       if (target.kind === 'lodge') game.units = game.units.filter((u) => u.home !== target.id);
       break;
     }

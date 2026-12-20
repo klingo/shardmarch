@@ -26,6 +26,8 @@ export interface UnitDef {
   speed: number;
   /** Worth in bounty, experience and commander meter. */
   value: number;
+  /** Picks a flyer within its range over anything on the ground. */
+  prefersAir?: boolean;
   canHitAir: boolean;
   radius?: number;
   /** Drawn this many times larger. */
@@ -73,6 +75,8 @@ export interface SpawnerDef extends Cost {
   spawnInterval: number;
   /** One pair of choices per veterancy level above 1. */
   perks: string[][];
+  /** How much the computer opponent likes this building, found by watching what its units achieve. 1 if absent. */
+  aiWeight?: number;
 }
 
 export interface GoldMineDef extends Cost {
@@ -205,9 +209,10 @@ export interface Rules {
   unitCap: number;
   /** Seconds after a heal before the same ally can be healed by a unit again. */
   healGap: number;
-  /** When the Shard Colossus wakes, and how many seconds it lasts unharmed. */
-  /** shockwave: damage to enemies on its half as it wakes. stall: seconds enemy buildings stop training. */
-  colossus: { keepBelow: number; lifetime: number; shockwave: number; stall: number };
+  /** When the Shard Colossus wakes, how many seconds it lasts unharmed and how far past the rift it marches. */
+  colossus: { keepBelow: number; lifetime: number; beyond: number };
+  /** Seconds a tower plot stays unusable after its tower is destroyed. */
+  towerRebuild: number;
   /** Seconds until a keep replaces a lost repairman. */
   repairmanRespawn: number;
   /** Each building of a type already owned multiplies the price of the next by this. */
@@ -297,8 +302,18 @@ export interface StrategistParams {
   holdBelow: number;
   /** 1 to attack weak moments with everything, counter with research and save lesser spells. */
   opportunist: number;
-  /** Golem Forges it works towards once crystals allow. */
+  /** Buildings of the dearest crystal kind it works towards once crystals allow. */
   elite: number;
+  /** The most towers it ever builds; lost ones are replaced only up to this. Unlimited if absent. */
+  towerBuys?: number;
+  /** The most upgrade levels it puts into one tower. Unlimited if absent. */
+  towerUpgrades?: number;
+  /** 1 to buy the Keep Crystal as soon as the home crystals are cut off. */
+  safeCrystals?: number;
+  /** How strongly the buildings' `aiWeight` counts. */
+  weightPower?: number;
+  /** Fewest seconds between changes of stance. */
+  stanceEvery?: number;
 }
 
 export interface AIConfig {

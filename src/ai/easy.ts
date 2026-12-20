@@ -1,5 +1,5 @@
 import type { GameData } from '../data/types';
-import { pendingPerks } from '../sim/commands';
+import { freeTowerSlot, pendingPerks } from '../sim/commands';
 import { allegiance, isFoe } from '../sim/invasion';
 import { random } from '../sim/rng';
 import { type Brain, freeSlot } from './brain';
@@ -30,7 +30,7 @@ export function easyBrain(data: GameData, seed: number): Brain {
       const plot = freeSlot(s.plots);
       let done: boolean;
       if (step === 'mine') done = freeSlot(s.mines) < 0 || issue({ type: 'mine', slot: freeSlot(s.mines) });
-      else if (step === 'tower') done = freeSlot(s.towers) < 0 || issue({ type: 'tower', slot: freeSlot(s.towers), tower: Object.keys(faction.towers)[0] });
+      else if (step === 'tower') done = freeTowerSlot(game, s) < 0 || issue({ type: 'tower', slot: freeTowerSlot(game, s), tower: Object.keys(faction.towers)[0] });
       else if (step === 'lodge') done = plot < 0 || issue({ type: 'build', plot, building: 'lodge' });
       else done = plot < 0 || issue({ type: 'build', plot, building: spawners[Number(step.slice(1)) % spawners.length] });
       if (done) next++;

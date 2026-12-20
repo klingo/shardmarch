@@ -170,7 +170,18 @@ Newest changes go into the section they belong to; note the date when a decision
   - Shift-click buys every affordable level. Toasts warn when gatherers are cut off and when the commander meter is full.
   - An earlier rift (minute 10 by default) was offered and not chosen.
 - **Shard Colossus up to three times** (2026-12-20): 3000, 4500, 6750 gold, one at a time. A later one needs a new blow after the previous died (building lost, or keep hit below 75%) - our reading; without it the next would wake at once on a swept half.
-- **Area damage is either ground or air** (2026-12-20, owner's rule): splash and piercing shots only hurt units on the same layer as the one aimed at. Meteor hits the ground only. Archers, Pyromancers and Gryphon Riders still target flyers. The Colossus shockwave still clears everything.
+- **Area damage is either ground or air** (2026-12-20, owner's rule): splash and piercing shots only hurt units on the same layer as the one aimed at. Meteor hits the ground only. Archers, Pyromancers and Gryphon Riders still target flyers. (The Colossus no longer clears everything, see below.)
+
+- **After the sixth match log** (2026-12-20, won on Hard at 19:11; owner expects to lose 3 of 4 against Hard):
+  - **Cut-off gatherers wait at the lodge** again; the Keep Crystal must be bought first (reverses "dig at the keep" above, which gave a free crystal income to both sides, bug found by the owner). It brings **no extra gatherer** any more, only a safe place per level, used when the other crystals are full, cut off or locked. Priced 300, 500, 800 gold (was 800, 1200, 1800: as a fallback only it is worth less).
+  - Archers shoot a flyer in range before anything on the ground (`prefersAir`), against Meteor no longer hitting air.
+  - **A destroyed tower leaves its plot in ruins for 60 s** (`towerRebuild`); demolishing a tower hit in the last 5 s counts as destroyed. Hard had rebuilt towers 19 times and bought about 70 tower upgrades, half its income.
+  - **Colossus**: lasts 60 s (was 45), attack 450 (was 320), marches out to 40 past the rift's ground, and no longer destroys everything on waking (the shockwave and `stall` are gone).
+  - **Surge meter and eruption timer pause while a surge's monsters live** and start again when they are dead. The meter kept charging during a surge.
+  - Panel: a unit building's unit and research sit at the bottom, its own upgrades at the top; the live damage rate is gone; Demolish is set apart.
+  - **Tuning Hard** (see Current balance): `npm run sim -- --a log:<match file> --b hard` plays the purchases of a recorded match as a stand-in for a person, with the computer's perks, powers and stance. It is one yardstick, not the only one: Hard is also checked against Normal, the scripted opponents and the one-building armies. Under the old crystal rule your build order beat the previous Hard 40 of 40 times, which matched your report; the free digging was part of why.
+  - Hard likes Barracks half as much (`aiWeight` 0.5): Footmen did about 100 damage each, Pyromancers 1600 and Golems 1500 in simulated matches. It now beats the build orders of four recorded matches 77%, 82%, 37% and 92% of the time (the previous Hard: 62%, 90%, 47% and not measured). Tried and not kept, as no better or worse within noise: a tower budget, buying the Keep Crystal when cut off, saving more for the Colossus, a minimum time between stances, a second Golem Forge. Without the Colossus Hard did worse. The settings (`towerBuys`, `towerUpgrades`, `safeCrystals`, `stanceEvery`) stay in the code, off.
+  - Counter table (`unitCounters`): Pyromancers beat Footmen and Shieldbearers and lose only to Wolves; the Gryphon Rider beats every other unit and nothing beats it. Open: give the Gryphon a counter.
 
 ## Technical
 
@@ -212,9 +223,9 @@ With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 mi
 
 - **Wall building**: asked for a proposal only (2026-12-18), not to be built until the owner agrees. Proposed: a barrier on a few fixed spots in front of the towers that blocks enemy walkers until destroyed, lets own units and all shots pass, and does not stop flyers.
 
-- **Hold the Rift**, the three Colossi, the Keep Crystal levels, digging when cut off and area damage by layer (2026-12-20) are untested by a person, as are the slower ranged and faster melee training and the stronger Healing Rain and Frost Nova.
+- **Hold the Rift**, the three Colossi (now walking out past the rift), the Keep Crystal as a fallback only, tower ruins, the paused surge meter and area damage by layer (2026-12-20) are untested by a person, as are the slower ranged and faster melee training and the stronger Healing Rain and Frost Nova.
 
-- Hard is still reported too easy, and no change since has measurably strengthened it. Also open: whether to drop the Cleric limit of 8.
+- Hard is still reported too easy; the 2026-12-20 changes (crystal rule, tower ruins, fewer Footmen) make it beat recorded human build orders far more often in simulation, but only a person can say. Gryphon Riders have no counter; Pyromancers have only Wolves. Also open: whether to drop the Cleric limit of 8.
 
 - The owner found Hard "too easy" in the latest match (2026-12-19), so the Colossus was never needed and is still untested.
 

@@ -1,9 +1,10 @@
 import type { Cost, GameData, UpgradeDef } from '../data/types';
 import { buildingSprite } from '../render/buildings';
 import type { Slot } from '../render/renderer';
-import { type Command, maxLodges, pendingPerks, quote, buildCost, structureAt, upgradesFor } from '../sim/commands';
+import { type Command, freeTowerSlot, towerWait, maxLodges, pendingPerks, quote, buildCost, structureAt, upgradesFor } from '../sim/commands';
 import { defenseStats, unitStats } from '../sim/stats';
 import { mercenaryPrice } from '../sim/commands';
+import { surgeAlive } from '../sim/invasion';
 import { armySize } from '../sim/step';
 import { type Focus, type Game, type Structure, isCivilian } from '../sim/types';
 import { icon } from './icons';
@@ -124,7 +125,7 @@ function upgradeButtons(data: GameData, game: Game, slot: Slot, s: Structure): s
       .map(([upgrade, def]: [string, UpgradeDef]) => {
         const level = s.upgrades[upgrade] ?? 0;
         const cost = level < def.levels ? { gold: def.gold[level], crystals: def.crystals[level] } : undefined;
-        const picture = opens.has(upgrade) ? `<i>${icon('crystal', def.name)}+${icon('count', 'gatherer')}</i>${pips(level, def.levels)}` : `${icon(upgrade, def.name)}${pips(level, def.levels)}`;
+        const picture = `${icon(opens.has(upgrade) ? 'crystal' : upgrade, def.name)}${pips(level, def.levels)}`;
         return commandButton({ type: 'upgrade', group: slot.group, index: slot.index, upgrade }, `${picture}${cost ? '' : MAX}`, `${def.name}: ${def.text}${def.levels > 1 ? SHIFT : ''}`, cost, 'icons');
       })
       .join('');
@@ -187,7 +188,8 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
   const target = structureAt(game, 0, slot.group, slot.index);
   if (!target) {
     const names = { plot: 'building plot', mine: 'mine plot', tower: 'tower plot', keep: 'keep' };
-    return `<h3>Empty ${names[slot.group]}</h3>`;
+    const ruins = slot.group === 'tower' ? '<div class="live" id="live"></div>' : '';
+    return `<h3>Empty ${names[slot.group]}</h3>${ruins}`;
   }
   const head = (title: string, sub: string) => `<h3>${title} <small>${sub}</small></h3><div class="live" id="live"></div>`;
 
@@ -195,11 +197,11 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
     const def = f.spawners[target.type];
     const chosen = target.perks.map((p) => f.perks[p].name).join(', ');
     return (
-      `<div class="split"><div>` +
+      `<div class="split full"><div class="column">` +
       head(`${def.name} ${'I'.repeat(target.level)}`, chosen) +
       `<div class="grid">${upgradeButtons(data, game, slot, target)}${demolish(data, slot)}</div>` +
-      `<div class="unitline"><h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="live" id="liveUnit"></div></div>` +
-      `<div class="grid">${researchButtons(data, game, slot.index, target, def.unit)}</div>` +
+      `<div class="unitpart"><div class="unitline"><h4 data-unit="${def.unit}" data-tip="${esc(f.units[def.unit].name)}">${f.units[def.unit].name} ⓘ</h4><div class="live" id="liveUnit"></div></div>` +
+      `<div class="grid">${researchButtons(data, game, slot.index, target, def.unit)}</div></div>` +
       `</div>${levelUp(data, game, slot, target)}</div>`
     );
   }
@@ -229,15 +231,16 @@ function panelContent(data: GameData, game: Game, slot: Slot | null): string {
 
 const stat = (name: string, value: string | number, tip: string) => `<span data-tip="${tip}">${icon(name)}${value}</span>`;
 const number = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
-const measured = (rate: number | null, what: string) =>
-  `<span class="rate" data-tip="${what} actually done over the last 10 seconds">now <b>${rate === null ? '–' : number(rate)}</b>/s</span>`;
 
 /** The changing numbers of the selection panel: the structure's own, and its unit's. */
-function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null): [string, string] {
+function liveNumbers(data: GameData, game: Game, slot: Slot): [string, string] {
   const s = game.sides[0];
   const f = data.factions[s.faction];
   const t = structureAt(game, 0, slot.group, slot.index);
-  if (!t) return ['', ''];
+  if (!t) {
+    const wait = slot.group === 'tower' ? Math.ceil(towerWait(game, s, slot.index)) : 0;
+    return [wait ? `In ruins: can be rebuilt in ${wait}s` : '', ''];
+  }
   const hp = stat('fortified', `${Math.ceil(t.hp)}/${Math.round(t.maxHp)}`, 'Building health');
   if (t.kind === 'spawner') {
     const def = f.spawners[t.type];
@@ -269,7 +272,6 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
       u.crit ? stat('crit', percent(u.crit), 'Critical hit chance') : '',
       u.regen ? stat('regen', number(u.regen), 'Health regained per second') : '',
       u.abilities.splash ? stat('splash', Math.round(u.abilities.splash.radius), 'Splash radius') : '',
-      measured(rate, `${heal ? 'Healing' : 'Damage'} by all units from this building,`),
     ];
     return [building.join(' '), unit.join(' ')];
   }
@@ -290,7 +292,6 @@ function liveNumbers(data: GameData, game: Game, slot: Slot, rate: number | null
         t.kind === 'tower' && data.rules.veterancy.towerLevels[t.level - 1]
           ? chip('levelXp', `${Math.floor(t.xp)}/${data.rules.veterancy.towerLevels[t.level - 1]}`, 'EXP')
           : '',
-        measured(rate, 'Damage'),
       ].join(''),
       '',
     ];
@@ -324,8 +325,6 @@ export class Hud {
   /** Damage and healing totals of both sides, once a second for the last minute. */
   private history: { time: number; sides: Totals[] }[] = [];
   private signature = '';
-  /** Recent output totals per structure, for the measured rate. */
-  private samples = new Map<number, [time: number, total: number][]>();
   private lastFront = 0.5;
   private trend = 0;
 
@@ -333,7 +332,6 @@ export class Hud {
 
   reset() {
     this.signature = '';
-    this.samples.clear();
     this.history = [];
     this.keepHp = [0, 0];
     this.engaged = false;
@@ -355,7 +353,6 @@ export class Hud {
     $('storm').textContent = !game.wave && soon < this.data.invasion.warning ? `Invasion in ${Math.ceil(soon)}s` : '';
     this.invasion(game);
     this.frontLine(game);
-    this.sample(game);
     this.report(game);
     this.panel(game, selected);
 
@@ -403,7 +400,7 @@ export class Hud {
         card.dataset.price = label;
         shown.innerHTML = label;
       }
-      const room = (def.group === 'plot' ? s.plots : def.group === 'mine' ? s.mines : s.towers).includes(null);
+      const room = def.group === 'tower' ? freeTowerSlot(game, s) >= 0 : (def.group === 'plot' ? s.plots : s.mines).includes(null);
       card.classList.toggle('off', !room || s.gold < cost.gold || s.crystals < cost.crystals);
       card.classList.toggle('active', placing?.id === def.id);
       card.hidden = only !== null && def.group !== only;
@@ -422,7 +419,7 @@ export class Hud {
       $('panel').innerHTML = panelContent(this.data, game, selected);
     }
     if (!selected) return;
-    const numbers = liveNumbers(this.data, game, selected, t ? this.rate(t.id) : null);
+    const numbers = liveNumbers(this.data, game, selected);
     ['live', 'liveUnit'].forEach((id, i) => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = numbers[i];
@@ -457,25 +454,6 @@ export class Hud {
     };
     const html = `<b>Last ${Math.round(Math.min(60, game.time - from.time))} seconds</b>${table('unitDamage', 'Damage')}${table('unitHealing', 'Healing')}`;
     if (box.innerHTML !== html) box.innerHTML = html;
-  }
-
-  private sample(game: Game) {
-    const s = game.sides[0];
-    for (const b of [s.keep, ...s.plots, ...s.towers]) {
-      if (!b) continue;
-      const list = this.samples.get(b.id) ?? [];
-      if (list.length && game.time - list[list.length - 1][0] < 0.5) continue;
-      list.push([game.time, b.output]);
-      while (list[0][0] < game.time - 10) list.shift();
-      this.samples.set(b.id, list);
-    }
-  }
-
-  private rate(id: number): number | null {
-    const list = this.samples.get(id);
-    if (!list || list.length < 2) return null;
-    const [from, to] = [list[0], list[list.length - 1]];
-    return (to[1] - from[1]) / (to[0] - from[0]);
   }
 
   /** The tug-of-war bar: where the two armies meet, and which way that is moving. */
@@ -525,9 +503,11 @@ export class Hud {
     const [you, foe] = rift.hold;
     $('hold0').textContent = `You ${Math.round(you)}`;
     $('hold1').textContent = `Enemy ${Math.round(foe)}`;
-    $('riftState').textContent =
-      you === foe || you + foe < inv.minHold ? 'Send your army to the middle to take the rift' : you > foe ? 'You are charging a surge' : 'The enemy is charging a surge';
-    $('riftTimer').textContent = `Eruption in ${clock(Math.max(0, Math.ceil(rift.quietSince + inv.eruptAfter - game.time)))}`;
+    const paused = surgeAlive(game);
+    $('riftState').textContent = paused
+      ? 'The meter waits until the surge is dead'
+      : you === foe || you + foe < inv.minHold ? 'Send your army to the middle to take the rift' : you > foe ? 'You are charging a surge' : 'The enemy is charging a surge';
+    $('riftTimer').textContent = paused ? '' : `Eruption in ${clock(Math.max(0, Math.ceil(rift.quietSince + inv.eruptAfter - game.time)))}`;
     box.dataset.owner = rift.owner === null ? '' : String(rift.owner);
   }
 

@@ -23,6 +23,6 @@
     "counterWeight": 0.6, "noise": 0.04, "diversity": 0.6,
     "upgradeBias": 1.3,
     "meteorMin": 5,
-    "smartStance": 1, "rebuild": 1, "aim": 1, "colossus": 480, "saveShare": 0.2, "opportunist": 1, "holdBelow": 0.4, "elite": 1
+    "smartStance": 1, "rebuild": 1, "aim": 1, "colossus": 480, "saveShare": 0.2, "opportunist": 1, "holdBelow": 0.4, "elite": 1, "weightPower": 1
   }
 }

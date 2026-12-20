@@ -11,7 +11,7 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Attack types (blade, pierce, crush, magic) against armor types (cloth, leather, plate, stone, fortified).
 - Unit research, building upgrades, towers and keep defences.
 - Buildings gain veterancy and offer perks; losses charge commander powers.
-- Up to three Shard Colossi, bought at the keep, can each clear your half when you are broken into.
+- Up to three Shard Colossi, bought at the keep, march out past the rift when you are broken into.
 - Three opponents. All follow the same rules and income as you.
 
 From minute 15 (adjustable), a shard rift opens in the middle. Have more army there, or beyond it, than your enemy to charge it and summon monsters that fight for you. Leave it alone too long and wild ones erupt towards both keeps. Every wave is stronger than the last.

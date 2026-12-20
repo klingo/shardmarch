@@ -58,6 +58,8 @@ export function validate(data: GameData): string[] {
   num(rules, ['tickRate', 'keepIncome', 'unitCap', 'healGap', 'demolishRefund', 'bountyScale', 'aggroRadius'], 'rules');
   num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'rangedHoldX', 'homeCrystalX', 'keepCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
+  num(rules, ['towerRebuild'], 'rules');
+  num(rules.colossus, ['keepBelow', 'lifetime', 'beyond'], 'rules.colossus');
 
   const upgrades = (list: Record<string, any>, where: string) => {
     for (const [id, u] of Object.entries(list ?? {})) {
@@ -90,6 +92,7 @@ export function validate(data: GameData): string[] {
     }
     for (const [id, s] of Object.entries(f.spawners)) {
       num(s, ['gold', 'crystals', 'hp', 'spawnInterval'], `${at}.spawners.${id}`);
+      if (s.aiWeight !== undefined) num(s, ['aiWeight'], `${at}.spawners.${id}`);
       if (!f.units[s.unit]) errors.push(`${at}.spawners.${id}: unknown unit "${s.unit}"`);
       for (const p of (s.perks ?? []).flat()) if (!f.perks[p]) errors.push(`${at}.spawners.${id}: unknown perk "${p}"`);
     }

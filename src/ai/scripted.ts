@@ -1,4 +1,4 @@
-import { pendingPerks } from '../sim/commands';
+import { freeTowerSlot, pendingPerks } from '../sim/commands';
 import { type Brain, count, freeSlot } from './brain';
 
 export type Script = 'rush' | 'turtle' | 'greed' | `mono:${string}`;
@@ -36,8 +36,8 @@ export function scriptedBrain(script: Script): Brain {
         issue({ type: 'stance', stance: game.time < 600 ? 'hold' : 'advance' });
         mine(2);
         const towers = Object.keys(faction.towers);
-        if (count(s.plots) >= 3 && count(s.towers) < s.towers.length) {
-          issue({ type: 'tower', slot: freeSlot(s.towers), tower: towers[count(s.towers) % towers.length] });
+        if (count(s.plots) >= 3 && freeTowerSlot(game, s) >= 0) {
+          issue({ type: 'tower', slot: freeTowerSlot(game, s), tower: towers[count(s.towers) % towers.length] });
         } else if (!build(plot % 2 ? byCost[2] : byCost[0])) research();
       } else if (script === 'greed') {
         if (count(s.mines) < 4 && count(s.plots) >= 2) mine(4);

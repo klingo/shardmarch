@@ -6,7 +6,7 @@ import type { Brain } from './ai/brain';
 import { audioSettings, type Effect, play, startAudio } from './audio/synth';
 import { loadGameData } from './data/browser';
 import { Renderer, type Slot, type View } from './render/renderer';
-import { type Command, quote } from './sim/commands';
+import { type Command, freeTowerSlot, quote } from './sim/commands';
 import { type MatchLog, record } from './replay';
 import { createGame } from './sim/create';
 import { step } from './sim/step';
@@ -157,7 +157,8 @@ function chooseCard(id: string, keepPlacing = false) {
     placeAt(selected, card);
     return;
   }
-  if (!list.includes(null)) return toast('No free plot of that kind');
+  const room = card.group === 'tower' ? freeTowerSlot(game, side) >= 0 : list.includes(null);
+  if (!room) return toast(list.includes(null) ? 'The empty tower plots are still in ruins' : 'No free plot of that kind');
   placing = placing?.id === id ? null : { group: card.group, id };
   selected = null;
   play('click');
@@ -260,9 +261,9 @@ const SCREENS: Record<string, () => void> = {
         <li>Hover a card to see what its unit beats. The <b>?</b> button shows every match-up.</li>
         <li>Buildings earn EXP from their own units and offer perks when they level up.</li>
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
-        <li>The <b>Shard Colossus</b>, bought at the keep, wakes once when your base is broken into and sweeps your half of the field.</li>
+        <li>The <b>Shard Colossus</b>, bought at the keep, wakes when your base is broken into and marches out past the rift.</li>
         <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have more army at the rift or beyond it than the enemy to charge its meter: a full meter summons a surge of monsters that fight for you, and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Every wave is stronger than the last.</li>
+        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have more army at the rift or beyond it than the enemy to charge its meter: a full meter summons a surge of monsters that fight for you (the meter then waits until they are dead), and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Every wave is stronger than the last.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
@@ -544,7 +545,7 @@ function warn() {
   const cut = s.plots.some((b) => b?.kind === 'lodge') && crystalUnsafe(data, game, 0, 'home');
   if (cut && !wasCut && game.time - cutWarnedAt >= 60) {
     cutWarnedAt = game.time;
-    toast('Your gatherers are cut off: they dig at the keep');
+    toast(s.keep.upgrades.crystal ? 'Your gatherers are cut off: they fall back to the Keep Crystal' : 'Your gatherers are cut off: they wait at the lodge');
     play('deny');
   }
   wasCut = cut;
@@ -581,7 +582,7 @@ function advance(dt: number) {
         alarm(e.side === 0 ? 'YOUR SHARD SURGE!' : 'THE ENEMY SHARD SURGE!', `Level ${e.level} monsters march ${e.side === 0 ? 'with you' : 'on you'}.`);
       }
       if (e.type === 'eruption') toast(`The rift erupts: level ${e.level} monsters march on both keeps!`);
-      if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It drives them back to the middle.' : 'Fall back and let it crumble.');
+      if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It marches out past the rift.' : 'Fall back and let it crumble.');
       // The Colossus is heard wherever it rises.
       if (e.type === 'colossus') play('colossus');
       // Only what is on screen can be heard.

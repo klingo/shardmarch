@@ -1,4 +1,4 @@
-import { depositRoom } from '../sim/commands';
+import { depositRoom, towerWait } from '../sim/commands';
 import type { GameData } from '../data/types';
 import type { DepositId } from '../data/types';
 import { crystalUnsafe } from '../sim/danger';
@@ -155,7 +155,7 @@ export class Renderer {
       else if (e.type === 'levelup') this.burst(e.x, y - 24, [P.G, P.Y, P.H], 24, 55);
       else if (e.type === 'leap') this.burst(e.x, y - 4, [P.E, P.n], 6, 30);
       else if (e.type === 'colossus') {
-        // The ground breaks open and a shockwave rolls across its half of the field.
+        // The ground breaks open and rings roll out from it.
         this.burst(e.x, y, [P.D, P.N, P.C, P.W], 120, 140);
         for (const [radius, life] of [[60, 0.6], [220, 1], [520, 1.4]]) this.rings.push({ x: e.x, y, radius, life, max: life, color: '#c9a6ff' });
         this.shake = 1.1;
@@ -531,16 +531,14 @@ export class Renderer {
       const d = lodge.deposits.find((x) => x.id === id)!;
       const used = game.units.filter((u) => u.side === 0 && u.gather?.phase !== 'wait' && u.gather?.deposit === id).length;
       const room = depositRoom(s, d);
-      // Cut off gatherers dig at the keep even without a Keep Crystal.
-      return [room ? `${used}/${room}` : `${used}`, `+${Math.round(load * d.carryMultiplier)}`];
+      return [`${used}/${room}`, `+${Math.round(load * d.carryMultiplier)}`];
     };
     const list = [
       { ...depositPosition(this.data, 0, 'home'), rich: false, label: label('home') },
       { ...depositPosition(this.data, 0, 'rich'), rich: true, label: label('rich') },
       { ...depositPosition(this.data, 0, 'enemy'), rich: false, label: label('enemy') },
     ];
-    const digging = game.units.some((u) => u.side === 0 && u.gather?.phase !== 'wait' && u.gather?.deposit === 'keep');
-    if (s.keep.upgrades.crystal || digging) list.push({ ...depositPosition(this.data, 0, 'keep'), rich: false, label: label('keep') });
+    if (s.keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 0, 'keep'), rich: false, label: label('keep') });
     if (game.sides[1].keep.upgrades.crystal) list.push({ ...depositPosition(this.data, 1, 'keep'), rich: false, label: [] });
     return list;
   }
@@ -572,7 +570,10 @@ export class Renderer {
       this.labels.id = 'labels';
       this.canvas.after(this.labels);
     }
-    const list = this.deposits(game).filter((d) => d.label.length);
+    const list = [
+      ...this.deposits(game).filter((d) => d.label.length),
+      ...this.ruins(game),
+    ];
     while (this.labels.children.length < list.length) this.labels.append(document.createElement('span'));
     [...this.labels.children].forEach((el, i) => {
       const span = el as HTMLElement;
@@ -583,6 +584,15 @@ export class Renderer {
       if (span.innerHTML !== html) span.innerHTML = html;
       span.style.left = `${(d.x - cam) * this.scale}px`;
       span.style.top = `${(this.depthY(d.y) + 5) * this.scale}px`;
+    });
+  }
+
+  /** Tower plots that cannot be built on yet, with the seconds left. */
+  private ruins(game: Game) {
+    const s = game.sides[0];
+    return s.towers.flatMap((t, index) => {
+      const wait = t ? 0 : Math.ceil(towerWait(game, s, index));
+      return wait ? [{ ...slotPosition(this.data, 0, 'tower', index), label: ['ruins', `${wait}s`] }] : [];
     });
   }
 

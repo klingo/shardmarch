@@ -7,6 +7,7 @@
  *   npm run sim -- --fa kingdom --fb otherfaction   faction against faction
  *   npm run sim -- --override my-values.json        try values without editing the data
  *   npm run sim -- --units                          add a per-unit efficiency table
+ *   npm run sim -- --a log:match.json --b hard      a player's build order from a match log
  */
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -14,6 +15,9 @@ import { availableParallelism, constants, setPriority } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createBrain, type PlayerKind, runMatch } from '../src/ai';
+import { planBrain, planFrom } from '../src/ai/plan';
+import type { GameData } from '../src/data/types';
+import type { MatchLog } from '../src/replay';
 import { loadGameData } from '../src/data/node';
 import { createGame } from '../src/sim/create';
 import type { SideState, SideStats } from '../src/sim/types';
@@ -46,12 +50,18 @@ function describe(side: SideState) {
   return `${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')} | towers ${towers}, mines ${mines}, gold ${side.gold.toFixed(0)}`;
 }
 
+function brain(data: GameData, kind: PlayerKind, seed: number) {
+  if (!kind.startsWith('log:')) return createBrain(data, kind, seed);
+  const log = JSON.parse(readFileSync(kind.slice(4), 'utf8')) as MatchLog;
+  return planBrain(data.ai.hard, planFrom(log.commands, 0, data.rules.tickRate));
+}
+
 function play(job: Job): Result {
   const data = loadGameData(job.override);
   const factions: [string, string] = job.swapped ? [job.fb, job.fa] : [job.fa, job.fb];
   const game = createGame(data, { seed: job.seed, factions, difficulty: job.a === 'easy' || job.b === 'easy' ? 'easy' : undefined });
-  const a = createBrain(data, job.a, job.seed * 7 + 1);
-  const b = createBrain(data, job.b, job.seed * 13 + 5);
+  const a = brain(data, job.a, job.seed * 7 + 1);
+  const b = brain(data, job.b, job.seed * 13 + 5);
   let early: [string, string] | undefined;
   runMatch(data, game, job.swapped ? [b, a] : [a, b], (g) => {
     if (g.tick === 6 * 60 * data.rules.tickRate) early = [describe(g.sides[job.swapped ? 1 : 0]), describe(g.sides[job.swapped ? 0 : 1])];

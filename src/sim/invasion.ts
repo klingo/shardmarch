@@ -7,8 +7,8 @@ import { type Game, HORDE, isCivilian, type Owner, type Side, type Unit } from '
 /**
  * The shard invasion. A rift opens in the middle of the field and both sides fight to hold it.
  * The side with more army at the rift or beyond it pushes a tug-of-war meter its way; a full meter
- * releases a surge of monsters that fight for it until they fall. If no monsters have appeared for
- * a while, wild ones erupt and march on both keeps. Every wave is stronger than the last.
+ * releases a surge of monsters that fight for it until they fall, and the meter waits until they have.
+ * After a while without a surge or an eruption, wild ones erupt and march on both keeps. Every wave is stronger than the last.
  */
 
 /** Whom a unit fights for: its side, unless it is a monster of a surge. */
@@ -32,6 +32,9 @@ export const holdOf = (data: GameData, game: Game, side: Side) =>
     (n, u) => (u.side === side && u.hp > 0 && !isCivilian(u) && u.type !== 'colossus' && atRift(data, side, u) ? n + statsOfUnit(data, game, u).def.value : n),
     0,
   );
+
+/** Whether any monster of a surge is still standing. */
+export const surgeAlive = (game: Game) => game.units.some((u) => u.loyal !== undefined && u.hp > 0);
 
 /** Level of the first wave: higher after a late start, when armies are already large. */
 export const firstLevel = ({ invasion }: GameData) =>
@@ -82,6 +85,11 @@ export function runInvasion(data: GameData, game: Game, dt: number) {
   const a = holdOf(data, game, 0);
   const b = holdOf(data, game, 1);
   rift.hold = [a, b];
+  // While a surge's monsters are alive, nothing charges and nothing erupts.
+  if (surgeAlive(game)) {
+    rift.quietSince = game.time;
+    return;
+  }
   if (a !== b && a + b >= inv.minHold) {
     const pushing: Side = a > b ? 0 : 1;
     rift.meter += (((a - b) / (a + b)) * dt) / (inv.charge * inv.chargeGrowth ** rift.surges[pushing]);

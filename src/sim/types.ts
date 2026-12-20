@@ -33,8 +33,6 @@ export interface Structure {
   research: Record<string, number>;
   /** Towers and keeps only; the closest enemy unless chosen otherwise. */
   focus?: Focus;
-  /** Damage and healing done so far by this structure or the units it trained. */
-  output: number;
 }
 
 export interface Unit {
@@ -182,8 +180,8 @@ export interface SideState {
   /** Colossi that have woken, and when the last one died. */
   colossusRisen?: number;
   colossusFellAt?: number;
-  /** Training is halted until this time. */
-  stalledUntil?: number;
+  /** Per tower slot: the time from which it can be built on again. */
+  towerReadyAt?: number[];
   stats: SideStats;
 }
 
