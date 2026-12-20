@@ -592,6 +592,7 @@ function attack(frame: Frame, u: Unit, stats: UnitStats, target: Target) {
     unitType: u.type,
     melee: !stats.def.projectile,
     siege: stats.siege,
+    airDamage: stats.airDamage,
     splash: a.splash?.radius,
     slow: a.slow,
     burn: a.burn,
@@ -681,6 +682,7 @@ function damageUnit(frame: Frame, e: Unit, hit: Hit, scale: number) {
   const stats = statsOfUnit(data, game, e);
   if (stats.dodge > 0 && random(game) < stats.dodge) return;
   let damage = hit.damage * scale * multiplier(data, hit.attackType, stats.def.armorType);
+  if (hit.airDamage && stats.def.flying) damage *= 1 + hit.airDamage;
   if (e.side !== HORDE && game.sides[e.side].stance === 'charge' && !isCivilian(e)) damage *= data.rules.stance.chargeDamageTaken;
   credit(frame, hit, Math.min(damage, e.hp));
   e.hp -= damage;

@@ -185,6 +185,8 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Gryphon counter** (2026-12-20, measured): at equal value, 20 plain Archers lose to 8 Gryphons (1 left), but with Reach 3 they win with 10 left, and with Reach and Weapons 3 with 18 left. Archers that shoot flyers first are enough; no change to range or stats. The counter guide uses unresearched units, so it still shows the Gryphon unbeaten.
 
+- **Flyer Hunter** (2026-12-20, owner's idea): a fourth-to-fifth Archer research track, +5% damage to flying units per level (15% at level 3). Measured with fully researched armies, 4 seeds each: 20 Archers against 8 Gryphons, no perks, Archers win 1 of 4 without it and 3 of 4 with +5% or more; Piercing Shot and Volley against Steel Bolts and Evasive Flight, 0, 1, 2 and 3 of 4 at +0, 5, 10 and 15%; Eagle Eye and Volley against Swift Wings and Thunder Strike, Gryphons win at every level, which makes that Gryphon perk pair the outlier. With 10 Footmen on each side the Gryphons all die, but the Archers' side only keeps units with +10% or more. The computer buys it only when the enemy has flyers.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.

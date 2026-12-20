@@ -100,6 +100,8 @@ export interface Hit {
   unitType: string;
   melee: boolean;
   siege: number;
+  /** Extra damage against flying units. */
+  airDamage?: number;
   splash?: number;
   slow?: { factor: number; duration: number };
   burn?: { dps: number; duration: number };

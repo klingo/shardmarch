@@ -14,6 +14,8 @@ export interface UnitStats {
   regen: number;
   thorns: number;
   siege: number;
+  /** Extra damage against flying units. */
+  airDamage: number;
   abilities: Abilities;
 }
 
@@ -111,6 +113,7 @@ function computeStats(data: GameData, side: SideState, unit: UnitKey): UnitStats
     regen: total('regen', def.regen ?? 0),
     thorns: total('thorns', 0),
     siege: total('siege', abilities.siege?.multiplier ?? 1),
+    airDamage: total('airDamage', 0),
     abilities,
   };
 }
@@ -180,6 +183,7 @@ function monsterStats(data: GameData, type: string, wave: number, strength: numb
       regen: 0,
       thorns: 0,
       siege: def.abilities?.siege?.multiplier ?? 1,
+      airDamage: 0,
       abilities: def.abilities ?? {},
     }));
   }

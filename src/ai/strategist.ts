@@ -235,7 +235,8 @@ function spend(
         const level = b.research[track] ?? 0;
         if (level >= faction.research.cost.gold.length) continue;
         const stat = faction.research.tracks[track].stat;
-        const gain = stat === 'speed' ? 0.06 : stat === 'range' ? 0.15 : stat === 'regen' ? 0.12 : 0.22;
+        const flyers = threats.some((p) => p.stats.def.flying);
+        const gain = stat === 'speed' ? 0.06 : stat === 'range' ? 0.15 : stat === 'regen' ? 0.12 : stat === 'airDamage' ? (flyers ? 0.3 : 0.01) : 0.22;
         const cost = { gold: faction.research.cost.gold[level], crystals: faction.research.cost.crystals[level] };
         // An opportunist puts its research into the units that counter what it faces.
         const counter = params.opportunist ? matchup(data, baseStats(data, game, side, faction.spawners[b.type].unit), threats) : 1;

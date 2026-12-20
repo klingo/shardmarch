@@ -122,7 +122,7 @@ export interface KeepDef extends DefenseDef {
 
 export type StatName =
   | 'hp' | 'attack' | 'range' | 'speed' | 'attackSpeed' | 'dodge' | 'crit' | 'regen'
-  | 'thorns' | 'siege' | 'healAmount' | 'healSpeed' | 'healTargets' | 'splashRadius';
+  | 'thorns' | 'siege' | 'healAmount' | 'healSpeed' | 'healTargets' | 'splashRadius' | 'airDamage';
 
 export interface Effect {
   stat: StatName;

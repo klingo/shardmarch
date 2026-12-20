@@ -853,3 +853,21 @@ describe('archers', () => {
     expect(archer.targetId).toBe(near.id);
   });
 });
+
+describe('Flyer Hunter research', () => {
+  it('adds damage against flyers only', () => {
+    const hurt = (target: string, level: number) => {
+      const game = createGame(data, { seed: 1 });
+      const archer = addUnit(game, 0, 'archer', 600);
+      archer.research = { airDamage: level };
+      const prey = addUnit(game, 1, target, 640);
+      prey.frozenUntil = 1e9;
+      prey.hp = prey.maxHp = 1e6;
+      step(data, game);
+      run(game, 0.3);
+      return prey.maxHp - prey.hp;
+    };
+    expect(hurt('gryphon', 3)).toBeCloseTo(hurt('gryphon', 0) * 1.15);
+    expect(hurt('footman', 3)).toBeCloseTo(hurt('footman', 0));
+  });
+});

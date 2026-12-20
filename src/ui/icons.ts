@@ -48,7 +48,7 @@ const ART: Record<string, string[]> = {
 };
 
 /** Which picture stands for an upgrade or research track, when the id differs. */
-const ALIASES: Record<string, string> = { healPower: 'heal', healSpeed: 'attackSpeed', respawn: 'spawnSpeed', ward: 'plate', splashRadius: 'splash', gatherers: 'count' };
+const ALIASES: Record<string, string> = { healPower: 'heal', healSpeed: 'attackSpeed', respawn: 'spawnSpeed', ward: 'plate', splashRadius: 'splash', gatherers: 'count', airDamage: 'air' };
 
 const cache = new Map<string, string>();
 
