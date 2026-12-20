@@ -442,6 +442,26 @@ describe('matches', () => {
   });
 });
 
+describe('remembered unit stats', () => {
+  it('follow every change to a living unit', () => {
+    const game = createGame(data, { seed: 1 });
+    const unit = addUnit(game, 0, 'footman', 500);
+    const hp = () => unitStats(data, game.sides[0], unit).hp;
+    const base = hp();
+    unit.level = 2;
+    const levelled = hp();
+    expect(levelled).toBeGreaterThan(base);
+    unit.promoted = true;
+    expect(hp()).toBeGreaterThan(levelled);
+    unit.promoted = false;
+    unit.level = 1;
+    unit.research = Object.fromEntries(data.factions.kingdom.research.units.footman.map((track) => [track, 3]));
+    expect(unitStats(data, game.sides[0], unit)).not.toBe(unitStats(data, game.sides[0], { type: 'footman', level: 1, perks: [], promoted: false }));
+    unit.research = {};
+    expect(hp()).toBe(base);
+  });
+});
+
 describe('holding and research', () => {
   it('brings units home without fighting on the way', () => {
     const game = createGame(data, { seed: 2 });

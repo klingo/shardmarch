@@ -41,6 +41,7 @@ npm run sim -- --units                        # add a per-unit efficiency table
 npm run sim -- --show                         # show what each side built
 npm run sim -- --fa kingdom --fb other        # faction against faction
 npm run sim -- --override my-values.json      # try values without editing the data
+npm run sim -- --workers 8                    # fewer processes (default: all threads but two)
 ```
 
 An override file mirrors the data layout, for example:

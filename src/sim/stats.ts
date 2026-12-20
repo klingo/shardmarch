@@ -27,7 +27,29 @@ export interface UnitKey {
 
 const cache = new WeakMap<SideState, { data: GameData; map: Map<string, UnitStats> }>();
 
+interface Remembered {
+  data: GameData;
+  side: SideState;
+  level: number;
+  perks: string[];
+  perkCount: number;
+  promoted: boolean;
+  research: UnitKey['research'];
+  stats: UnitStats;
+}
+
+/**
+ * What each unit was last given. Looked up several hundred million times in a long match, where building
+ * the text key alone took most of the run. A unit's `research` is replaced, never edited in place.
+ */
+const remembered = new WeakMap<UnitKey, Remembered>();
+
 export function unitStats(data: GameData, side: SideState, unit: UnitKey): UnitStats {
+  const last = remembered.get(unit);
+  if (
+    last && last.data === data && last.side === side && last.level === unit.level && last.promoted === unit.promoted &&
+    last.perks === unit.perks && last.perkCount === unit.perks.length && last.research === unit.research
+  ) return last.stats;
   let entry = cache.get(side);
   if (!entry || entry.data !== data) {
     entry = { data, map: new Map() };
@@ -36,6 +58,7 @@ export function unitStats(data: GameData, side: SideState, unit: UnitKey): UnitS
   const key = `${unit.type}|${unit.level}|${unit.promoted}|${unit.perks.join(',')}|${Object.entries(unit.research ?? {}).join(';')}`;
   let stats = entry.map.get(key);
   if (!stats) entry.map.set(key, (stats = computeStats(data, side, unit)));
+  remembered.set(unit, { data, side, level: unit.level, perks: unit.perks, perkCount: unit.perks.length, promoted: unit.promoted, research: unit.research, stats });
   return stats;
 }
 

@@ -189,6 +189,8 @@ Newest changes go into the section they belong to; note the date when a decision
 - The computer counts units at the rift for more when aiming powers. No stance is forced while the rift is open.
 - Monsters deal mostly crush and magic damage; with blade damage, plate-armoured single-building armies (Footmen, Shieldbearers) won most matches.
 
+- **Simulator speed** (2026-12-20, i9-13900K): workers run at above-normal priority on Windows, because at normal priority they stayed on the efficiency cores, and use all threads but two (was at most 6). Unit stats are remembered per unit (building the cache key took 62% of a run). Together about 9x on long matches. A GPU was ruled out: the simulation is branching TypeScript. Run one `sim` at a time; each already uses the whole machine.
+
 ## Current balance
 
 Simulated, so only an indication of how it plays for a person.

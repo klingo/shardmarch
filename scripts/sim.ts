@@ -10,7 +10,7 @@
  */
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, constants, setPriority } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createBrain, type PlayerKind, runMatch } from '../src/ai';
@@ -105,8 +105,8 @@ async function main() {
       override: { type: 'string' },
       units: { type: 'boolean', default: false },
       show: { type: 'boolean', default: false },
-      // Half the cores, at most six, so the computer stays usable.
-      workers: { type: 'string', default: String(Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2)))) },
+      // All threads but two, so the computer stays usable.
+      workers: { type: 'string', default: String(Math.max(1, availableParallelism() - 2)) },
     },
   });
   const data = loadGameData();
@@ -160,8 +160,11 @@ async function main() {
   console.log(`\n${jobs.length} matches in ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
 
-if (process.env.SIM_WORKER) process.on('message', (job: Job) => process.send!(play(job)));
-else {
+if (process.env.SIM_WORKER) {
+  // At normal priority Windows keeps background processes on the efficiency cores of hybrid processors.
+  if (process.platform === 'win32') setPriority(constants.priority.PRIORITY_ABOVE_NORMAL);
+  process.on('message', (job: Job) => process.send!(play(job)));
+} else {
   main().catch((error) => {
     console.error(error);
     process.exit(1);
