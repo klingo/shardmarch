@@ -193,37 +193,40 @@ describe('invasion', () => {
     expect(game.claimPoints[0]).toBeGreaterThan(0);
   });
 
-  it('gives the side that fills its bar a horde that stays until it falls', () => {
+  it('gives control for a while: survivors and waves appearing meanwhile are claimed for good', () => {
     const game = begin();
     game.claimPoints = [data.invasion.goal, 40];
     step(data, game);
     expect(game.claim).toMatchObject({ side: 0, stage: 1 });
-    expect(monsters(game).length).toBeGreaterThanOrEqual(data.invasion.army.base);
     expect(monsters(game).every((u) => u.loyal === 0)).toBe(true);
-    run(game, 20);
-    expect(monsters(game).some((u) => u.x > middle + 100)).toBe(true);
+    // A wave appearing during the control is claimed too.
+    monsters(game).forEach((u) => (u.hp = 0));
+    run(game, 0.2);
+    expect(monsters(game).length).toBeGreaterThan(0);
+    expect(monsters(game).every((u) => u.loyal === 0)).toBe(true);
     game.time = game.claim!.until;
     step(data, game);
     expect(game.claim).toBeNull();
     expect(game.claimPoints).toEqual([0, 40]);
-    // The claimed ones stay loyal, and new wild ones appear beside them.
-    expect(monsters(game).some((u) => u.loyal === 0)).toBe(true);
-    expect(monsters(game).some((u) => u.loyal === undefined)).toBe(true);
+    // They stay claimed, and the next wild wave only comes once they have fallen.
+    expect(monsters(game).every((u) => u.loyal === 0)).toBe(true);
+    monsters(game).forEach((u) => (u.hp = 0));
+    run(game, 0.2);
+    expect(monsters(game).length).toBeGreaterThan(0);
+    expect(monsters(game).every((u) => u.loyal === undefined)).toBe(true);
   });
 
-  it('gives nothing toward a claim for killing claimed monsters, and no claim is for good', () => {
+  it('gives nothing toward a claim for killing claimed monsters', () => {
     const game = begin();
-    game.claims = 2;
-    game.claimPoints = [0, data.invasion.goal * data.invasion.goalGrowth ** 2];
+    game.claimPoints = [data.invasion.goal, 0];
     step(data, game);
-    expect(claimGoal(data, game)).toBe(Math.round(data.invasion.goal * data.invasion.goalGrowth ** 3));
     const prey = monsters(game)[0];
     prey.hp = 1;
-    addUnit(game, 0, 'footman', prey.x - 8, prey.y);
+    addUnit(game, 1, 'footman', prey.x + 8, prey.y);
     run(game, 2);
     expect(prey.hp).toBeLessThanOrEqual(0);
     expect(game.claimPoints).toEqual([0, 0]);
-    expect(game.claim!.until).toBeCloseTo(data.invasion.start + data.invasion.rest, 0);
+    expect(claimGoal(data, game)).toBe(Math.round(data.invasion.goal * data.invasion.goalGrowth));
   });
 
   it('locks the far crystals to whoever does not command the monsters', () => {
@@ -542,30 +545,34 @@ describe('monster waves', () => {
     expect(monsters(game)).toHaveLength(data.invasion.count.base + data.invasion.count.perWave);
   });
 
-  it('breaks open in the end: no more claims, and stronger waves march until a keep falls', () => {
+  it('march on the keeps when they survive long enough, each wave anew', () => {
     const game = start();
-    game.time = data.invasion.start + data.invasion.overrun.after;
-    run(game, 1);
-    expect(game.overrun).toBe(true);
-    const level = game.level;
-    game.claimPoints = [data.invasion.goal, 0];
-    run(game, data.invasion.overrun.every);
-    expect(game.claim).toBeNull();
-    // Stronger, although the last wave was never beaten.
-    expect(game.level).toBe(level + data.invasion.overrun.levels);
-    expect(monsters(game).every((u) => u.march !== undefined)).toBe(true);
-    run(game, data.rules.pacing.hardEnd - game.time - 1);
-    expect(game.winner).not.toBeNull();
-    expect(game.sides.some((s) => s.keep.hp <= 0)).toBe(true);
+    for (let wave = 0; wave < 2; wave++) {
+      run(game, data.invasion.marchAfter - 5);
+      expect(game.marching).toBe(false);
+      run(game, 10);
+      expect(game.marching).toBe(true);
+      expect(monsters(game).every((u) => u.march !== undefined)).toBe(true);
+      monsters(game).forEach((u) => (u.hp = 0));
+      run(game, 0.2);
+    }
   });
 
-  it('march on the keeps when nobody claims them', () => {
-    const game = start();
-    run(game, data.invasion.marchAfter - 5);
-    expect(game.marching).toBe(false);
-    run(game, 10);
-    expect(game.marching).toBe(true);
-    expect(monsters(game).every((u) => u.march !== undefined)).toBe(true);
+  it('end a match between idle players within ten minutes', () => {
+    const game = createGame(data, { seed: 1 });
+    game.time = data.invasion.start;
+    run(game, 600);
+    expect(game.winner).not.toBeNull();
+    expect(game.time).toBeLessThan(data.invasion.start + 600);
+  });
+
+  it('start stronger after a late start', () => {
+    const late = loadGameData({ invasion: { start: 1500 } });
+    const game = createGame(late, { seed: 1 });
+    game.time = late.invasion.start;
+    step(late, game);
+    expect(game.level).toBe(late.invasion.startLevel + 4);
+    expect(monsters(game)).toHaveLength(late.invasion.count.base);
   });
 
   it('are weaker on Easy', () => {

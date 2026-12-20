@@ -4,10 +4,11 @@ import { statsOfUnit } from './stats';
 import { type Game, HORDE, type Owner, type Side, type Unit } from './types';
 
 /**
- * The shard invasion. Wild monsters gather in the middle of the field and defend their nest.
- * Each side fills a claim bar by killing them with its units; the side that fills it first wins
- * a horde that fights for it until it falls. After a pause new wild monsters appear.
- * In the end the rift breaks open: no more claims, and ever stronger waves march until a keep falls.
+ * The shard invasion. One wave of monsters at a time appears in the middle of the field, each
+ * stronger than the last. A wild wave guards its nest and, if still alive after a while, marches
+ * on both keeps. Each side fills a claim bar by killing wild monsters with its units; a full bar
+ * gives it control for a while: the monsters alive then, and any appearing meanwhile, fight for it
+ * until they fall.
  */
 
 /** Whom a unit fights for: its side, unless it is a monster that has been claimed. */
@@ -16,8 +17,8 @@ export const allegiance = (u: { side: Owner; loyal?: Side }): Owner => u.loyal ?
 /** Whether two allegiances may attack each other. */
 export const isFoe = (a: Owner, b: Owner) => a !== b;
 
-/** Wild monsters leave the nest for the keeps when nobody has claimed them in time. */
-export const marching = (data: GameData, game: Game) => game.overrun || (!game.claim && game.time >= game.contestAt + data.invasion.marchAfter);
+/** A wild wave leaves the nest for the keeps once it has survived long enough. */
+export const marching = (data: GameData, game: Game) => !game.claim && game.time >= game.waveAt + data.invasion.marchAfter;
 
 /** While the invasion lasts, only the side commanding the monsters may work the far crystals. */
 export const farCrystalsLocked = (game: Game, side: Side) => game.wave > 0 && game.claim?.side !== side;
@@ -34,7 +35,7 @@ export const claimGoal = (data: GameData, game: Game) => Math.round(data.invasio
 export function addClaimPoints(data: GameData, game: Game, monster: Unit) {
   const side = monster.claimBy;
   // Claimed monsters are worth nothing toward a claim.
-  if (side === undefined || monster.loyal !== undefined || game.overrun) return;
+  if (side === undefined || monster.loyal !== undefined) return;
   const value = statsOfUnit(data, game, monster).def.value;
   game.claimPoints[side] = Math.min(claimGoal(data, game), game.claimPoints[side] + value);
 }
@@ -48,6 +49,7 @@ const nestSpot = (data: GameData, game: Game) => ({
 function spawn(data: GameData, game: Game, count: number, strength: number, loyal?: Side) {
   const inv = data.invasion;
   game.wave++;
+  game.waveAt = game.time;
   const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
   for (let i = 0; i < count; i++) {
     const type = pattern[i % pattern.length];
@@ -65,82 +67,52 @@ function spawn(data: GameData, game: Game, count: number, strength: number, loya
   }
 }
 
-/** A new wild wave, one level stronger than the last. */
-function wildWave(data: GameData, game: Game) {
+/** Level of the first wave: higher after a late start, when armies are already large. */
+export const firstLevel = ({ invasion }: GameData) =>
+  invasion.startLevel + Math.max(0, Math.floor((invasion.start - invasion.late.after) / invasion.late.every));
+
+/** Extra levels of the monsters a side controls, growing with the first few claims. */
+const boost = (data: GameData, game: Game) => data.invasion.boost * Math.min(game.claims - 1, 2);
+
+/** The next wave, one level stronger than the last. It belongs to whoever is in control. */
+function nextWave(data: GameData, game: Game) {
   const inv = data.invasion;
-  game.level = game.level ? game.level + 1 : inv.startLevel;
-  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.level - inv.startLevel)));
-  spawn(data, game, count, game.level);
+  game.level = game.level ? game.level + 1 : firstLevel(data);
+  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.level - firstLevel(data))));
+  const side = game.claim?.side;
+  spawn(data, game, count, game.level + (side === undefined ? 0 : boost(data, game)), side);
   game.events.push({ type: 'wave', side: HORDE, ...nestCentre(data), wave: game.level });
 }
 
-/** An overrun wave: stronger than the last, whether or not that one has been beaten. */
-function overrunWave(data: GameData, game: Game) {
-  const { overrun, count } = data.invasion;
-  game.waveAt = game.time;
-  game.level += overrun.levels;
-  const wild = game.units.filter((u) => u.side === HORDE && u.loyal === undefined).length;
-  spawn(data, game, Math.max(0, Math.min(count.max, overrun.max - wild)), game.level);
-  game.events.push({ type: 'wave', side: HORDE, ...nestCentre(data), wave: game.level });
-}
-
-/** The winner takes the survivors and a large horde besides. */
+/** The winner takes control, starting with the survivors. */
 function claim(data: GameData, game: Game, side: Side) {
-  const inv = data.invasion;
   game.claims++;
   // The winner starts over; the other side keeps its progress.
   game.claimPoints[side] = 0;
-  game.claim = { side, stage: game.claims, until: game.time + inv.rest };
-  const boost = inv.boost * Math.min(game.claims - 1, 2);
+  game.claim = { side, stage: game.claims, until: game.time + data.invasion.control };
   for (const u of game.units) {
     if (u.side !== HORDE || u.loyal !== undefined) continue;
     const share = u.hp / u.maxHp;
     u.loyal = side;
     u.march = undefined;
     u.targetId = 0;
-    u.wave! += boost;
+    u.wave! += boost(data, game);
     u.maxHp = statsOfUnit(data, game, u).hp;
     u.hp = u.maxHp * share;
   }
-  const army = Math.min(inv.army.max, inv.army.base + inv.army.perClaim * (game.claims - 1));
-  spawn(data, game, army, game.level + boost, side);
   game.events.push({ type: 'claim', side, stage: game.claims, ...nestCentre(data) });
 }
 
 export function runInvasion(data: GameData, game: Game) {
   if (game.time < data.invasion.start) return;
-  if (game.wave === 0) {
-    game.contestAt = game.time;
-    return wildWave(data, game);
-  }
+  if (game.claim && game.time >= game.claim.until) game.claim = null;
 
-  const { overrun } = data.invasion;
-  if (!game.overrun && game.time >= data.invasion.start + overrun.after) {
-    game.overrun = true;
-    game.claim = null;
-    game.claimPoints = [0, 0];
-    game.events.push({ type: 'overrun', side: HORDE, ...nestCentre(data) });
-    overrunWave(data, game);
-  }
-
-  if (game.overrun) {
-    if (game.time >= game.waveAt + overrun.every) overrunWave(data, game);
-  } else if (game.claim) {
-    if (game.time < game.claim.until) return;
-    game.claim = null;
-    game.contestAt = game.time;
-    wildWave(data, game);
-  } else {
+  if (game.wave > 0 && !game.claim) {
     const [a, b] = game.claimPoints;
     // Equal full bars wait for the next kill to decide.
-    if (Math.max(a, b) >= claimGoal(data, game) && a !== b) {
-      claim(data, game, a > b ? 0 : 1);
-      game.marching = false;
-      return;
-    }
-    // Wild monsters only grow once the last of them has been beaten.
-    if (!game.units.some((u) => u.side === HORDE && u.loyal === undefined)) wildWave(data, game);
+    if (Math.max(a, b) >= claimGoal(data, game) && a !== b) claim(data, game, a > b ? 0 : 1);
   }
+  if (!game.units.some((u) => u.side === HORDE)) nextWave(data, game);
   sendOff(data, game);
 }
 

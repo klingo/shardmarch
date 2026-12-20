@@ -14,7 +14,7 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Once per match, a Shard Colossus bought at the keep can clear your half when you start losing.
 - Three opponents. All follow the same rules and income as you.
 
-From minute 15 (adjustable), monsters nest in the middle, stronger each time they are beaten; if nobody claims them within a minute, they march on both keeps. The side whose units kill enough of them wins a horde of its own. Six minutes in, the rift breaks open and ever stronger waves march until a keep falls.
+From minute 15 (adjustable), monsters appear in the middle, one wave at a time, each stronger than the last. A wave still alive after 30 seconds marches on both keeps. The side whose units kill enough of them takes control for 45 seconds: the monsters alive or appearing in that time fight for it.
 
 Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` Defend/Advance/Charge, `Q`/`W`/`E`/`R` powers, `N` hire mercenaries, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
 

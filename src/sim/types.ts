@@ -145,7 +145,6 @@ export type GameEvent =
   | { type: 'wave'; side: typeof HORDE; x: number; y: number; wave: number }
   | { type: 'claim'; side: Side; x: number; y: number; stage: number }
   | { type: 'march'; side: Owner; x: number; y: number }
-  | { type: 'overrun'; side: typeof HORDE; x: number; y: number }
   | { type: 'colossus'; side: Side; x: number; y: number }
   | { type: 'slam'; side: Owner; x: number; y: number; radius: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
@@ -200,15 +199,11 @@ export interface Game {
   wave: number;
   /** How strong the monsters are; rises with each wild wave, not with claim reinforcements. */
   level: number;
-  /** When the last overrun wave came. */
+  /** When the latest wave appeared. */
   waveAt: number;
-  /** The end game: no more claims, only marching waves. */
-  overrun: boolean;
-  /** The side commanding the monsters until new wild ones appear. */
+  /** The side in control of new monsters, and until when. */
   claim: { side: Side; stage: number; until: number } | null;
   claims: number;
-  /** When the current contest for the wild monsters began. */
-  contestAt: number;
   /** Whether the wild monsters have left the nest for the keeps. */
   marching: boolean;
   /** Factor on monster health and attack, lower on Easy. */

@@ -251,17 +251,12 @@ export interface Invasion {
   goalGrowth: number;
   /** Strength level of the first wave. */
   startLevel: number;
-  /** Seconds after a claim before new wild monsters appear. */
-  rest: number;
-  /** Monsters the winner of a claim gets, more with each claim. */
-  army: { base: number; perClaim: number; max: number };
+  /** A start later than `after` adds a level to the first wave for every `every` seconds. */
+  late: { after: number; every: number };
+  /** Seconds a claim gives control: monsters appearing meanwhile belong to the claimer. */
+  control: number;
   /** Levels of extra strength for a claimed horde, per claim after the first, at most twice. */
   boost: number;
-  /**
-   * The end game: `after` seconds of invasion claiming stops and a wave `levels` stronger marches out
-   * every `every` seconds, up to `max` wild monsters at once.
-   */
-  overrun: { after: number; every: number; levels: number; max: number };
   /** How far from the nest wild monsters will go. Must exceed every unit's range. */
   leash: number;
   /** Factor per wave on monster health and attack. */

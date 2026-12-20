@@ -1,3 +1,4 @@
+import { HORDE } from '../sim/types';
 import type { Cost, GameData, UpgradeDef } from '../data/types';
 import { buildingSprite } from '../render/buildings';
 import type { Slot } from '../render/renderer';
@@ -531,8 +532,7 @@ export class Hud {
     box.hidden = !game.wave;
     if (!game.wave) return;
     const times = (growth: number) => (growth ** (game.level - 1) * game.monsterStrength).toFixed(1);
-    const breaks = Math.max(0, Math.ceil(inv.start + inv.overrun.after - game.time));
-    $('invasionLevel').textContent = `INVASION LEVEL ${game.level}${game.overrun ? '' : ` · rift breaks in ${clock(breaks)}`}`;
+    $('invasionLevel').textContent = `INVASION LEVEL ${game.level}`;
     $('invasionPower').innerHTML = `${icon('hp')}×${times(inv.growth.hp)} ${icon('attack')}×${times(inv.growth.attack)}`;
     for (const side of [0, 1] as const) {
       const points = game.claimPoints[side];
@@ -541,15 +541,20 @@ export class Hud {
       $(`points${side}`).textContent = `${Math.floor(points)}/${goal}`;
     }
     const claim = game.claim;
-    const owner = claim?.side === 0 ? 'YOUR' : "THE ENEMY'S";
-    const text = game.overrun ? 'THE RIFT IS OPEN · hold out' : !claim ? (game.marching ? 'They march! Kill them with your units to claim them' : 'Claim them with your units before they march') : `${owner} HORDE · new monsters in`;
-    // There is nothing to fill until the wild monsters are back.
-    for (const bar of box.querySelectorAll<HTMLElement>('.claim')) bar.hidden = !!claim || game.overrun;
+    const owner = claim?.side === 0 ? 'YOU CONTROL' : 'THE ENEMY CONTROLS';
+    const wild = game.units.some((u) => u.side === HORDE && u.loyal === undefined);
+    const text = claim
+      ? `${owner} THE MONSTERS`
+      : !wild
+        ? 'New monsters come once these have fallen'
+        : game.marching ? 'They march! Kill them with your units to claim them' : 'Claim them with your units before they march';
+    // There is nothing to fill while a side is in control.
+    for (const bar of box.querySelectorAll<HTMLElement>('.claim')) bar.hidden = !!claim;
     $('claimState').textContent = text;
     const timer = $('claimTimer');
-    // Counts down to the next monsters, or to the march of the ones waiting.
-    const seconds = Math.max(0, Math.ceil((claim ? claim.until : game.contestAt + inv.marchAfter) - game.time));
-    timer.hidden = game.overrun || (!claim && seconds === 0);
+    // Counts down the control, or the time until the wild wave marches.
+    const seconds = Math.max(0, Math.ceil((claim ? claim.until : game.waveAt + inv.marchAfter) - game.time));
+    timer.hidden = !claim && (!wild || seconds === 0);
     if (!timer.hidden) {
       timer.textContent = clock(seconds);
       timer.classList.toggle('urgent', seconds <= 10);

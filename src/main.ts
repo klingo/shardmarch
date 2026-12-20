@@ -1,3 +1,4 @@
+import { firstLevel } from './sim/invasion';
 import { buildingSprite } from './render/buildings';
 import './ui/style.css';
 import { createBrain, type Difficulty } from './ai';
@@ -256,7 +257,7 @@ const SCREENS: Record<string, () => void> = {
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
         <li>The <b>Shard Colossus</b>, bought at the keep, wakes once when your base is broken into and sweeps your half of the field.</li>
         <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes monsters nest in the middle and shut down the far crystals. Kill them with your units to fill your claim bar: the first to fill it commands them. You get a horde that fights for you until it falls, and ${data.invasion.rest}s later new monsters appear. If nobody claims them within ${data.invasion.marchAfter}s, they march on both keeps. Each claim needs more kills than the last. ${data.invasion.overrun.after / 60} minutes into the invasion the rift breaks open: no more claims, only ever stronger waves until a keep falls.</li>
+        <li>After ${data.invasion.start / 60} minutes monsters appear in the middle, one wave at a time, each stronger than the last, and shut down the far crystals. A wave still alive after ${data.invasion.marchAfter}s marches on both keeps. Kill them with your units to fill your claim bar: a full bar gives you control for ${data.invasion.control}s, and every monster alive or appearing in that time fights for you until it falls. Each claim needs more kills than the last.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
@@ -548,13 +549,12 @@ function advance(dt: number) {
       alarm('Something stirs...', `Monsters gather in the middle in ${data.invasion.warning} seconds`);
     }
     for (const e of game.events) {
-      if (e.type === 'wave' && e.wave > data.invasion.startLevel) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
-      if (e.type === 'wave' && e.wave === data.invasion.startLevel) alarm('SHARD INVASION!', 'Kill the monsters with your units to claim them for your side!');
+      if (e.type === 'wave' && e.wave > firstLevel(data)) toast(`Invasion level ${e.wave}: the monsters grow stronger`);
+      if (e.type === 'wave' && e.wave === firstLevel(data)) alarm('SHARD INVASION!', 'Kill the monsters with your units to claim them for your side!');
       if (e.type === 'claim') {
-        alarm(e.side === 0 ? 'THE MONSTERS ARE YOURS!' : 'THE ENEMY CLAIMED THE MONSTERS!', e.side === 0 ? 'A horde marches with you until it falls.' : 'A horde marches on you until it falls.');
+        alarm(e.side === 0 ? 'THE MONSTERS ARE YOURS!' : 'THE ENEMY CLAIMED THE MONSTERS!', e.side === 0 ? `Monsters appearing in the next ${data.invasion.control}s fight for you.` : `Monsters appearing in the next ${data.invasion.control}s fight against you.`);
       }
-      if (e.type === 'overrun') alarm('THE RIFT BREAKS OPEN!', 'No more claims. Hold out longer than your enemy.');
-      if (e.type === 'march' && !game.overrun) toast('The monsters march on both keeps!');
+      if (e.type === 'march') toast('The monsters march on both keeps!');
       if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It drives them back to the middle.' : 'Fall back and let it crumble.');
       // The Colossus is heard wherever it rises.
       if (e.type === 'colossus') play('colossus');
