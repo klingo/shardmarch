@@ -187,6 +187,8 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Flyer Hunter** (2026-12-20, owner's idea): a fourth-to-fifth Archer research track, +5% damage to flying units per level (15% at level 3). Measured with fully researched armies, 4 seeds each: 20 Archers against 8 Gryphons, no perks, Archers win 1 of 4 without it and 3 of 4 with +5% or more; Piercing Shot and Volley against Steel Bolts and Evasive Flight, 0, 1, 2 and 3 of 4 at +0, 5, 10 and 15%; Eagle Eye and Volley against Swift Wings and Thunder Strike, Gryphons win at every level, which makes that Gryphon perk pair the outlier. With 10 Footmen on each side the Gryphons all die, but the Archers' side only keeps units with +10% or more. The computer buys it only when the enemy has flyers.
 
+- **Gryphon perks toned down slightly** (2026-12-20, owner's call, "not too much yet"): Swift Wings +15% speed and attack speed (was 20%), Thunder Strike splash radius 15 (was 18). Effect is small: in the fully upgraded 20 Archers against 8 Gryphons test, Swift Wings and Thunder Strike leave 5 to 5.5 Gryphons (was 5.3 to 6) and still win at every Flyer Hunter level. The rest of the Gryphon's strength is its research (30% dodge, crit, health) and 14.5 attack at range 60; the next lever if it is still too strong.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
