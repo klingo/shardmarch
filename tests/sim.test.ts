@@ -196,6 +196,19 @@ describe('shard rift', () => {
     expect(game.level).toBe(data.invasion.startLevel + 1);
   });
 
+  it('charges nothing while both sides have a unit at the rift', () => {
+    const game = open();
+    for (let i = 0; i < 8; i++) addUnit(game, 0, 'footman', middle, 10 + i * 10).hp = 100000;
+    const lone = addUnit(game, 1, 'footman', middle + 10, 5);
+    lone.hp = 100000;
+    lone.frozenUntil = 1e9;
+    run(game, 10);
+    expect(game.rift!.meter).toBe(0);
+    lone.hp = 0;
+    run(game, 10);
+    expect(game.rift!.meter).toBeGreaterThan(0);
+  });
+
   it('charges nothing while a surge is alive', () => {
     const game = open();
     for (let i = 0; i < 8; i++) addUnit(game, 0, 'footman', middle, 10 + i * 10).hp = 100000;
@@ -203,7 +216,7 @@ describe('shard rift', () => {
     for (const u of monsters(game)) u.hp = u.maxHp = 1e9;
     for (const u of game.units) u.frozenUntil = 1e9;
     run(game, data.invasion.eruptAfter + 10);
-    expect(game.rift).toMatchObject({ meter: 0, surges: [1, 0] });
+    expect(game.rift).toMatchObject({ meter: 0, surges: [1, 0], hold: [0, 0] });
     expect(game.wave).toBe(1);
     for (const u of monsters(game)) u.hp = 0;
     run(game, 5);
@@ -728,6 +741,23 @@ describe('match log', () => {
   });
 });
 
+describe('colossus area damage', () => {
+  it('strikes flyers and ground units alike', () => {
+    const game = createGame(data, { seed: 1 });
+    const giant = addUnit(game, 0, 'colossus', 700);
+    giant.cooldown = 0;
+    const ground = addUnit(game, 1, 'footman', 720);
+    const air = addUnit(game, 1, 'gryphon', 722);
+    for (const u of [ground, air]) {
+      u.hp = u.maxHp = 1e6;
+      u.frozenUntil = 1e9;
+    }
+    run(game, 2);
+    expect(ground.hp).toBeLessThan(ground.maxHp);
+    expect(air.hp).toBeLessThan(air.maxHp);
+  });
+});
+
 describe('frost nova', () => {
   it('stops enemies from moving and attacking', () => {
     const game = createGame(data, { seed: 2 });
@@ -735,7 +765,7 @@ describe('frost nova', () => {
     const mine = addUnit(game, 0, 'footman', 600);
     const foe = addUnit(game, 1, 'footman', 610);
     applyCommand(data, game, 0, { type: 'power', power: 'frost', x: 610, y: 50 });
-    run(game, 3);
+    run(game, 9);
     expect(foe.x).toBe(610);
     expect(mine.hp).toBe(mine.maxHp);
     expect(foe.hp).toBeLessThan(foe.maxHp);

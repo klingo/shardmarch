@@ -102,6 +102,8 @@ export interface Hit {
   siege: number;
   /** Extra damage against flying units. */
   airDamage?: number;
+  /** Splash and piercing reach both ground and air. */
+  bothLayers?: boolean;
   splash?: number;
   slow?: { factor: number; duration: number };
   burn?: { dps: number; duration: number };

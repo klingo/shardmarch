@@ -593,6 +593,7 @@ function attack(frame: Frame, u: Unit, stats: UnitStats, target: Target) {
     melee: !stats.def.projectile,
     siege: stats.siege,
     airDamage: stats.airDamage,
+    bothLayers: stats.def.hitsBothLayers,
     splash: a.splash?.radius,
     slow: a.slow,
     burn: a.burn,
@@ -744,9 +745,9 @@ function resolveHit(frame: Frame, hit: Hit) {
     }
   }
 
-  // Damage that spreads stays on the layer of what was aimed at: the ground or the air, never both.
+  // Damage that spreads stays on the layer of what was aimed at: the ground or the air, never both (the Colossus is the exception).
   const airborne = unit !== undefined && !!statsOfUnit(data, game, unit).def.flying;
-  const sameLayer = (e: Unit) => !!statsOfUnit(data, game, e).def.flying === airborne;
+  const sameLayer = (e: Unit) => hit.bothLayers || !!statsOfUnit(data, game, e).def.flying === airborne;
 
   if (hit.splash) {
     for (const e of foes(frame, hit.team ?? hit.side)) {

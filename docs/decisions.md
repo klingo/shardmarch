@@ -191,6 +191,8 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Dodge research +8% per level** (2026-12-20, owner's call, was 10%; shared by Wolves and Gryphons). Same test as above, 4 seeds each: 20 Archers against 8 Gryphons without perks, the Archers now win 4 of 4 with Flyer Hunter +5% or more (2 of 4 without); Piercing Shot and Volley against Steel Bolts and Evasive Flight, 4 of 4 at +10%; Eagle Eye and Volley against Swift Wings and Thunder Strike is still lost without Footmen (about 5 Gryphons left), but with 10 Footmen each every Gryphon dies. To be replayed by the owner.
 
+- **After the seventh match log** (2026-12-20, lost on Hard at 24:52; owner's changes): the rift is shut while a surge lives (hold shown as 0, meter 0, eruption timer stopped); **a side only charges the meter while the other has no unit at the rift** (one unit stops it; was a share of the difference); Frost Nova lasts 10 s (was 5); the Colossus' blows strike ground and air alike , the only exception to the layer rule. Findings: Hard's Colossus woke at 20:00 and the owner's army fell from about 45 units to 20 in 30 s, no surge for the owner after 19:13, then three enemy surges (levels 9 to 11, 50 to 67 monsters). The owner had 3000 to 6300 gold unspent and a full commander meter from 15:30 to 20:00; mercenaries were first hired at 24:04. Hard's Colossus and Frost were its best moments; its gatherers died 12 to 24 a minute from 16:00 and it still held on.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.

@@ -263,7 +263,7 @@ const SCREENS: Record<string, () => void> = {
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
         <li>The <b>Shard Colossus</b>, bought at the keep, wakes when your base is broken into and marches out past the rift.</li>
         <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have more army at the rift or beyond it than the enemy to charge its meter: a full meter summons a surge of monsters that fight for you (the meter then waits until they are dead), and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Every wave is stronger than the last.</li>
+        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have army at the rift or beyond it while the enemy has none to charge its meter (one enemy unit there stops it): a full meter summons a surge of monsters that fight for you (the meter then waits until they are dead), and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Every wave is stronger than the last.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),

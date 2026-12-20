@@ -6,7 +6,7 @@ import { type Game, HORDE, isCivilian, type Owner, type Side, type Unit } from '
 
 /**
  * The shard invasion. A rift opens in the middle of the field and both sides fight to hold it.
- * The side with more army at the rift or beyond it pushes a tug-of-war meter its way; a full meter
+ * A side that has army at the rift or beyond it, and the enemy none, pushes a tug-of-war meter its way; a full meter
  * releases a surge of monsters that fight for it until they fall, and the meter waits until they have.
  * After a while without a surge or an eruption, wild ones erupt and march on both keeps. Every wave is stronger than the last.
  */
@@ -84,15 +84,18 @@ export function runInvasion(data: GameData, game: Game, dt: number) {
   const rift = game.rift;
   const a = holdOf(data, game, 0);
   const b = holdOf(data, game, 1);
-  rift.hold = [a, b];
-  // While a surge's monsters are alive, nothing charges and nothing erupts.
+  // While a surge's monsters are alive the rift is shut: no hold, no charge, no eruption.
   if (surgeAlive(game)) {
+    rift.hold = [0, 0];
+    rift.meter = 0;
     rift.quietSince = game.time;
     return;
   }
-  if (a !== b && a + b >= inv.minHold) {
-    const pushing: Side = a > b ? 0 : 1;
-    rift.meter += (((a - b) / (a + b)) * dt) / (inv.charge * inv.chargeGrowth ** rift.surges[pushing]);
+  rift.hold = [a, b];
+  // Only a side with the rift to itself charges the meter: one unit of the other side stops it.
+  if ((a === 0) !== (b === 0) && a + b >= inv.minHold) {
+    const pushing: Side = a > 0 ? 0 : 1;
+    rift.meter += ((pushing === 0 ? 1 : -1) * dt) / (inv.charge * inv.chargeGrowth ** rift.surges[pushing]);
   }
   if (Math.abs(rift.meter) >= 1) {
     const side: Side = rift.meter > 0 ? 0 : 1;

@@ -505,8 +505,9 @@ export class Hud {
     $('hold1').textContent = `Enemy ${Math.round(foe)}`;
     const paused = surgeAlive(game);
     $('riftState').textContent = paused
-      ? 'The meter waits until the surge is dead'
-      : you === foe || you + foe < inv.minHold ? 'Send your army to the middle to take the rift' : you > foe ? 'You are charging a surge' : 'The enemy is charging a surge';
+      ? 'The rift is shut while the surge lives'
+      : you > 0 && foe > 0 ? 'Contested: nothing charges while both sides are there'
+      : you + foe < inv.minHold ? 'Send your army to the middle to take the rift' : you > 0 ? 'You are charging a surge' : 'The enemy is charging a surge';
     $('riftTimer').textContent = paused ? '' : `Eruption in ${clock(Math.max(0, Math.ceil(rift.quietSince + inv.eruptAfter - game.time)))}`;
     box.dataset.owner = rift.owner === null ? '' : String(rift.owner);
   }

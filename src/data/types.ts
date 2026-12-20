@@ -26,6 +26,8 @@ export interface UnitDef {
   speed: number;
   /** Worth in bounty, experience and commander meter. */
   value: number;
+  /** Its area damage strikes ground and air units alike. */
+  hitsBothLayers?: boolean;
   /** Picks a flyer within its range over anything on the ground. */
   prefersAir?: boolean;
   canHitAir: boolean;
