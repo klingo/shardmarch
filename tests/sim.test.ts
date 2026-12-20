@@ -758,6 +758,21 @@ describe('colossus area damage', () => {
   });
 });
 
+describe('frost nova on the colossus', () => {
+  it('slows it to half instead of freezing it', () => {
+    const walk = (frozen: boolean) => {
+      const game = createGame(data, { seed: 1 });
+      const giant = addUnit(game, 0, 'colossus', 300);
+      giant.bornAt = -10;
+      if (frozen) giant.frozenUntil = 1e9;
+      run(game, 4);
+      return giant.x - 300;
+    };
+    expect(walk(true)).toBeGreaterThan(0);
+    expect(walk(true)).toBeCloseTo(walk(false) * data.rules.colossus.frostSpeed, 0);
+  });
+});
+
 describe('frost nova', () => {
   it('stops enemies from moving and attacking', () => {
     const game = createGame(data, { seed: 2 });

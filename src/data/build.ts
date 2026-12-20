@@ -59,7 +59,7 @@ export function validate(data: GameData): string[] {
   num(rules.field, ['width', 'depth', 'keepX', 'holdX', 'rangedHoldX', 'homeCrystalX', 'keepCrystalX', 'richCrystalX'], 'rules.field');
   num(rules.start, ['gold', 'crystals'], 'rules.start');
   num(rules, ['towerRebuild'], 'rules');
-  num(rules.colossus, ['keepBelow', 'lifetime', 'beyond'], 'rules.colossus');
+  num(rules.colossus, ['keepBelow', 'lifetime', 'beyond', 'frostSpeed'], 'rules.colossus');
 
   const upgrades = (list: Record<string, any>, where: string) => {
     for (const [id, u] of Object.entries(list ?? {})) {

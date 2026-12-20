@@ -6,7 +6,7 @@ import type { Brain } from './ai/brain';
 import { audioSettings, type Effect, play, startAudio } from './audio/synth';
 import { loadGameData } from './data/browser';
 import { Renderer, type Slot, type View } from './render/renderer';
-import { type Command, freeTowerSlot, quote } from './sim/commands';
+import { type Command, freeTowerSlot, mercenaryPrice, quote } from './sim/commands';
 import { type MatchLog, record } from './replay';
 import { createGame } from './sim/create';
 import { step } from './sim/step';
@@ -79,6 +79,8 @@ function start(chosen: Difficulty) {
   warned = false;
   wasCut = wasFull = false;
   cutWarnedAt = -60;
+  idleSince = Infinity;
+  idleWarnedAt = -999;
   $('alert').hidden = true;
   renderer.reset();
   hud.reset();
@@ -187,6 +189,11 @@ let warned = false;
 let wasCut = false;
 let wasFull = false;
 let cutWarnedAt = -60;
+/** When the meter was first full or mercenaries first affordable, and when that was last pointed out. */
+let idleSince = Infinity;
+let idleWarnedAt = -999;
+const IDLE_AFTER = 45;
+const IDLE_EVERY = 90;
 let alertTimer = 0;
 function alarm(title: string, text: string) {
   const box = $('alert');
@@ -555,6 +562,16 @@ function warn() {
     play('levelup');
   }
   wasFull = full;
+  // Unused strength that sits there: nag now and then, so that a full meter or a pile of gold is not forgotten.
+  const hire = quote(data, game, 0, { type: 'mercenaries' }).ok;
+  if (!full && !hire) idleSince = Infinity;
+  else if (idleSince === Infinity) idleSince = game.time;
+  if (game.time - idleSince >= IDLE_AFTER && game.time - idleWarnedAt >= IDLE_EVERY) {
+    idleWarnedAt = game.time;
+    const todo = [full && 'the commander meter is full (Q W E R)', hire && `you can afford mercenaries: ${mercenaryPrice(data, s)} gold (N)`].filter(Boolean);
+    toast(`Unused for a while: ${todo.join(' and ')}`);
+    play('levelup');
+  }
 }
 
 /** Runs the simulation and the computer opponent for the elapsed time. */

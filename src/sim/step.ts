@@ -228,8 +228,9 @@ function runColossus(frame: Frame, u: Unit) {
     u.cooldown = Math.max(0, u.cooldown - dt);
     return;
   }
-  // Too big to be frozen or slowed.
-  u.cooldown = Math.max(0, u.cooldown - dt);
+  // Too big to be frozen, but a Frost Nova slows its stride and its blows.
+  const slow = frozen(game, u) ? data.rules.colossus.frostSpeed : 1;
+  u.cooldown = Math.max(0, u.cooldown - dt * slow);
   const dir = direction(side);
   // As far as it goes: past the far edge of the ground that holds the rift.
   const end = data.rules.field.width / 2 + dir * (data.invasion.radius + data.rules.colossus.beyond);
@@ -253,7 +254,7 @@ function runColossus(frame: Frame, u: Unit) {
   }
   const x = target ? (dir > 0 ? Math.min(end, target.x) : Math.max(end, target.x)) : end;
   const y = target ? target.y : data.rules.field.depth / 2;
-  if (Math.hypot(x - u.x, y - u.y) > 1) moveTo(frame, u, x, y, stats.speed);
+  if (Math.hypot(x - u.x, y - u.y) > 1) moveTo(frame, u, x, y, stats.speed * slow);
 }
 
 function runRepairer(frame: Frame, u: Unit) {

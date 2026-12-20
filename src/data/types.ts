@@ -211,8 +211,8 @@ export interface Rules {
   unitCap: number;
   /** Seconds after a heal before the same ally can be healed by a unit again. */
   healGap: number;
-  /** When the Shard Colossus wakes, how many seconds it lasts unharmed and how far past the rift it marches. */
-  colossus: { keepBelow: number; lifetime: number; beyond: number };
+  /** When the Shard Colossus wakes, how many seconds it lasts unharmed, how far past the rift it marches and how fast it moves and strikes while frozen. */
+  colossus: { keepBelow: number; lifetime: number; beyond: number; frostSpeed: number };
   /** Seconds a tower plot stays unusable after its tower is destroyed. */
   towerRebuild: number;
   /** Seconds until a keep replaces a lost repairman. */

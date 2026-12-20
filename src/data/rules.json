@@ -17,7 +17,7 @@
   "keepIncome": 4,
   "duplicateCostFactor": 1.5,
   "repairmanRespawn": 30,
-  "colossus": { "keepBelow": 0.75, "lifetime": 60, "beyond": 40 },
+  "colossus": { "keepBelow": 0.75, "lifetime": 60, "beyond": 40, "frostSpeed": 0.5 },
   "towerRebuild": 60,
   "unitCap": 65,
   "healGap": 1,
