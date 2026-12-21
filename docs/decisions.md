@@ -229,6 +229,8 @@ With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 mi
 
 ## Open items
 
+- **Next up** (agreed 2026-12-21, not started): playtest fixes and a harder Hard (stages 1-4, no bonus income), in [plan-2026-12-21.md](plan-2026-12-21.md).
+
 - Late-game gold has nowhere to go (27,000 unspent in one match; the owner finds income itself fine, 2026-12-19). Gold sinks were proposed, none agreed yet.
 
 - Owner feels something is missing. Proposed (2026-12-19), not agreed: a choice of one of three boons every few minutes, and a shard altar in the middle worth fighting for before the invasion.
