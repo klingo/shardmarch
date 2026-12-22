@@ -222,6 +222,7 @@ function spend(
     else if (unit.range >= 40 && frontline === 0) value *= 0.6;
     if (unit.def.flying && threats.length && threats.every((t) => !t.stats.def.canHitAir)) value *= 2;
     value = (value * taste(id) * (def.aiWeight ?? 1) ** (params.weightPower ?? 1)) / (1 + params.diversity * same);
+    value *= params.weights?.[id] ?? 1;
     values[id] = value;
     const needsCrystals = def.crystals > 0 && lodges === 0;
     if (open > reserved && !needsCrystals) add({ type: 'build', plot, building: id }, value * 1.6 * per100(buildCost(data, s, 'plot', id)) ** (threatened ? 0.8 : 0.35));

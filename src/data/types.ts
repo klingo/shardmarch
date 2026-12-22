@@ -322,6 +322,8 @@ export interface StrategistParams {
   weightPower?: number;
   /** Fewest seconds between changes of stance. */
   stanceEvery?: number;
+  /** Factor on how much each building is wanted, by building id. 1 if absent. */
+  weights?: Record<string, number>;
 }
 
 export interface AIConfig {

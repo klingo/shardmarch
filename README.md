@@ -35,6 +35,7 @@ Plays matches between computer players without graphics, for tuning values and c
 
 ```
 npm run sim                                   # standard report: AI levels and scripted strategies
+npm run sim -- --suite human                  # one score: Hard against the opponents in matches/pool.json
 npm run sim -- --suite mono                   # one-building armies against Hard
 npm run sim -- --a hard --b normal -n 40      # one pairing
 npm run sim -- --units                        # add a per-unit efficiency table
