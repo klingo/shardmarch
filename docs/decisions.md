@@ -205,6 +205,14 @@ Newest changes go into the section they belong to; note the date when a decision
   - **Monster levels** (replaces "every wave is a level stronger" and the 10-minute rule's mechanism): a surge raises the level (every `surgesPerLevel` surges, 1 for now); eruptions repeat the level with more monsters, every 25 s of quiet (was 40). 10 minutes after the rift opens **Overrun** begins: every eruption is a level stronger without limit, and a living surge no longer holds eruptions back. The rift panel counts down to it. A match no longer has to end within those 10 minutes, but soon after.
   - Measured (80 mirrors each, rift at 15): Hard against Hard takes a median 28 minutes, the longest 30 (5 minutes into Overrun); Normal against Normal 12.7. Idle players fall about 3 minutes after the rift opens (4 on Easy), long before Overrun.
 
+- **A harder Hard** (2026-12-22, agreed 2026-12-21; no bonus income or special rules):
+  - Yardstick: `sim --suite human`, one score against `matches/pool.json` (build orders of three recorded matches, Hard as it was, Normal, the scripts, computer players keeping to one kind of army). Current-version match logs go in `matches/`.
+  - **Hand-written rules did not help on their own**, each measured against the pool: hiring mercenaries despite the Colossus fund, releasing the fund when attacked, no Lodges while attacked, spending floating gold late, holding back for an opening strike at the rift, mustering before a charge, Meteor on few blockers, riding surges. All are switches in the strategist settings.
+  - **Searched settings did** (`npm run tune`, `scripts/search.ts`): Gold Mines and the Lodge much sooner, Meteor on 2 enemies, sloppier building choices, fewer Golem Forges, and mustering before a charge.
+  - **Hard adapts**: every 20 s it looks at the enemy's buildings and units and, after seeing the same kind twice, switches settings; for 2 minutes it then replaces buildings that no longer fit, upgraded ones too. One counter-strategy is kept, against an army at least 80% melee (it also uses the opening strike, the Meteor rule and spending the fund when attacked). Adapting Hard beats non-adapting Hard in 77.5% of 200 matches.
+  - Counters not kept: against flyers (the general setting already won about 95%, and every trigger tried made the score worse or no better), and against towers (the search found nothing beyond the general setting). Melee triggers of 50% and 65% switched against the wrong armies.
+  - Score: 64.4 before, 89.0 after. The settings were searched against this very pool and recorded build orders cannot react, so the figure flatters Hard. Only a playtest can say how it feels.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -215,7 +223,7 @@ Newest changes go into the section they belong to; note the date when a decision
 - Tower range was raised for the compact base; tower and keep HP and attack were lowered to compensate.
 - Faction folders are discovered automatically; the menu has no faction picker yet.
 - **No AI look-ahead or Web Worker** (changed from the plan). A look-ahead for stances was built and removed: Hard won 31% against Normal with it and 81% without.
-- Hard was tuned by hand with batches of simulated matches. There is no automated tournament or weight search.
+- Hard's settings come from an evolutionary search against the opponent pool (since 2026-12-22; tuned by hand before). `data/ai.json` holds the result.
 - Keeps can fire at several enemies at once (`targets`), added because matches ended after 3-4 minutes. Since 2026-12-19 it has to be bought.
 - Monsters are a third owner (`HORDE`, side 2) in the simulation; `game.sides` only holds the two players. A surge monster has `loyal`. The rift's state is `game.rift`; numbers are in `src/data/invasion.json`.
 - Unit-wise counters are not hand-written: `src/sim/duel.ts` fights equally valuable groups and reads off the result, so they follow the stats.
@@ -234,12 +242,27 @@ Simulated, so only an indication of how it plays for a person.
 | Normal vs Easy (20 matches) | 100% |
 | Hard vs rush, greed, turtle (20 each) | 100% |
 | One building type only vs Hard (10 each) | 0% |
+| Adapting Hard vs non-adapting Hard (200) | 77.5% |
 
-With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. With Overrun (2026-12-22), 80 mirrors: Hard against Hard with a rift at 15 takes a median 28.2 minutes (longest 30.0), at 10 minutes 23.2 (longest 24.7); Normal against Normal about 12.5 either way. In 80 Hard mirrors the left side won 37, and the side with the first surge won 47. The first version had the left side winning only 27, because alternating wave types sent each keep a different mix; eruptions now send mirrored halves. `sim` swaps sides, so it cannot show a side bias.
+Against the pool (`--suite human -n 40`), Hard before and after 2026-12-22:
+
+| Opponent | Before | After |
+|---|---|---|
+| Build order, match of 21 Dec | 45% | 93% |
+| Build order, match of 20 Dec 22:31 | 50% | 75% |
+| Build order, match of 20 Dec 16:54 | 90% | 93% |
+| Hard as it was | 40% | 75% |
+| Ranged army | 68% | 100% |
+| Flyer army | 28% | 95% |
+| Tower player | 95% | 100% |
+| Melee army, early army, Normal, rush, turtle, greed | 100% | 100% |
+| Score (weighted) | 64.4 | 89.0 |
+
+With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. With Overrun (2026-12-22), 80 mirrors: Hard against Hard with a rift at 15 takes a median 25.0 minutes (longest 29.1), at 10 minutes 20.0 (longest 24.0); Normal against Normal about 12.5 either way. In 80 Hard mirrors before the 2026-12-22 settings the left side won 37, and the side with the first surge won 47. The first version had the left side winning only 27, because alternating wave types sent each keep a different mix; eruptions now send mirrored halves. `sim` swaps sides, so it cannot show a side bias.
 
 ## Open items
 
-- **In progress** (agreed 2026-12-21): a harder Hard (stages 1-4, no bonus income), Part B of [plan-2026-12-21.md](plan-2026-12-21.md). Part A, the playtest fixes, is done and untested by a person.
+- The playtest fixes and the harder Hard of [plan-2026-12-21.md](plan-2026-12-21.md) are untested by a person. Asked for: 3-5 Hard matches with their logs, then add them to `matches/` and search again. Stage 5 of the plan waits for that.
 
 - Late-game gold has nowhere to go (27,000 unspent in one match; the owner finds income itself fine, 2026-12-19). Gold sinks were proposed, none agreed yet.
 
@@ -249,7 +272,7 @@ With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 mi
 
 - **Hold the Rift**, the three Colossi (now walking out past the rift), the Keep Crystal as a fallback only, tower ruins, the paused surge meter and area damage by layer (2026-12-20) are untested by a person, as are the slower ranged and faster melee training and the stronger Healing Rain and Frost Nova.
 
-- Hard is still reported too easy; the 2026-12-20 changes (crystal rule, tower ruins, fewer Footmen) make it beat recorded human build orders far more often in simulation, but only a person can say. Pyromancers have only Wolves. Also open: whether to drop the Cleric limit of 8.
+- Hard was reported too easy before the 2026-12-22 work; the 2026-12-20 changes (crystal rule, tower ruins, fewer Footmen) make it beat recorded human build orders far more often in simulation, but only a person can say. Pyromancers have only Wolves. Also open: whether to drop the Cleric limit of 8.
 
 - The owner found Hard "too easy" in the latest match (2026-12-19), so the Colossus was never needed and is still untested.
 

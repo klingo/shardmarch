@@ -17,12 +17,18 @@
   },
   "hard": {
     "interval": 0.5,
-    "mineEvery": 30, "startMines": 3, "maxMines": 4,
-    "lodgeAt": 200, "maxLodges": 2,
+    "mineEvery": 23, "startMines": 3, "maxMines": 4,
+    "lodgeAt": 105, "maxLodges": 2,
     "towerAt": 240, "towers": 1,
-    "counterWeight": 0.6, "noise": 0.04, "diversity": 0.6,
+    "counterWeight": 0.6, "noise": 0.18, "diversity": 0.6,
     "upgradeBias": 1.3,
-    "meteorMin": 5,
-    "smartStance": 1, "rebuild": 1, "aim": 1, "colossus": 480, "saveShare": 0.2, "opportunist": 1, "holdBelow": 0.4, "elite": 1, "weightPower": 1
+    "meteorMin": 2,
+    "smartStance": 1, "rebuild": 1, "aim": 1, "colossus": 480, "saveShare": 0.2, "opportunist": 1, "holdBelow": 0.4, "elite": 1, "weightPower": 1,
+    "muster": 1.1,
+    "weights": { "forge": 0.62 },
+    "adapt": 20,
+    "counters": [
+      { "name": "melee", "when": { "melee": 0.8 }, "params": {"mineEvery":25,"lodgeAt":224,"towerAt":60,"diversity":0.9,"upgradeBias":1.72,"saveShare":0,"holdBelow":1,"muster":0,"weights":{"barracks":2.36,"bulwark":2.87,"range":1.65,"den":0.14,"chapel":0.76,"magetower":2.19,"aviary":2.71,"forge":0.99},"releaseFund":1,"hoard":60,"blockers":3} }
+    ]
   }
 }

@@ -3,6 +3,7 @@ import { HORDE } from '../src/sim/types';
 import { unitCounters } from '../src/sim/duel';
 import { describe, expect, it } from 'vitest';
 import { createBrain, runMatch } from '../src/ai';
+import { adapter } from '../src/ai/adapt';
 import { buildGameData } from '../src/data/build';
 import { loadGameData, loadRawData } from '../src/data/node';
 import { applyCommand, pendingPerks, quote } from '../src/sim/commands';
@@ -979,5 +980,26 @@ describe('Flyer Hunter research', () => {
     const own = data.factions.kingdom.units.archer.airDamage!;
     expect(hurt('gryphon', 3)).toBeCloseTo((hurt('gryphon', 0) * (1 + own + 0.15)) / (1 + own));
     expect(hurt('footman', 3)).toBeCloseTo(hurt('footman', 0));
+  });
+});
+
+describe('Hard adapting to its opponent', () => {
+  const base = { ...data.ai.hard, adapt: 20, counters: [{ name: 'melee', when: { melee: 0.8 }, params: { towerAt: 1 } }] };
+  const build = (game: Game, plot: number, building: string) => applyCommand(data, game, 1, { type: 'build', plot, building });
+
+  it('switches after seeing the same kind of army twice, and back when it changes', () => {
+    const game = rich();
+    for (let plot = 0; plot < 4; plot++) expect(build(game, plot, 'barracks')).toBe(true);
+    const look = adapter(base);
+    const at = (time: number) => {
+      game.time = time;
+      return look(data, game, 1);
+    };
+    expect(at(20)).toMatchObject({ changed: false, params: { towerAt: base.towerAt } });
+    expect(at(40)).toMatchObject({ changed: true, params: { towerAt: 1 } });
+    expect(at(60).changed).toBe(false);
+    for (let plot = 4; plot < 8; plot++) build(game, plot, 'range');
+    expect(at(80)).toMatchObject({ changed: false, params: { towerAt: 1 } });
+    expect(at(100)).toMatchObject({ changed: true, params: { towerAt: base.towerAt } });
   });
 });

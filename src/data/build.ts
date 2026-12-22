@@ -80,6 +80,31 @@ export function validate(data: GameData): string[] {
   }
   for (const id of invasion.waves.flat()) if (!invasion.units[id]) errors.push(`invasion.waves: unknown monster "${id}"`);
 
+  const AI_KEYS = [
+    'interval', 'mineEvery', 'startMines', 'maxMines', 'lodgeAt', 'maxLodges', 'towerAt', 'towers', 'counterWeight', 'noise',
+    'diversity', 'upgradeBias', 'meteorMin', 'smartStance', 'rebuild', 'aim', 'colossus', 'saveShare', 'holdBelow', 'opportunist', 'elite',
+  ];
+  const spawnerIds = new Set(Object.values(data.factions).flatMap((f) => Object.keys(f.spawners)));
+  const weights = (w: Record<string, number> | undefined, where: string) => {
+    for (const id of Object.keys(w ?? {})) {
+      if (!spawnerIds.has(id)) errors.push(`${where}: unknown building "${id}"`);
+      num(w, [id], where);
+    }
+  };
+  for (const level of ['normal', 'hard'] as const) {
+    const params = data.ai[level];
+    num(params, AI_KEYS, `ai.${level}`);
+    weights(params.weights, `ai.${level}.weights`);
+    if (params.adapt !== undefined) num(params, ['adapt'], `ai.${level}`);
+    for (const c of params.counters ?? []) {
+      const at = `ai.${level}.counters.${c.name}`;
+      if (!c.name || !c.when || !c.params) errors.push(`${at} needs a name, "when" and "params"`);
+      num(c.when, Object.keys(c.when ?? {}), `${at}.when`);
+      for (const k of Object.keys(c.when ?? {})) if (!['towers', 'flying', 'ranged', 'melee', 'rushBefore'].includes(k)) errors.push(`${at}.when: unknown "${k}"`);
+      weights(c.params?.weights, `${at}.params.weights`);
+    }
+  }
+
   for (const f of Object.values(data.factions)) {
     const at = `factions.${f.id}`;
     const attackType = (t: string, where: string) => {

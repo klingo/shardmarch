@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "sim": "tsx scripts/sim.ts",
+    "tune": "tsx scripts/tune.ts",
     "replay": "tsx scripts/replay.ts"
   },
   "devDependencies": {

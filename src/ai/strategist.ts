@@ -8,7 +8,9 @@ import { direction, sideX } from '../sim/layout';
 import { random } from '../sim/rng';
 import { type Game, HORDE, type Side, type Stance, type Unit, isCivilian } from '../sim/types';
 import { type Brain, count, freeSlot, type Issue } from './brain';
+import { adapter } from './adapt';
 import { armyProfile, armyValue, baseStats, damagePerSecond, matchup, type Profile, spawnerStrength, toughness } from './evaluate';
+import { clearBlockers, hoarding, openingStrike, riftMemory, riftStance, strikeFund } from './rift';
 
 interface Plan {
   command: Command;
@@ -16,14 +18,22 @@ interface Plan {
   score: number;
 }
 
-export function strategistBrain(params: StrategistParams, seed: number): Brain {
+/** Seconds after switching settings in which buildings that no longer fit are replaced before anything else is bought. */
+const RESHUFFLE = 120;
+
+export function strategistBrain(base: StrategistParams, seed: number): Brain {
   const rng = { rng: seed };
+  const adapt = adapter(base);
+  let params = base;
+  /** Until this time, buildings that no longer fit are replaced readily. */
+  let reshuffle = 0;
   const luck = new Map<string, number>();
 
   /** What had been earned when saving for the Colossus began. */
   let savingFrom: number | undefined;
   /** Towers bought so far, and the last change of stance. */
   const state = { towerBuys: 0, stanceAt: -99 };
+  const rift = riftMemory();
 
   /** A random taste per building type, so sloppy players stay consistently sloppy for a while. */
   const taste = (key: string) => {
@@ -32,7 +42,7 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
   };
 
   return {
-    interval: params.interval,
+    interval: base.interval,
     think(data, game, side, raw) {
       const issue: Issue = (c) => {
         const done = raw(c);
@@ -40,6 +50,12 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
         return done;
       };
       const enemy = (1 - side) as Side;
+      const now = adapt(data, game, enemy);
+      params = now.params;
+      if (now.changed) {
+        luck.clear();
+        reshuffle = game.time + RESHUFFLE;
+      }
       const threats = armyProfile(data, game, enemy);
       choosePerks(data, game, side, threats, issue);
       // Stopping everything to save for the Colossus cost more than it gave, so a little is put aside instead.
@@ -58,26 +74,43 @@ export function strategistBrain(params: StrategistParams, seed: number): Brain {
           fund = Math.min(giants.gold[bought], (own.stats.goldEarned - savingFrom) * params.saveShare);
         }
       }
+      const attacked = underAttack(data, game, side);
+      if (params.releaseFund && attacked) fund = 0;
       // Gold that has nowhere else to go hires mercenaries.
-      if (!own.plots.includes(null) && own.gold - fund >= mercenaryPrice(data, own)) issue({ type: 'mercenaries' });
-      const saving = params.elite > 0 && raiseElite(data, game, side, params.elite, issue);
+      const price = mercenaryPrice(data, own);
+      const floating = params.spare !== undefined && params.spare > 0 && own.gold - fund >= price * 1.5;
+      if (!hoarding(data, game, params) && (floating || !own.plots.includes(null)) && own.gold - (params.mercsFirst ? 0 : fund) >= price) issue({ type: 'mercenaries' });
+      openingStrike(data, game, side, params, rift, issue);
+      fund += strikeFund(data, game, side, params);
+      const elite = params.elite + (params.spare && own.crystals > 200 ? 1 : 0);
+      const saving = params.elite > 0 && raiseElite(data, game, side, elite, issue);
       for (let i = 0; i < 4 && !saving; i++) {
-        if (!spend(data, game, side, threats, issue, params, taste, fund, state.towerBuys)) break;
+        if (!spend(data, game, side, threats, issue, params, taste, fund, state.towerBuys, game.time < reshuffle)) break;
         if (random(rng) < 0.3) luck.clear();
       }
-      if (params.opportunist) strike(data, game, side, issue, fund);
+      if (params.opportunist && !hoarding(data, game, params)) strike(data, game, side, issue, fund);
+      clearBlockers(data, game, side, params, issue);
       usePowers(data, game, side, issue, params);
       if (params.aim) aimTowers(data, game, side, issue);
       if (params.smartStance && game.time - state.stanceAt >= (params.stanceEvery ?? 0)) {
-        chooseStance(data, game, side, (c) => {
+        const change: Issue = (c) => {
           const done = issue(c);
           if (done) state.stanceAt = game.time;
           return done;
-        }, params.holdBelow, params.opportunist ? 1.25 : 1.6);
+        };
+        const stance = riftStance(data, game, side, params, rift);
+        if (stance) change({ type: 'stance', stance });
+        else chooseStance(data, game, side, change, params.holdBelow, params.opportunist ? 1.25 : 1.6);
       }
     },
   };
 }
+
+/** Whether enemies have got behind the home crystals. */
+const underAttack = (data: GameData, game: Game, side: Side) => {
+  const line = sideX(data, side, data.rules.field.homeCrystalX);
+  return game.units.some((u) => isFoe(side, allegiance(u)) && (u.x - line) * direction(side) < 0);
+};
 
 /** Whether the enemy's army is weak enough to be attacked in force. */
 const opening = (data: GameData, game: Game, side: Side) => {
@@ -176,6 +209,8 @@ function spend(
   /** Gold not to be touched. */
   fund: number,
   towerBuys: number,
+  /** The settings have just changed. */
+  reshuffle: boolean,
 ): boolean {
   const s = game.sides[side];
   const faction = data.factions[s.faction];
@@ -190,11 +225,11 @@ function spend(
   const per100 = (cost: Cost) => 100 / (cost.gold + 2 * cost.crystals);
 
   const wantedMines = Math.min(params.maxMines, params.startMines + Math.floor(game.time / params.mineEvery));
-  const dir = direction(side);
-  const threatened = game.units.some((u) => isFoe(side, allegiance(u)) && (u.x - sideX(data, side, data.rules.field.homeCrystalX)) * dir < 0);
+  const threatened = underAttack(data, game, side);
+  const lodgesWait = params.safeLodges !== undefined && params.safeLodges > 0 && threatened;
   if (mines < wantedMines && (spawners >= 2 || mines === 0) && !threatened) add({ type: 'mine', slot: freeSlot(s.mines) }, 100);
-  if (plot >= 0 && lodges < 1 && game.time >= params.lodgeAt && spawners >= 3) add({ type: 'build', plot, building: 'lodge' }, 90);
-  if (plot >= 0 && lodges >= 1 && lodges < params.maxLodges && spawners >= 6 && s.crystals < 30 && game.time > params.lodgeAt * 3) {
+  if (plot >= 0 && !lodgesWait && lodges < 1 && game.time >= params.lodgeAt && spawners >= 3) add({ type: 'build', plot, building: 'lodge' }, 90);
+  if (plot >= 0 && !lodgesWait && lodges >= 1 && lodges < params.maxLodges && spawners >= 6 && s.crystals < 30 && game.time > params.lodgeAt * 3) {
     add({ type: 'build', plot, building: 'lodge' }, 2);
   }
   // Cut off from the home crystals, gatherers need somewhere safe to work.
@@ -293,6 +328,9 @@ function spend(
     }
   }
 
+  // Just after switching, a building that no longer fits comes before everything else.
+  if (reshuffle && params.rebuild && plot < 0 && s.gold - fund > 400 && rebuild(data, game, side, values, issue, true)) return true;
+
   plans.sort((a, b) => b.score - a.score);
   for (const plan of plans) {
     const q = quote(data, game, side, plan.command);
@@ -300,17 +338,20 @@ function spend(
     // Missing crystals must not block all spending, but short gold is worth saving for.
     if (q.reason === 'Not enough gold') return false;
   }
-  if (params.rebuild && plot < 0 && s.gold > 900) return rebuild(data, game, side, values, issue);
+  if (params.rebuild && plot < 0 && s.gold > 900) return rebuild(data, game, side, values, issue, false);
   return false;
 }
 
-/** Replaces the worst building when the opponent's army has changed and money is piling up. */
-function rebuild(data: GameData, game: Game, side: Side, values: Record<string, number>, issue: Issue): boolean {
+/**
+ * Replaces the worst building when the opponent's army has changed and money is piling up, or at once after a
+ * switch of settings, when even an upgraded one may go.
+ */
+function rebuild(data: GameData, game: Game, side: Side, values: Record<string, number>, issue: Issue, upgraded: boolean): boolean {
   const s = game.sides[side];
   const best = Object.keys(values).sort((a, b) => values[b] - values[a])[0];
   let worst = -1;
   s.plots.forEach((b, i) => {
-    if (b?.kind === 'spawner' && b.level === 1 && (worst < 0 || values[b.type] < values[s.plots[worst]!.type])) worst = i;
+    if (b?.kind === 'spawner' && (upgraded || b.level === 1) && (worst < 0 || values[b.type] < values[s.plots[worst]!.type])) worst = i;
   });
   if (worst < 0 || values[best] < values[s.plots[worst]!.type] * 1.5) return false;
   if (s.crystals < data.factions[s.faction].spawners[best].crystals) return false;
@@ -346,6 +387,8 @@ export function usePowers(data: GameData, game: Game, side: Side, issue: Issue, 
   const threats = foes.filter((u) => (u.x - sideX(data, side, data.rules.field.holdX + 80)) * direction(side) < 0).length;
   for (const [id, power] of Object.entries(faction.powers)) {
     if (s.meter < power.cost) continue;
+    // Before the rift opens, the meter is kept for the reinforcements of the opening strike.
+    if (hoarding(data, game, params) && power.kind !== 'reinforce') continue;
     if (power.kind === 'reinforce') {
       if (threats >= 5) issue({ type: 'power', power: id, x: 0, y: 0 });
       continue;

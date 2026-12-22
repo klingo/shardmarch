@@ -324,6 +324,33 @@ export interface StrategistParams {
   stanceEvery?: number;
   /** Factor on how much each building is wanted, by building id. 1 if absent. */
   weights?: Record<string, number>;
+  /** 1 to hire mercenaries even with gold that was being put aside for the Colossus. */
+  mercsFirst?: number;
+  /** 1 to spend what was put aside while the base is under attack. */
+  releaseFund?: number;
+  /** 1 not to build Gatherer Lodges while the base is under attack. */
+  safeLodges?: number;
+  /** 1 to spend what piles up late: mercenaries with plots still free, one more dear building for crystals. */
+  spare?: number;
+  /** Seconds before the rift opens in which gold and meter are held back for one strike. */
+  hoard?: number;
+  /** Defends until its army is worth this share of the enemy's, then charges, while the rift is open. */
+  muster?: number;
+  /** Casts Meteor on enemies at the rift when there are at most this many. */
+  blockers?: number;
+  /** Surge monsters it takes to advance with its own, or fall back from the enemy's. */
+  surgeRide?: number;
+  /** Seconds between looks at what the opponent has; 0 or absent keeps the same settings throughout. */
+  adapt?: number;
+  /** Settings to switch to against kinds of army; the first that fits is taken. */
+  counters?: CounterStrategy[];
+}
+
+export interface CounterStrategy {
+  name: string;
+  /** All that are given must hold: tower count, shares of the army, or an early army with little economy. */
+  when: { towers?: number; flying?: number; ranged?: number; melee?: number; rushBefore?: number };
+  params: Partial<StrategistParams>;
 }
 
 export interface AIConfig {
