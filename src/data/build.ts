@@ -69,7 +69,8 @@ export function validate(data: GameData): string[] {
   };
 
   const { invasion } = data;
-  num(invasion, ['start', 'warning', 'radius', 'charge', 'chargeGrowth', 'minHold', 'eruptAfter', 'startLevel'], 'invasion');
+  num(invasion, ['start', 'warning', 'radius', 'charge', 'chargeGrowth', 'minHold', 'eruptAfter', 'startLevel', 'surgesPerLevel', 'overrunAfter'], 'invasion');
+  if (!(invasion.surgesPerLevel >= 1)) errors.push('invasion.surgesPerLevel must be at least 1');
   num(invasion.late, ['after', 'every'], 'invasion.late');
   num(invasion.count, ['base', 'perWave', 'max'], 'invasion.count');
   num(invasion.growth, ['hp', 'attack'], 'invasion.growth');
@@ -87,6 +88,7 @@ export function validate(data: GameData): string[] {
     for (const [id, u] of Object.entries(f.units)) {
       num(u, ['hp', 'attack', 'range', 'attackInterval', 'speed', 'value'], `${at}.units.${id}`);
       if (u.limit !== undefined) num(u, ['limit'], `${at}.units.${id}`);
+      if (u.airDamage !== undefined) num(u, ['airDamage'], `${at}.units.${id}`);
       attackType(u.attackType, `${at}.units.${id}`);
       if (!matchups.armorTypes.includes(u.armorType)) errors.push(`${at}.units.${id}: unknown armor type "${u.armorType}"`);
     }

@@ -14,7 +14,7 @@ A 1v1 pixel-art auto-battler that runs in the browser. Raise buildings, let your
 - Up to three Shard Colossi, bought at the keep, march out past the rift when you are broken into.
 - Three opponents. All follow the same rules and income as you.
 
-From minute 15 (adjustable), a shard rift opens in the middle. Be there, or beyond it, with the enemy nowhere near, to charge it and summon monsters that fight for you. Leave it alone too long and wild ones erupt towards both keeps. Every wave is stronger than the last.
+From minute 15 (adjustable), a shard rift opens in the middle. Be there, or beyond it, with the enemy nowhere near, to charge it and summon monsters that fight for you. Leave it alone too long and wild ones erupt towards both keeps. Surges make the monsters stronger and every wave is larger. Ten minutes after the rift opens, Overrun begins: every eruption is stronger than the last.
 
 Keys: `1`-`8` buildings, `G` lodge, `M` mine, `T`/`Y` towers, `Z`/`X`/`C` Defend/Advance/Charge, `Q`/`W`/`E`/`R` powers, `N` hire mercenaries, Shift-click buys every affordable level, `A`/`D` or arrows to scroll, `H` home, `V` match-ups, `Space` pause, `F` speed, `Esc` cancel.
 

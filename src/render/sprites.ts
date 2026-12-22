@@ -13,6 +13,8 @@ interface UnitArt {
   body: string[];
   /** Two walking frames drawn below the body. */
   legs: [string[], string[]];
+  /** Pixels above the feet at which its shots leave. */
+  launch?: number;
 }
 
 const UNIT_ART: Record<string, UnitArt> = {
@@ -46,6 +48,7 @@ const UNIT_ART: Record<string, UnitArt> = {
     legs: [['....Km.mK..K..', '....KK.KK.....'], ['...Km...mK.K..', '...KK...KK....']],
   },
   archer: {
+    launch: 4,
     body: [
       '....KKK.....',
       '...KTTTK.KK.',
@@ -86,6 +89,7 @@ const UNIT_ART: Record<string, UnitArt> = {
     legs: [['.KTTHHHTTKW.', '..KK...KK.W.'], ['.KTTHHHTTKW.', '...KK.KK..W.']],
   },
   pyromancer: {
+    launch: 6,
     body: [
       '.....K......',
       '....KPK...O.',
@@ -120,6 +124,7 @@ const UNIT_ART: Record<string, UnitArt> = {
     ],
   },
   gryphon: {
+    launch: 7,
     body: [
       '............KKK.......',
       '...........KMMMK......',
@@ -161,6 +166,7 @@ const UNIT_ART: Record<string, UnitArt> = {
     legs: [['..KpK.KpK..', '..KK..KK...'], ['.KpK...KpK.', '.KK.....KK.']],
   },
   spitter: {
+    launch: 5,
     body: [
       '...KKKK....',
       '..KPPPPK...',
@@ -191,6 +197,8 @@ const UNIT_ART: Record<string, UnitArt> = {
     legs: [['...KppK.KppK....', '...KKKK.KKKK....'], ['..KppK...KppK...', '..KKKK...KKKK...']],
   },
 };
+
+export const launchHeight = (name: string) => UNIT_ART[name]?.launch ?? 8;
 
 /** Wings are drawn separately so they can flap. */
 const WING: [string[], string[]] = [

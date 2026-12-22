@@ -270,7 +270,7 @@ const SCREENS: Record<string, () => void> = {
         <li>Losing units and buildings fills the commander meter: Frost Nova, Healing Rain, Meteor and Reinforcements.</li>
         <li>The <b>Shard Colossus</b>, bought at the keep, wakes when your base is broken into and marches out past the rift.</li>
         <li>Switch your army between Advance, Defend (fall back to your towers) and Charge.</li>
-        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have army at the rift or beyond it while the enemy has none to charge its meter (one enemy unit there stops it): a full meter summons a surge of monsters that fight for you (the meter then waits until they are dead), and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Every wave is stronger than the last.</li>
+        <li>After ${data.invasion.start / 60} minutes a shard rift opens in the middle and shuts the far crystals. Have army at the rift or beyond it while the enemy has none to charge its meter (one enemy unit there stops it): a full meter summons a surge of monsters that fight for you (the meter then waits until they are dead), and only the side of the latest surge may work the far crystals. After ${data.invasion.eruptAfter}s without monsters, wild ones erupt and march on both keeps. Surges make the monsters stronger and every wave is larger. ${data.invasion.overrunAfter / 60} minutes after the rift opens, <b>Overrun</b> begins: every eruption is stronger than the last, until a keep falls.</li>
       </ul>
       <p><b>Keys:</b> 1-8 buildings · G lodge · M mine · T/Y towers · Z/X/C stance · Q/W/E/R powers · B damage report · A/D or arrows scroll · H home · Space pause · F speed · V match-ups · Esc cancel</p>
       ${back}`),
@@ -599,6 +599,7 @@ function advance(dt: number) {
         alarm(e.side === 0 ? 'YOUR SHARD SURGE!' : 'THE ENEMY SHARD SURGE!', `Level ${e.level} monsters march ${e.side === 0 ? 'with you' : 'on you'}.`);
       }
       if (e.type === 'eruption') toast(`The rift erupts: level ${e.level} monsters march on both keeps!`);
+      if (e.type === 'overrun') alarm('OVERRUN!', 'Every eruption is now stronger than the last. Finish it.');
       if (e.type === 'colossus') alarm(e.side === 0 ? 'YOUR COLOSSUS WAKES!' : 'THE ENEMY COLOSSUS WAKES!', e.side === 0 ? 'It marches out past the rift.' : 'Fall back and let it crumble.');
       // The Colossus is heard wherever it rises.
       if (e.type === 'colossus') play('colossus');

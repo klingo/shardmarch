@@ -41,6 +41,8 @@ export interface UnitDef {
   crit?: number;
   critMult?: number;
   regen?: number;
+  /** Extra damage against flying units, as a share. */
+  airDamage?: number;
   projectile?: string;
   abilities?: Abilities;
 }
@@ -256,6 +258,10 @@ export interface Invasion {
   minHold: number;
   /** Seconds without monsters appearing after which wild ones erupt. */
   eruptAfter: number;
+  /** Surges it takes to raise the monsters by a level. */
+  surgesPerLevel: number;
+  /** Seconds after the rift opens when Overrun begins: from then on every eruption is a level stronger. */
+  overrunAfter: number;
   /** Strength level of the first wave. */
   startLevel: number;
   /** A start later than `after` adds a level to the first wave for every `every` seconds. */

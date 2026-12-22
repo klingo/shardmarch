@@ -195,6 +195,16 @@ Newest changes go into the section they belong to; note the date when a decision
 
 - **Idle nag and Frost against the Colossus** (2026-12-21, owner's choice): a toast every 90 s once the commander meter has been full, or mercenaries affordable, for 45 s; Frost Nova slows a Shard Colossus to half speed and half attack speed (`rules.colossus.frostSpeed`) instead of nothing. Eruption growth stays as it is for now.
 
+- **Playtest fixes after the 21 Dec match** (2026-12-22, owner's list; won on Hard at 25:01):
+  - Counters changed in real fights, so the guide follows: Archers deal +40% to flyers (unit field `airDamage`) and now beat the Gryphon Rider; the Golem has 700 HP (was 780) and loses to Pyromancers, which are unchanged; Shieldbearers hit for 10 (was 5) and crush does x1 against leather (was 0.75), so they beat Wolves. Side effects: the Golem is weaker against everything, Golems and monster Brutes hit leather harder.
+  - Units' shots leave from their weapon and end at the target's middle; towers and keeps shoot as before.
+  - Frost Nova: 6 s (was 10), and only those caught as it starts are frozen.
+  - Rubble with a countdown marks a destroyed tower's plot on both sides.
+  - Colossus: 30 s (was 60), because it arrives after 22-28 s. Golem-heavy or all-promoted armies hold it for 31-42 s, so against those it crumbles short.
+  - The rift is purple while both sides stand there.
+  - **Monster levels** (replaces "every wave is a level stronger" and the 10-minute rule's mechanism): a surge raises the level (every `surgesPerLevel` surges, 1 for now); eruptions repeat the level with more monsters, every 25 s of quiet (was 40). 10 minutes after the rift opens **Overrun** begins: every eruption is a level stronger without limit, and a living surge no longer holds eruptions back. The rift panel counts down to it. A match no longer has to end within those 10 minutes, but soon after.
+  - Measured (80 mirrors each, rift at 15): Hard against Hard takes a median 28 minutes, the longest 30 (5 minutes into Overrun); Normal against Normal 12.7. Idle players fall about 3 minutes after the rift opens (4 on Easy), long before Overrun.
+
 ## Technical
 
 - Canvas 2D world, HTML overlay, no engine. Deterministic simulation at 20 ticks per second with seeded randomness, shared by game, AI and simulator.
@@ -225,11 +235,11 @@ Simulated, so only an indication of how it plays for a person.
 | Hard vs rush, greed, turtle (20 each) | 100% |
 | One building type only vs Hard (10 each) | 0% |
 
-With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. Longest mirror matches (20 per pairing) for a rift at 10, 15, 20 and 25 minutes: 17.7, 24.2, 27.8 and 32.7. In 80 Hard mirrors the left side won 37, and the side with the first surge won 47. The first version had the left side winning only 27, because alternating wave types sent each keep a different mix; eruptions now send mirrored halves. `sim` swaps sides, so it cannot show a side bias.
+With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 minutes, and matches against Easy or the scripted opponents about 7, below the 10-15 minute target. With Overrun (2026-12-22), 80 mirrors: Hard against Hard with a rift at 15 takes a median 28.2 minutes (longest 30.0), at 10 minutes 23.2 (longest 24.7); Normal against Normal about 12.5 either way. In 80 Hard mirrors the left side won 37, and the side with the first surge won 47. The first version had the left side winning only 27, because alternating wave types sent each keep a different mix; eruptions now send mirrored halves. `sim` swaps sides, so it cannot show a side bias.
 
 ## Open items
 
-- **Next up** (agreed 2026-12-21, not started): playtest fixes and a harder Hard (stages 1-4, no bonus income), in [plan-2026-12-21.md](plan-2026-12-21.md).
+- **In progress** (agreed 2026-12-21): a harder Hard (stages 1-4, no bonus income), Part B of [plan-2026-12-21.md](plan-2026-12-21.md). Part A, the playtest fixes, is done and untested by a person.
 
 - Late-game gold has nowhere to go (27,000 unspent in one match; the owner finds income itself fine, 2026-12-19). Gold sinks were proposed, none agreed yet.
 
@@ -239,11 +249,11 @@ With Hold the Rift (2026-12-20), Hard against Normal typically takes about 11 mi
 
 - **Hold the Rift**, the three Colossi (now walking out past the rift), the Keep Crystal as a fallback only, tower ruins, the paused surge meter and area damage by layer (2026-12-20) are untested by a person, as are the slower ranged and faster melee training and the stronger Healing Rain and Frost Nova.
 
-- Hard is still reported too easy; the 2026-12-20 changes (crystal rule, tower ruins, fewer Footmen) make it beat recorded human build orders far more often in simulation, but only a person can say. Gryphon Riders have no counter; Pyromancers have only Wolves. Also open: whether to drop the Cleric limit of 8.
+- Hard is still reported too easy; the 2026-12-20 changes (crystal rule, tower ruins, fewer Footmen) make it beat recorded human build orders far more often in simulation, but only a person can say. Pyromancers have only Wolves. Also open: whether to drop the Cleric limit of 8.
 
 - The owner found Hard "too easy" in the latest match (2026-12-19), so the Colossus was never needed and is still untested.
 
-- Shard Golem (2026-12-19): in the duel table only the Gryphon Rider beats it. Magic x2 makes Pyromancers even with it; x2.5 would let them win.
+- Shard Golem: since 2026-12-22 the Gryphon Rider and the Pyromancer beat it in the duel table.
 
 - From the owner's playtests still to hear: whether being pushed back to the towers is now recoverable (the Colossus is still untested). Match length is good apart from the Cleric wall; icons are understandable.
 - Not yet checked: sound by ear, browsers other than Chromium, every upgrade through the interface.

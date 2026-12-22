@@ -5,10 +5,10 @@ import { crystalUnsafe } from '../sim/danger';
 import { farCrystalsLocked } from '../sim/invasion';
 import { depositPosition, slotPosition } from '../sim/layout';
 import { statsOfUnit } from '../sim/stats';
-import { type Game, type GameEvent, HORDE, type Owner, type Structure, type StructureKind, type Unit, isCivilian, type Side } from '../sim/types';
+import { type Game, type GameEvent, HORDE, type Owner, type Structure, type StructureKind, type Unit, isCivilian, type Side, type Projectile } from '../sim/types';
 import { buildingSprite } from './buildings';
 import { drawBehindUnit, drawStar, drawStructureUpgrades, drawUnitDecor, type Look, unitLook } from './looks';
-import { PALETTE as P, unitSprite } from './sprites';
+import { launchHeight, PALETTE as P, unitSprite } from './sprites';
 
 export type SlotGroup = 'plot' | 'mine' | 'tower' | 'keep';
 export interface Slot {
@@ -48,6 +48,19 @@ interface Ring {
 export const SLOT_KIND: Record<SlotGroup, StructureKind> = { plot: 'spawner', mine: 'mine', tower: 'tower', keep: 'keep' };
 const SLOT_SIZE: Record<SlotGroup, [number, number]> = { plot: [38, 34], mine: [36, 30], tower: [22, 44], keep: [62, 76] };
 
+/** Height above the ground at which towers and keeps shoot. */
+const SHOT_HEIGHT = 10;
+/** How high flyers are drawn above their shadow. */
+const FLIGHT = 18;
+
+/** Where a shot was first seen, and its height there and at the end. */
+interface ShotPath {
+  x: number;
+  y: number;
+  from: number;
+  to: number;
+}
+
 /** A repeatable pseudo-random number, for scenery that must not flicker. */
 const noise = (n: number) => {
   const x = Math.sin(n * 12.9898) * 43758.5453;
@@ -62,6 +75,7 @@ export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private particles: Particle[] = [];
   private rings: Ring[] = [];
+  private shots = new Map<number, ShotPath>();
   private shake = 0;
   private clock = 0;
   private labels?: HTMLElement;
@@ -76,6 +90,7 @@ export class Renderer {
   reset() {
     this.particles = [];
     this.rings = [];
+    this.shots.clear();
     this.camera = 0;
   }
 
@@ -214,6 +229,9 @@ export class Renderer {
         if (s && visible(s.x)) scene.push({ y: s.y, draw: () => this.drawStructure(game, s) });
       }
     }
+    for (const ruin of this.ruins(game)) {
+      if (visible(ruin.x)) scene.push({ y: ruin.y, draw: () => this.drawRubble(ruin.x, ruin.y) });
+    }
     for (const deposit of this.deposits(game)) {
       scene.push({ y: deposit.y - 8, draw: () => this.drawCrystals(deposit.x, deposit.y, deposit.rich) });
     }
@@ -350,7 +368,8 @@ export class Renderer {
     const bottom = this.depthY(this.data.rules.field.depth);
     const { radius, minHold } = this.data.invasion;
     const [a, b] = game.rift!.hold;
-    const holder = a === b || a + b < minHold ? HORDE : a > b ? 0 : 1;
+    // Purple while both are there, as nobody is charging.
+    const holder = (a > 0 && b > 0) || a + b < minHold ? HORDE : a > b ? 0 : 1;
     const [tint] = this.team(game, holder);
     const ground = this.depthY(0);
     c.globalAlpha = 0.16;
@@ -447,7 +466,7 @@ export class Renderer {
     // A short lunge shows the attack.
     const since = game.time - u.attackedAt;
     const lunge = since >= 0 && since < 0.18 ? u.facing * 2 : 0;
-    const float = def.flying ? 18 + Math.round(Math.sin(this.clock * 4 + u.id) * 2) : 0;
+    const float = def.flying ? FLIGHT + Math.round(Math.sin(this.clock * 4 + u.id) * 2) : 0;
     // A pounce is shown as an arc from where it began to where it landed.
     const jump = u.leapt ? Math.min(1, (game.time - u.leapt.at) / 0.35) : 1;
     const atX = jump < 1 ? u.leapt!.x + (u.x - u.leapt!.x) * jump : u.x;
@@ -587,13 +606,34 @@ export class Renderer {
     });
   }
 
-  /** Tower plots that cannot be built on yet, with the seconds left. */
+  /** Tower plots of either side that cannot be built on yet, with the seconds left. */
   private ruins(game: Game) {
-    const s = game.sides[0];
-    return s.towers.flatMap((t, index) => {
-      const wait = t ? 0 : Math.ceil(towerWait(game, s, index));
-      return wait ? [{ ...slotPosition(this.data, 0, 'tower', index), label: ['ruins', `${wait}s`] }] : [];
+    return ([0, 1] as Side[]).flatMap((side) => {
+      const s = game.sides[side];
+      return s.towers.flatMap((t, index) => {
+        const wait = t ? 0 : Math.ceil(towerWait(game, s, index));
+        return wait ? [{ ...slotPosition(this.data, side, 'tower', index), label: ['ruins', `${wait}s`] }] : [];
+      });
     });
+  }
+
+  /** What is left of a destroyed tower: a stump of wall among fallen stones. */
+  private drawRubble(x: number, y: number) {
+    const c = this.ctx;
+    const base = Math.round(this.depthY(y)) + 3;
+    const stones = [[-10, 0, 6, 4], [-5, -3, 5, 7], [0, -1, 5, 5], [5, 0, 6, 3], [-2, 3, 4, 3], [9, 2, 3, 2], [-12, 3, 3, 2]];
+    c.fillStyle = 'rgba(20,20,30,0.3)';
+    c.fillRect(Math.round(x) - 11, base - 1, 23, 4);
+    for (const [dx, dy, w, h] of stones) {
+      const left = Math.round(x) + dx;
+      const top = base + dy - h;
+      c.fillStyle = P.K;
+      c.fillRect(left - 1, top - 1, w + 2, h + 2);
+      c.fillStyle = P.f;
+      c.fillRect(left, top, w, h);
+      c.fillStyle = P.F;
+      c.fillRect(left, top, w - 1, 1);
+    }
   }
 
   private drawCrystals(x: number, y: number, rich: boolean) {
@@ -645,9 +685,15 @@ export class Renderer {
 
   private drawProjectiles(game: Game) {
     const c = this.ctx;
+    const flying = new Set(game.projectiles.map((p) => p.id));
+    for (const id of this.shots.keys()) if (!flying.has(id)) this.shots.delete(id);
     for (const p of game.projectiles) {
+      let path = this.shots.get(p.id);
+      if (!path) this.shots.set(p.id, (path = this.shotPath(game, p)));
+      const done = Math.hypot(p.x - path.x, p.y - path.y);
+      const share = done / (done + Math.hypot(p.tx - p.x, p.ty - p.y) || 1);
       const x = Math.round(p.x);
-      const y = Math.round(this.depthY(p.y) - 10);
+      const y = Math.round(this.depthY(p.y) - path.from - (path.to - path.from) * share);
       const dir = p.tx >= p.x ? 1 : -1;
       // Perks can tint a projectile and give it a trail.
       const tint = this.projectileTint(game, p.hit.attackerId);
@@ -669,6 +715,25 @@ export class Renderer {
         c.fillRect(x - 1, y - 1, 3, 3);
       }
     }
+  }
+
+  /** A unit's shot leaves from its weapon and ends at the target's middle. */
+  private shotPath(game: Game, p: Projectile): ShotPath {
+    const path = { x: p.x, y: p.y, from: SHOT_HEIGHT, to: SHOT_HEIGHT };
+    const { attackerId, side, unitType, targetId } = p.hit;
+    const def = side === HORDE ? this.data.invasion.units[unitType] : this.data.factions[game.sides[side].faction].units[unitType];
+    // Towers and keeps are not units.
+    if (!def) return path;
+    const size = (u: Unit | undefined, scale?: number) => scale ?? (u?.promoted ? this.data.rules.promoted.scale : 1);
+    const shooter = game.units.find((u) => u.id === attackerId);
+    path.from = launchHeight(def.sprite) * size(shooter, def.scale) + (def.flying ? FLIGHT : 0);
+    const target = game.units.find((u) => u.id === targetId);
+    if (target) {
+      const aimed = statsOfUnit(this.data, game, target).def;
+      const height = unitSprite(aimed.sprite, this.team(game, target.side), false).height;
+      path.to = (height * size(target, aimed.scale)) / 2 + (aimed.flying ? FLIGHT : 0);
+    }
+    return path;
   }
 
   private projectileTint(game: Game, attackerId: number): string | undefined {

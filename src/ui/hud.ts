@@ -4,7 +4,7 @@ import type { Slot } from '../render/renderer';
 import { type Command, freeTowerSlot, towerWait, maxLodges, pendingPerks, quote, buildCost, structureAt, upgradesFor } from '../sim/commands';
 import { defenseStats, unitStats } from '../sim/stats';
 import { mercenaryPrice } from '../sim/commands';
-import { surgeAlive } from '../sim/invasion';
+import { overrunAt, surgeAlive } from '../sim/invasion';
 import { armySize } from '../sim/step';
 import { type Focus, type Game, type Structure, isCivilian } from '../sim/types';
 import { icon } from './icons';
@@ -350,7 +350,7 @@ export class Hud {
     $('army').textContent = `${armySize(game, 0)}/${this.data.rules.unitCap}`;
     const soon = this.data.invasion.start - game.time;
     $('time').textContent = clock(game.time);
-    $('storm').textContent = !game.wave && soon < this.data.invasion.warning ? `Invasion in ${Math.ceil(soon)}s` : '';
+    $('storm').textContent = !game.rift && soon < this.data.invasion.warning ? `Invasion in ${Math.ceil(soon)}s` : '';
     this.invasion(game);
     this.frontLine(game);
     this.report(game);
@@ -508,7 +508,10 @@ export class Hud {
       ? 'The rift is shut while the surge lives'
       : you > 0 && foe > 0 ? 'Contested: nothing charges while both sides are there'
       : you + foe < inv.minHold ? 'Send your army to the middle to take the rift' : you > 0 ? 'You are charging a surge' : 'The enemy is charging a surge';
-    $('riftTimer').textContent = paused ? '' : `Eruption in ${clock(Math.max(0, Math.ceil(rift.quietSince + inv.eruptAfter - game.time)))}`;
+    const until = (time: number) => clock(Math.max(0, Math.ceil(time - game.time)));
+    const overrun = game.time >= overrunAt(this.data);
+    const eruption = paused && !overrun ? '' : `Eruption in ${until(rift.quietSince + inv.eruptAfter)} · `;
+    $('riftTimer').textContent = `${eruption}${overrun ? 'OVERRUN: each one stronger' : `Overrun in ${until(overrunAt(this.data))}`}`;
     box.dataset.owner = rift.owner === null ? '' : String(rift.owner);
   }
 

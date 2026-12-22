@@ -8,7 +8,9 @@ import { type Game, HORDE, isCivilian, type Owner, type Side, type Unit } from '
  * The shard invasion. A rift opens in the middle of the field and both sides fight to hold it.
  * A side that has army at the rift or beyond it, and the enemy none, pushes a tug-of-war meter its way; a full meter
  * releases a surge of monsters that fight for it until they fall, and the meter waits until they have.
- * After a while without a surge or an eruption, wild ones erupt and march on both keeps. Every wave is stronger than the last.
+ * After a while without a surge or an eruption, wild ones erupt and march on both keeps. Surges make the monsters
+ * stronger; eruptions repeat the current level with more of them. In Overrun, some minutes after the rift opens,
+ * every eruption is a level stronger and nothing holds them back, so that the match ends.
  */
 
 /** Whom a unit fights for: its side, unless it is a monster of a surge. */
@@ -40,13 +42,18 @@ export const surgeAlive = (game: Game) => game.units.some((u) => u.loyal !== und
 export const firstLevel = ({ invasion }: GameData) =>
   invasion.startLevel + Math.max(0, Math.floor((invasion.start - invasion.late.after) / invasion.late.every));
 
-/** The next wave, one level stronger than the last: loyal to a side, or wild and split between both keeps. */
+/** When every eruption starts to come a level stronger. */
+export const overrunAt = ({ invasion }: GameData) => invasion.start + invasion.overrunAfter;
+
+/** The next wave, larger than the last: loyal to a side, or wild and split between both keeps. */
 function spawn(data: GameData, game: Game, loyal?: Side) {
   const inv = data.invasion;
-  game.level = game.level ? game.level + 1 : firstLevel(data);
+  const [a, b] = game.rift!.surges;
+  const stronger = loyal === undefined ? game.time >= overrunAt(data) : (a + b) % inv.surgesPerLevel === 0;
+  game.level = !game.level ? firstLevel(data) : game.level + (stronger ? 1 : 0);
   game.wave++;
   game.rift!.quietSince = game.time;
-  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.level - firstLevel(data))));
+  const count = Math.min(inv.count.max, Math.round(inv.count.base + inv.count.perWave * (game.wave - 1)));
   const pattern = inv.waves[(game.wave - 1) % inv.waves.length];
   const centre = riftCentre(data);
   let x = 0;
@@ -82,16 +89,20 @@ export function runInvasion(data: GameData, game: Game, dt: number) {
     game.events.push({ type: 'rift', side: HORDE, ...riftCentre(data) });
   }
   const rift = game.rift;
-  const a = holdOf(data, game, 0);
-  const b = holdOf(data, game, 1);
-  // While a surge's monsters are alive the rift is shut: no hold, no charge, no eruption.
-  if (surgeAlive(game)) {
-    rift.hold = [0, 0];
-    rift.meter = 0;
-    rift.quietSince = game.time;
-    return;
+  const overrun = game.time >= overrunAt(data);
+  if (overrun && !rift.overrun) {
+    rift.overrun = true;
+    game.events.push({ type: 'overrun', side: HORDE, ...riftCentre(data) });
   }
+  // While a surge's monsters are alive the rift is shut: no hold, no charge, and before Overrun no eruption.
+  const shut = surgeAlive(game);
+  const a = shut ? 0 : holdOf(data, game, 0);
+  const b = shut ? 0 : holdOf(data, game, 1);
   rift.hold = [a, b];
+  if (shut) {
+    rift.meter = 0;
+    if (!overrun) rift.quietSince = game.time;
+  }
   // Only a side with the rift to itself charges the meter: one unit of the other side stops it.
   if ((a === 0) !== (b === 0) && a + b >= inv.minHold) {
     const pushing: Side = a > 0 ? 0 : 1;

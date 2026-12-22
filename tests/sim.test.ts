@@ -186,14 +186,14 @@ describe('shard rift', () => {
     expect(farCrystalsLocked(game, 1)).toBe(true);
   });
 
-  it('erupts towards both keeps when nothing has appeared for a while, each wave stronger', () => {
+  it('erupts towards both keeps when nothing has appeared for a while, each wave larger', () => {
     const game = open();
     run(game, data.invasion.eruptAfter + 1);
     expect(monsters(game)).toHaveLength(data.invasion.count.base);
     const bound = (side: number) => monsters(game).filter((u) => u.march === side).map((u) => u.type).sort();
     expect(bound(0)).toEqual(bound(1));
     run(game, data.invasion.eruptAfter);
-    expect(game.level).toBe(data.invasion.startLevel + 1);
+    expect(game).toMatchObject({ wave: 2, level: data.invasion.startLevel });
   });
 
   it('charges nothing while both sides have a unit at the rift', () => {
@@ -223,11 +223,37 @@ describe('shard rift', () => {
     expect(game.rift!.meter).toBeGreaterThan(0);
   });
 
-  it('ends a match between idle players within ten minutes', () => {
+  it('raises the level with a surge, while eruptions repeat it with more monsters', () => {
     const game = open();
-    run(game, 600);
+    run(game, data.invasion.eruptAfter + 1);
+    for (const u of monsters(game)) u.hp = 0;
+    run(game, data.invasion.eruptAfter);
+    expect(game).toMatchObject({ wave: 2, level: data.invasion.startLevel });
+    expect(monsters(game)).toHaveLength(data.invasion.count.base + data.invasion.count.perWave);
+    for (const u of monsters(game)) u.hp = 0;
+    for (let i = 0; i < 8; i++) addUnit(game, 0, 'footman', middle, 10 + i * 10).hp = 100000;
+    run(game, data.invasion.charge + 1);
+    expect(game.level).toBe(data.invasion.startLevel + 1);
+  });
+
+  it('makes every eruption stronger in Overrun, even with a surge alive', () => {
+    const game = open();
+    game.time = data.invasion.start + data.invasion.overrunAfter;
+    for (let i = 0; i < 8; i++) addUnit(game, 0, 'footman', middle, 10 + i * 10).hp = 100000;
+    run(game, data.invasion.charge + 1);
+    for (const u of monsters(game)) u.hp = u.maxHp = 1e9;
+    for (const u of game.units) u.frozenUntil = 1e9;
+    const { wave, level } = game;
+    run(game, data.invasion.eruptAfter * 2 + 1);
+    expect(game.wave).toBe(wave + 2);
+    expect(game.level).toBe(level + 2);
+  });
+
+  it('ends a match between idle players soon after Overrun starts', () => {
+    const game = open();
+    run(game, data.invasion.overrunAfter + 300);
     expect(game.winner).not.toBeNull();
-    expect(game.time).toBeLessThan(data.invasion.start + 600);
+    expect(game.time).toBeLessThan(data.invasion.start + data.invasion.overrunAfter + 300);
   });
 
   it('starts stronger after a late start', () => {
@@ -320,6 +346,13 @@ describe('Keep Crystal', () => {
 });
 
 describe('unit counters', () => {
+  it('has Archers beat Gryphons, Pyromancers beat Golems and Shieldbearers beat Wolves', () => {
+    const counters = unitCounters(data, 'kingdom');
+    expect(counters.archer.beats).toContain('gryphon');
+    expect(counters.pyromancer.beats).toContain('golem');
+    expect(counters.shieldbearer.beats).toContain('wolf');
+  });
+
   it('finds that ground melee cannot beat flyers', () => {
     const counters = unitCounters(data, 'kingdom');
     expect(counters.gryphon.beats).toContain('footman');
@@ -328,6 +361,18 @@ describe('unit counters', () => {
 });
 
 describe('commander powers', () => {
+  it('freezes only those a Frost Nova catches as it starts', () => {
+    const game = createGame(data, { seed: 5 });
+    game.sides[0].meter = 500;
+    const caught = addUnit(game, 1, 'footman', 700);
+    applyCommand(data, game, 0, { type: 'power', power: 'frost', x: 700, y: 50 });
+    step(data, game);
+    const late = addUnit(game, 1, 'footman', 705);
+    run(game, 1);
+    expect(caught.frozenUntil).toBeGreaterThan(game.time);
+    expect(late.frozenUntil).toBeUndefined();
+  });
+
   it('fills the meter for the side that loses a unit, but not to a power', () => {
     const game = createGame(data, { seed: 5 });
     addUnit(game, 0, 'footman', 700);
@@ -559,13 +604,32 @@ describe('shard colossus', () => {
   it('marches just past the rift and crumbles', () => {
     const game = buy();
     game.sides[0].keep.hp = game.sides[0].keep.maxHp * 0.5;
-    run(game, 40);
+    run(game, 27);
     const end = data.rules.field.width / 2 + data.invasion.radius + data.rules.colossus.beyond;
     expect(Math.abs(giant(game)!.x - end)).toBeLessThanOrEqual(1);
-    run(game, data.rules.colossus.lifetime - 40 + 5);
+    run(game, data.rules.colossus.lifetime - 27 + 5);
     expect(giant(game)).toBeUndefined();
     run(game, 10);
     expect(giant(game)).toBeUndefined();
+  });
+
+  it('reaches its end point through an upgraded army', () => {
+    const game = buy();
+    // Without Golems: a wall of them holds it past its time, which is accepted.
+    const types = ['footman', 'shieldbearer', 'archer', 'wolf', 'cleric', 'pyromancer', 'gryphon'];
+    for (let i = 0; i < data.rules.unitCap; i++) {
+      const unit = addUnit(game, 1, types[i % types.length], 560 + (i % 13) * 22, 8 + (i % 5) * 21);
+      unit.research = Object.fromEntries((data.factions.kingdom.research.units[unit.type] ?? []).map((t) => [t, 3]));
+      unit.hp = unit.maxHp = unitStats(data, game.sides[1], unit).hp;
+    }
+    game.sides[0].breached = true;
+    const end = data.rules.field.width / 2 + data.invasion.radius + data.rules.colossus.beyond;
+    let reached = false;
+    for (let i = 0; i < data.rules.colossus.lifetime && !reached; i++) {
+      run(game, 1);
+      reached = (giant(game)?.x ?? 0) >= end - 1;
+    }
+    expect(reached).toBe(true);
   });
 
   it('does not wipe out the enemy as it wakes', () => {
@@ -780,7 +844,7 @@ describe('frost nova', () => {
     const mine = addUnit(game, 0, 'footman', 600);
     const foe = addUnit(game, 1, 'footman', 610);
     applyCommand(data, game, 0, { type: 'power', power: 'frost', x: 610, y: 50 });
-    run(game, 9);
+    run(game, data.factions.kingdom.powers.frost.duration! - 0.5);
     expect(foe.x).toBe(610);
     expect(mine.hp).toBe(mine.maxHp);
     expect(foe.hp).toBeLessThan(foe.maxHp);
@@ -912,7 +976,8 @@ describe('Flyer Hunter research', () => {
       run(game, 0.3);
       return prey.maxHp - prey.hp;
     };
-    expect(hurt('gryphon', 3)).toBeCloseTo(hurt('gryphon', 0) * 1.15);
+    const own = data.factions.kingdom.units.archer.airDamage!;
+    expect(hurt('gryphon', 3)).toBeCloseTo((hurt('gryphon', 0) * (1 + own + 0.15)) / (1 + own));
     expect(hurt('footman', 3)).toBeCloseTo(hurt('footman', 0));
   });
 });

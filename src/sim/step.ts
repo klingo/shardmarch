@@ -794,7 +794,9 @@ function runZones(frame: Frame) {
     }
     if (z.kind === 'healRain') {
       for (const u of frame.units[z.side]) if (u.side !== HORDE && inside(z, u)) restore(frame, u, z.amount * dt, z.side, 'rain');
-    } else {
+    } else if (!z.spent) {
+      // Only those caught at the start freeze.
+      z.spent = true;
       for (const u of foes(frame, z.side)) if (inside(z, u) && !sheltered(frame.data, u)) u.frozenUntil = z.end;
     }
     return game.time < z.end;

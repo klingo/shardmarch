@@ -132,6 +132,8 @@ export interface Zone {
   amount: number;
   start: number;
   end: number;
+  /** A Frost Nova has frozen whom it caught; those walking in later are spared. */
+  spent?: boolean;
 }
 
 export type GameEvent =
@@ -144,6 +146,7 @@ export type GameEvent =
   | { type: 'rift'; side: typeof HORDE; x: number; y: number }
   | { type: 'surge'; side: Side; x: number; y: number; level: number }
   | { type: 'eruption'; side: typeof HORDE; x: number; y: number; level: number }
+  | { type: 'overrun'; side: typeof HORDE; x: number; y: number }
   | { type: 'colossus'; side: Side; x: number; y: number }
   | { type: 'slam'; side: Owner; x: number; y: number; radius: number }
   | { type: 'impact'; side: Owner; x: number; y: number; kind: string; radius: number };
@@ -199,6 +202,8 @@ export interface Rift {
   owner: Side | null;
   /** When monsters last appeared, or the rift opened. */
   quietSince: number;
+  /** Overrun has been announced. */
+  overrun?: boolean;
 }
 
 export interface Game {

@@ -19,6 +19,7 @@ export const damagePerSecond = (s: UnitStats) =>
 export const toughness = (s: UnitStats) => (s.hp / (1 - s.dodge)) * (1 + s.regen / 40) * (s.abilities.lifesteal ? 1.3 : 1);
 
 const canHit = (a: UnitDef, b: UnitDef) => !b.flying || a.canHitAir;
+const airBonus = (a: UnitStats, b: UnitStats) => (b.def.flying ? 1 + a.airDamage : 1);
 
 export const baseStats = (data: GameData, game: Game, side: Side, type: string): UnitStats =>
   unitStats(data, game.sides[side], { type, level: 1, perks: [], promoted: false });
@@ -58,10 +59,10 @@ export function matchup(data: GameData, unit: UnitStats, army: Profile[]): numbe
   let weight = 0;
   for (const e of army) {
     let offense = canHit(unit.def, e.stats.def)
-      ? (damagePerSecond(unit) * mult(data, unit.def.attackType, e.stats.def.armorType)) / toughness(e.stats)
+      ? (damagePerSecond(unit) * mult(data, unit.def.attackType, e.stats.def.armorType) * airBonus(unit, e.stats)) / toughness(e.stats)
       : 0;
     let defense = canHit(e.stats.def, unit.def)
-      ? (damagePerSecond(e.stats) * mult(data, e.stats.def.attackType, unit.def.armorType)) / toughness(unit)
+      ? (damagePerSecond(e.stats) * mult(data, e.stats.def.attackType, unit.def.armorType) * airBonus(e.stats, unit)) / toughness(unit)
       : 0;
     if (unit.range > e.stats.range + 30) defense *= 0.7;
     offense += 0.01;
